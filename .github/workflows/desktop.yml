@@ -1,0 +1,101 @@
+name: desktop
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing GitHub release to update
+        required: true
+        type: string
+        default: v0.6.0
+
+permissions:
+  contents: read
+
+concurrency:
+  group: desktop-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+env:
+  CARGO_TERM_COLOR: always
+  CI: "true"
+
+jobs:
+  build:
+    name: Build ${{ matrix.target }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-24.04
+            target: linux-x86_64
+          - os: windows-2022
+            target: windows-x86_64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes cmake libasound2-dev libfontconfig1-dev libudev-dev libwayland-dev libxkbcommon-dev libxkbcommon-x11-dev pkg-config
+
+      - name: Build release binary
+        run: cargo build --locked --release -p kazzu-app --features kazzu-audio/opus-bundled
+
+      - name: Package Linux binary
+        if: runner.os == 'Linux'
+        shell: bash
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          version="${RELEASE_TAG#v}"
+          mkdir -p dist
+          cp target/release/kazzu "dist/kazzu-${version}-linux-x86_64"
+          chmod +x "dist/kazzu-${version}-linux-x86_64"
+          sha256sum "dist/kazzu-${version}-linux-x86_64" > "dist/kazzu-${version}-linux-x86_64.sha256"
+
+      - name: Package Windows binary
+        if: runner.os == 'Windows'
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          $version = $env:RELEASE_TAG.TrimStart('v')
+          New-Item -ItemType Directory -Force dist | Out-Null
+          $name = "kazzu-$version-windows-x86_64.exe"
+          Copy-Item target/release/kazzu.exe "dist/$name"
+          $hash = (Get-FileHash "dist/$name" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $name" | Out-File -Encoding ascii "dist/$name.sha256"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kazzu-desktop-${{ matrix.target }}
+          path: dist/*
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Attach binaries to release
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: kazzu-desktop-*
+          path: dist
+          merge-multiple: true
+
+      - name: Validate release and upload binaries
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.release_tag }}
+        run: |
+          [[ "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release view "$RELEASE_TAG" >/dev/null
+          gh release upload "$RELEASE_TAG" dist/* --clobber
