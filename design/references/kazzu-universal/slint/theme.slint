@@ -1,0 +1,28 @@
+// Generated from theme.slint, css-tokens.json, and the reference palette.
+import { Catalog, Scheme } from "catalog.slint";
+
+export global Theme {
+    in-out property <float> glass-opacity: 0.38;
+    in-out property <int> track-index;
+    in-out property <bool> dark: true;
+    in-out property <bool> amoled;
+    private property <Scheme> scheme: root.dark ? Catalog.dark[root.track-index] : Catalog.light[root.track-index];
+    in-out property <color> bg: root.amoled ? black : root.scheme.bg;
+    in-out property <color> card: root.scheme.card;
+    in-out property <color> card-hover: root.scheme.high;
+    in-out property <color> text: root.scheme.text;
+    in-out property <color> text-2: root.scheme.muted;
+    in-out property <color> text-3: root.scheme.outline;
+    in-out property <color> accent: root.scheme.accent;
+    in-out property <color> on-accent: root.scheme.on-accent;
+    in-out property <color> accent-container: root.scheme.selected;
+    in-out property <color> line: root.scheme.outline;
+    in-out property <color> glass: root.scheme.high.with-alpha(root.glass-opacity);      // substitui backdrop-filter
+    in-out property <length> radius-card: 28.0px;
+    in-out property <length> radius-tile: 20.0px;
+    in-out property <length> island-h: 64px;
+    in-out property <length> rail-w: 232px;        // largura da barra lateral (desktop)
+    in-out property <length> pad: 16px;
+    in-out property <length> wide-breakpoint: 900px; // largura a partir da qual vale o layout desktop
+    out property <color> player: root.scheme.player;
+}

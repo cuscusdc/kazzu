@@ -1,0 +1,111 @@
+import { Theme } from "theme.slint";
+
+// Ilha inferior do telefone: itens de navegação com rótulos (mesmos do desktop).
+export component Island inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> active: 0;
+    callback select(int);
+
+    height: Theme.island-h + 16px;
+    background: transparent;
+
+    Rectangle {
+        x: 12px;
+        y: 0px;
+        width: parent.width - 24px;
+        height: Theme.island-h;
+        border-radius: 28px;
+        background: Theme.glass;
+        border-width: 1px;
+        border-color: Theme.line;
+
+        HorizontalLayout {
+            padding: 6px;
+            spacing: 4px;
+            for label[i] in root.labels : Rectangle {
+                border-radius: 22px;
+                background: i == root.active ? Theme.accent-container : transparent;
+                Text {
+                    text: label;
+                    color: i == root.active ? Theme.text : Theme.text-2;
+                    font-size: 11px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                }
+                TouchArea {
+                    clicked => { root.select(i); }
+                }
+            }
+        }
+    }
+}
+
+// Barra lateral do desktop: marca, navegação vertical e atalhos.
+export component SideRail inherits Rectangle {
+    in property <[string]> labels;
+    in property <int> active: 0;
+    callback select(int);
+
+    width: Theme.rail-w - 32px;
+    border-radius: 28px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line;
+
+    VerticalLayout {
+        padding-top: 84px;
+        padding-left: 10px;
+        padding-right: 10px;
+        padding-bottom: 14px;
+        spacing: 4px;
+        for label[i] in root.labels : Rectangle {
+            height: 46px;
+            border-radius: 16px;
+            background: i == root.active ? Theme.accent-container : transparent;
+            Text {
+                x: 14px;
+                text: label;
+                color: i == root.active ? Theme.text : Theme.text-2;
+                font-size: 15px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+            TouchArea {
+                clicked => { root.select(i); }
+            }
+        }
+    }
+}
+
+// Cartão de faixa: capa colorida com rótulo. Posição (row/col) vem do Rust.
+export component TrackTile inherits Rectangle {
+    in property <string> title;
+    in property <color> tint: #906c1f;
+    callback clicked();
+
+    border-radius: Theme.radius-tile;
+    background: tint;
+    clip: true;
+
+    Rectangle {
+        x: 8px;
+        y: parent.height - 40px;
+        width: parent.width - 16px;
+        height: 32px;
+        border-radius: 16px;
+        background: #000000a0;
+        Text {
+            text: root.title;
+            color: #ffffff;
+            font-size: 12px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}

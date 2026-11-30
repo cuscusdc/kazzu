@@ -1,0 +1,555 @@
+{
+ "tracks": [
+  {
+   "id": "creep",
+   "title": "Creep",
+   "artist": "Radiohead",
+   "album": "Pablo Honey",
+   "duration": 238,
+   "pos": 91,
+   "tint": "#362512",
+   "art": "#d4a339",
+   "motif": 0,
+   "lyrics": [],
+   "image": "capas/creep.jpg"
+  },
+  {
+   "id": "about-girl",
+   "title": "About A Girl",
+   "artist": "Nirvana",
+   "album": "Bleach",
+   "duration": 168,
+   "pos": 76,
+   "tint": "#462c33",
+   "art": "#ecd98a",
+   "motif": 1,
+   "lyrics": [],
+   "image": "capas/about-girl.jpg"
+  },
+  {
+   "id": "he-feels",
+   "title": "He Feels Bad",
+   "artist": "Helmet",
+   "album": "Meantime",
+   "duration": 244,
+   "pos": 112,
+   "tint": "#3d0a0d",
+   "art": "#c0392b",
+   "motif": 2,
+   "lyrics": [],
+   "image": "capas/he-feels.jpg"
+  },
+  {
+   "id": "dumb",
+   "title": "Dumb",
+   "artist": "Nirvana",
+   "album": "In Utero",
+   "duration": 173,
+   "pos": 24,
+   "tint": "#332d18",
+   "art": "#e3d287",
+   "motif": 3,
+   "lyrics": [],
+   "image": "capas/dumb.jpg"
+  },
+  {
+   "id": "sunshine",
+   "title": "Sunshine Indie",
+   "artist": "kazzu Curadoria",
+   "album": "Clima alegre",
+   "duration": 215,
+   "pos": 40,
+   "tint": "#13331d",
+   "art": "#6fd384",
+   "motif": 4,
+   "lyrics": [],
+   "image": "capas/sunshine.jpg"
+  },
+  {
+   "id": "feel-good",
+   "title": "Feel Good Inc.",
+   "artist": "Gorillaz",
+   "album": "Demon Days",
+   "duration": 223,
+   "pos": 45,
+   "tint": "#252e20",
+   "art": "#b3c5a6",
+   "motif": 0,
+   "lyrics": [],
+   "image": "capas/feel-good.jpg"
+  },
+  {
+   "id": "schism",
+   "title": "Schism",
+   "artist": "TOOL",
+   "album": "Lateralus",
+   "duration": 407,
+   "pos": 90,
+   "tint": "#382417",
+   "art": "#d6a25a",
+   "motif": 1,
+   "lyrics": [],
+   "image": "capas/schism.jpg"
+  },
+  {
+   "id": "bad-apple",
+   "title": "Bad Apple!!",
+   "artist": "nomico",
+   "album": "Alstroemeria",
+   "duration": 254,
+   "pos": 60,
+   "tint": "#291e3e",
+   "art": "#9472ee",
+   "motif": 2,
+   "lyrics": [],
+   "image": "capas/bad-apple.jpg"
+  },
+  {
+   "id": "everlong",
+   "title": "Everlong",
+   "artist": "Foo Fighters",
+   "album": "The Colour and the Shape",
+   "duration": 250,
+   "pos": 0,
+   "tint": "#17233b",
+   "art": "#6287cc",
+   "motif": 1,
+   "lyrics": [],
+   "image": "capas/everlong.jpg"
+  },
+  {
+   "id": "1979",
+   "title": "1979",
+   "artist": "The Smashing Pumpkins",
+   "album": "Mellon Collie and the Infinite Sadness",
+   "duration": 266,
+   "pos": 0,
+   "tint": "#302242",
+   "art": "#aa81cf",
+   "motif": 3,
+   "lyrics": [],
+   "image": "capas/1979.jpg"
+  },
+  {
+   "id": "heart-shaped-box",
+   "title": "Heart-Shaped Box",
+   "artist": "Nirvana",
+   "album": "In Utero",
+   "duration": 281,
+   "pos": 0,
+   "tint": "#3a2029",
+   "art": "#cc6471",
+   "motif": 2,
+   "lyrics": [],
+   "image": "capas/heart-shaped-box.jpg"
+  },
+  {
+   "id": "no-surprises",
+   "title": "No Surprises",
+   "artist": "Radiohead",
+   "album": "OK Computer",
+   "duration": 229,
+   "pos": 0,
+   "tint": "#173033",
+   "art": "#69afb2",
+   "motif": 0,
+   "lyrics": [],
+   "image": "capas/no-surprises.jpg"
+  },
+  {
+   "id": "paranoid-android",
+   "title": "Paranoid Android",
+   "artist": "Radiohead",
+   "album": "OK Computer",
+   "duration": 387,
+   "pos": 0,
+   "tint": "#2e2a1a",
+   "art": "#d9c77a",
+   "motif": 0,
+   "lyrics": [],
+   "image": "capas/paranoid-android.jpg"
+  },
+  {
+   "id": "black-hole-sun",
+   "title": "Black Hole Sun",
+   "artist": "Soundgarden",
+   "album": "Superunknown",
+   "duration": 318,
+   "pos": 0,
+   "tint": "#1f2a33",
+   "art": "#8fb3c9",
+   "motif": 3,
+   "lyrics": [],
+   "image": "capas/black-hole-sun.jpg"
+  },
+  {
+   "id": "alive",
+   "title": "Alive",
+   "artist": "Pearl Jam",
+   "album": "Ten",
+   "duration": 341,
+   "pos": 0,
+   "tint": "#2a2030",
+   "art": "#e0a86b",
+   "motif": 4,
+   "lyrics": [],
+   "image": "capas/alive.jpg"
+  },
+  {
+   "id": "master-of-puppets",
+   "title": "Master of Puppets",
+   "artist": "Metallica",
+   "album": "Master of Puppets",
+   "duration": 515,
+   "pos": 0,
+   "tint": "#2b1a1a",
+   "art": "#b84a3a",
+   "motif": 1,
+   "lyrics": [],
+   "image": "capas/master-of-puppets.jpg"
+  },
+  {
+   "id": "teardrop",
+   "title": "Teardrop",
+   "artist": "Massive Attack",
+   "album": "Mezzanine",
+   "duration": 330,
+   "pos": 0,
+   "tint": "#1a2a2e",
+   "art": "#7fb8b0",
+   "motif": 2,
+   "lyrics": [],
+   "image": "capas/teardrop.jpg"
+  },
+  {
+   "id": "hurt",
+   "title": "Hurt",
+   "artist": "Johnny Cash",
+   "album": "American IV",
+   "duration": 218,
+   "pos": 0,
+   "tint": "#22201c",
+   "art": "#c9bfa8",
+   "motif": 3,
+   "lyrics": [],
+   "image": "capas/hurt.jpg"
+  },
+  {
+   "id": "smells-like-teen-spirit",
+   "title": "Smells Like Teen Spirit",
+   "artist": "Nirvana",
+   "album": "Nevermind",
+   "duration": 301,
+   "pos": 0,
+   "tint": "#1b2a1f",
+   "art": "#9ccf8a",
+   "motif": 2,
+   "lyrics": [],
+   "image": "capas/smells-like-teen-spirit.jpg"
+  },
+  {
+   "id": "under-the-bridge",
+   "title": "Under the Bridge",
+   "artist": "Red Hot Chili Peppers",
+   "album": "Blood Sugar Sex Magik",
+   "duration": 264,
+   "pos": 0,
+   "tint": "#2a2233",
+   "art": "#c49be0",
+   "motif": 0,
+   "lyrics": [],
+   "image": "capas/under-the-bridge.jpg"
+  },
+  {
+   "id": "losing-my-religion",
+   "title": "Losing My Religion",
+   "artist": "R.E.M.",
+   "album": "Out of Time",
+   "duration": 268,
+   "pos": 0,
+   "tint": "#2b2a1a",
+   "art": "#e6d36a",
+   "motif": 1,
+   "lyrics": [],
+   "image": "capas/losing-my-religion.jpg"
+  },
+  {
+   "id": "wish-you-were-here",
+   "title": "Wish You Were Here",
+   "artist": "Pink Floyd",
+   "album": "Wish You Were Here",
+   "duration": 334,
+   "pos": 0,
+   "tint": "#18242e",
+   "art": "#7aa7c7",
+   "motif": 3,
+   "lyrics": [],
+   "image": "capas/wish-you-were-here.jpg"
+  },
+  {
+   "id": "sweet-child-o-mine",
+   "title": "Sweet Child O' Mine",
+   "artist": "Guns N' Roses",
+   "album": "Appetite for Destruction",
+   "duration": 356,
+   "pos": 0,
+   "tint": "#3a2412",
+   "art": "#f0b35a",
+   "motif": 4,
+   "lyrics": [],
+   "image": "capas/sweet-child-o-mine.jpg"
+  },
+  {
+   "id": "karma-police",
+   "title": "Karma Police",
+   "artist": "Radiohead",
+   "album": "OK Computer",
+   "duration": 264,
+   "pos": 0,
+   "tint": "#1f2b33",
+   "art": "#8ec5d6",
+   "motif": 2,
+   "lyrics": [],
+   "image": "capas/karma-police.jpg"
+  },
+  {
+   "id": "man-in-the-box",
+   "title": "Man in the Box",
+   "artist": "Alice in Chains",
+   "album": "Facelift",
+   "duration": 286,
+   "pos": 0,
+   "tint": "#262626",
+   "art": "#b5b5b5",
+   "motif": 0,
+   "lyrics": [],
+   "image": "capas/man-in-the-box.jpg"
+  },
+  {
+   "id": "heroes",
+   "title": "Heroes",
+   "artist": "David Bowie",
+   "album": "\"Heroes\"",
+   "duration": 370,
+   "pos": 0,
+   "tint": "#2e1c2e",
+   "art": "#d68fd0",
+   "motif": 1,
+   "lyrics": [],
+   "image": "capas/heroes.jpg"
+  },
+  {
+   "id": "hotel-california",
+   "title": "Hotel California",
+   "artist": "Eagles",
+   "album": "Hotel California",
+   "duration": 391,
+   "pos": 0,
+   "tint": "#2e2014",
+   "art": "#e8a674",
+   "motif": 3,
+   "lyrics": [],
+   "image": "capas/hotel-california.jpg"
+  }
+ ],
+ "suggested": [
+  {
+   "title": "Grunge essencial",
+   "sub": "kazzu Curadoria · 4 músicas",
+   "art": "#3b4a2b",
+   "glyph": "♪"
+  },
+  {
+   "title": "Rock dos anos 90",
+   "sub": "kazzu Curadoria · 6 músicas",
+   "art": "#4a2b3f",
+   "glyph": "♪"
+  },
+  {
+   "title": "Clima alegre",
+   "sub": "kazzu Curadoria · 5 músicas",
+   "art": "#c98a1a",
+   "glyph": "☀"
+  },
+  {
+   "title": "Noite de chuva",
+   "sub": "kazzu Curadoria · 7 músicas",
+   "art": "#2b3a4a",
+   "glyph": "☂"
+  },
+  {
+   "title": "Guitarras pesadas",
+   "sub": "kazzu Curadoria · 8 músicas",
+   "art": "#5a2a1a",
+   "glyph": "♯"
+  },
+  {
+   "title": "Madrugada",
+   "sub": "kazzu Curadoria · 6 músicas",
+   "art": "#1f1d3a",
+   "glyph": "☾"
+  },
+  {
+   "title": "Clássicos do rock",
+   "sub": "kazzu Curadoria · 8 músicas",
+   "art": "#4a3320",
+   "glyph": "♫"
+  },
+  {
+   "title": "Grunge dos 90",
+   "sub": "kazzu Curadoria · 10 músicas",
+   "art": "#2a3b2e",
+   "glyph": "♪"
+  }
+ ],
+ "library": {
+  "stats": [
+   {
+    "eyebrow": "SUA EXPERIÊNCIA DE ESCUTA",
+    "big": "694",
+    "caption": "MINUTOS OUVIDOS",
+    "who": "cuscusdoce rael",
+    "meta": "170 reproduções · Todo o tempo",
+    "text": false
+   },
+   {
+    "eyebrow": "SUA EXPERIÊNCIA DE ESCUTA",
+    "big": "Even Flow (Extended Version)",
+    "caption": "PRINCIPAL MÚSICA",
+    "who": "cuscusdoce rael",
+    "meta": "Pearl Jam · 8 reproduções",
+    "text": true
+   },
+   {
+    "eyebrow": "SUA EXPERIÊNCIA DE ESCUTA",
+    "big": "Venere Vai Venus",
+    "caption": "PRINCIPAL ARTISTA",
+    "who": "cuscusdoce rael",
+    "meta": "1h 6m · 21 reproduções",
+    "text": true
+   },
+   {
+    "eyebrow": "SUA EXPERIÊNCIA DE ESCUTA",
+    "big": "rearviewmirror (greatest hits 1991-2003)",
+    "caption": "PRINCIPAL ÁLBUM",
+    "who": "cuscusdoce rael",
+    "meta": "Pearl Jam · 47 min",
+    "text": true
+   }
+  ],
+  "playlists": [
+   {
+    "title": "Músicas que gostei",
+    "sub": "Playlist automática",
+    "art": "#9b4fd8",
+    "glyph": "♥"
+   },
+   {
+    "title": "vocaloids",
+    "sub": "cuscusdoce rael · 3 itens",
+    "art": "#2d3a5c",
+    "glyph": "♪"
+   },
+   {
+    "title": "Baboza",
+    "sub": "cuscusdoce rael · 2 itens",
+    "art": "#4a2b2b",
+    "glyph": "♪"
+   },
+   {
+    "title": "Estudo",
+    "sub": "cuscusdoce rael · 12 itens",
+    "art": "#2a4a3a",
+    "glyph": "✎"
+   },
+   {
+    "title": "Treino",
+    "sub": "cuscusdoce rael · 9 itens",
+    "art": "#5a3a1a",
+    "glyph": "▲"
+   }
+  ],
+  "artists": [
+   {
+    "title": "Scorpions",
+    "sub": "3 músicas",
+    "art": "#3a3a3a",
+    "glyph": "S"
+   },
+   {
+    "title": "Deftones",
+    "sub": "2 músicas",
+    "art": "#2c2c33",
+    "glyph": "D"
+   },
+   {
+    "title": "Pantera",
+    "sub": "2 músicas",
+    "art": "#3b2d24",
+    "glyph": "P"
+   }
+  ]
+ },
+ "categories": [
+  {
+   "title": "Clima alegre",
+   "sub": "Sunshine Indie",
+   "color": "#3b8a4b",
+   "track": "sunshine"
+  },
+  {
+   "title": "Em trânsito",
+   "sub": "Feel Good Inc.",
+   "color": "#a37200",
+   "track": "feel-good"
+  },
+  {
+   "title": "Energia",
+   "sub": "Schism",
+   "color": "#9c8936",
+   "track": "schism"
+  },
+  {
+   "title": "Festa",
+   "sub": "Bad Apple!!",
+   "color": "#5534a7",
+   "track": "bad-apple"
+  },
+  {
+   "title": "Foco",
+   "sub": "About A Girl",
+   "color": "#5b6169",
+   "track": "about-girl"
+  },
+  {
+   "title": "Games",
+   "sub": "Bad Apple!!",
+   "color": "#2e3034",
+   "track": "bad-apple"
+  },
+  {
+   "title": "Hanukkah",
+   "sub": "Creep",
+   "color": "#7d6b3a",
+   "track": "creep"
+  },
+  {
+   "title": "Músicas para relaxar",
+   "sub": "Dumb",
+   "color": "#4b74b0",
+   "track": "dumb"
+  },
+  {
+   "title": "Natal",
+   "sub": "He Feels Bad",
+   "color": "#0b5722",
+   "track": "he-feels"
+  },
+  {
+   "title": "Romance",
+   "sub": "Creep",
+   "color": "#7d0d0d",
+   "track": "creep"
+  }
+ ]
+}

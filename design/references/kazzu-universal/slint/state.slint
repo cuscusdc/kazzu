@@ -1,0 +1,156 @@
+import { Theme } from "theme.slint";
+import { Catalog, Song } from "catalog.slint";
+
+export enum Page { home, explore, library, together, replay, search, settings }
+export enum Sheet { none, queue, more, timer, output, credits, share, profile, playlist, playlist-add, command }
+struct PlaylistTrack { playlist: string, track: int }
+export global Session {
+    in-out property <Page> page: Page.home;
+    in-out property <[Page]> history: [];
+    in-out property <[Page]> forward-history: [];
+    in-out property <int> theme-mode: 3;
+    in-out property <bool> dynamic-color: true;
+    in-out property <bool> blobs: true;
+    in-out property <bool> show-explore: true;
+    in-out property <bool> show-together: true;
+    in-out property <bool> show-playlists: true;
+    in-out property <bool> show-recent: true;
+    in-out property <Sheet> sheet;
+    in-out property <bool> expanded;
+    in-out property <bool> playing;
+    in-out property <bool> shuffle;
+    in-out property <bool> repeat;
+    in-out property <bool> lyrics;
+    in-out property <int> vinyl;
+    in-out property <bool> collapsed;
+    in-out property <int> current;
+    in-out property <float> volume: 0.7;
+    in-out property <float> position: 0;
+    in-out property <[bool]> liked: Catalog.initial-likes;
+    in-out property <[bool]> offline: Catalog.initial-offline;
+    in-out property <[int]> queue: [];
+    in-out property <[int]> replay-tracks: [];
+    in-out property <int> replay-cursor;
+    in-out property <string> query;
+    in-out property <[int]> recent-searches: [0, 1];
+    in-out property <string> library-query;
+    in-out property <int> home-filter;
+    in-out property <int> library-filter;
+    in-out property <int> settings-tab;
+    in-out property <int> replay-period: 2;
+    in-out property <int> replay-story: -1;
+    in-out property <int> suggestion-page;
+    in-out property <bool> deck-open;
+    in-out property <int> deck-track: -1;
+    in-out property <bool> together: true;
+    in-out property <int> together-control;
+    in-out property <string> message;
+    in-out property <string> playlist-title;
+    in-out property <[string]> custom-playlists: [];
+    in-out property <[PlaylistTrack]> playlist-tracks: [];
+    in-out property <int> sleep-seconds;
+    in-out property <[float]> settings-values: Catalog.initial-settings;
+    out property <Song> track: Catalog.songs[root.current];
+    out property <float> progress: root.position / max(1, root.track.duration);
+    out property <bool> favorited: root.liked[root.current];
+
+    callback track-selected(string);
+    callback action(string);
+    public pure function setting(index: int, initial: float) -> float {
+        return index < root.settings-values.length && root.settings-values[index] > -9999 ? root.settings-values[index] : initial;
+    }
+    public function change-setting(index: int, key: string, value: float) {
+        root.settings-values[index] = value;
+        if key == "theme" { root.theme-mode = value; }
+        if key == "dynColor" { root.dynamic-color = value > 0; }
+        if key == "bgMode" { root.blobs = value == 0; }
+        if key == "navExplore" { root.show-explore = value > 0; }
+        if key == "navTogether" { root.show-together = value > 0; }
+        if key == "showPlaylists" { root.show-playlists = value > 0; }
+        if key == "showRecent" { root.show-recent = value > 0; }
+        if key == "transp" { Theme.glass-opacity = 1 - value / 100; }
+        if key == "railW" { Theme.rail-w = value * 1px; }
+        if key == "radius" { Theme.radius-card = 28px * value / 100; Theme.radius-tile = 20px * value / 100; }
+        if key == "vinylMode" { root.vinyl = value; }
+        root.action(key);
+    }
+    public function go(page: Page) {
+        if root.page != page {
+            root.history.push(root.page);
+            root.forward-history = [];
+            root.page = page;
+        }
+        root.expanded = false;
+        root.sheet = Sheet.none;
+    }
+    public function back() {
+        if root.sheet != Sheet.none { root.sheet = Sheet.none; }
+        else if root.replay-story >= 0 { root.replay-story = -1; }
+        else if root.expanded { root.expanded = false; }
+        else if root.history.length > 0 {
+            root.forward-history.push(root.page);
+            root.page = root.history[root.history.length - 1];
+            root.history.remove(root.history.length - 1);
+        }
+    }
+    public function forward() {
+        if root.forward-history.length > 0 {
+            root.history.push(root.page);
+            root.page = root.forward-history[root.forward-history.length - 1];
+            root.forward-history.remove(root.forward-history.length - 1);
+        }
+    }
+    public function play(index: int) {
+        if index >= 0 && index < Catalog.songs.length {
+            root.current = index;
+            root.position = 0;
+            root.playing = true;
+            root.track-selected(root.track.id);
+        }
+    }
+    public function play-search(index: int) {
+        if root.recent-searches.length == 6 { root.recent-searches.remove(5); }
+        root.recent-searches.insert(0, index);
+        root.play(index);
+    }
+    public function add-to-playlist(name: string) {
+        root.playlist-tracks.push({ playlist: name, track: root.current });
+        root.sheet = Sheet.none;
+        root.message = "Adicionada a " + name;
+    }
+    public function random() {
+        root.play(mod(root.current + 1 + mod(floor(animation-tick() / 1ms), Catalog.songs.length - 1), Catalog.songs.length));
+    }
+    public function next() {
+        if root.queue.length > 0 {
+            root.play(root.queue[0]);
+            root.queue.remove(0);
+        } else if root.replay-cursor < root.replay-tracks.length {
+            root.play(root.replay-tracks[root.replay-cursor]);
+            root.replay-cursor += 1;
+        } else if root.shuffle { root.random(); }
+        else { root.play(mod(root.current + 1, Catalog.songs.length)); }
+    }
+    public function play-replay(tracks: [int]) {
+        root.queue = [];
+        root.replay-tracks = tracks;
+        root.replay-cursor = 0;
+        if tracks.length > 0 { root.next(); }
+    }
+    public function previous() {
+        root.play(mod(root.current + Catalog.songs.length - 1, Catalog.songs.length));
+    }
+    public function toggle-offline() {
+        root.offline[root.current] = !root.offline[root.current];
+        root.message = root.offline[root.current] ? "Marcada para ouvir offline na prévia" : "Removida dos downloads da prévia";
+    }
+    public function like() {
+        root.liked[root.current] = !root.favorited;
+    }
+    public pure function match(value: string, query: string) -> bool {
+        return query.is-empty || value.to-lowercase().replace-all(query.to-lowercase(), "") != value.to-lowercase();
+    }
+    public pure function time(seconds: int) -> string {
+        return "\{floor(seconds / 60)}:\{mod(seconds, 60) < 10 ? "0" : ""}\{mod(seconds, 60)}";
+    }
+}

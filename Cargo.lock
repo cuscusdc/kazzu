@@ -663,7 +663,7 @@ dependencies = [
  "regex",
  "rustc-hash 2.1.3",
  "shlex",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1542,8 +1542,6 @@ dependencies = [
 [[package]]
 name = "femtovg"
 version = "0.28.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdd6dfbb6f827356c8a284b9b7ab83828d6d630fe5457aa59f56092ee49f407a"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -3018,6 +3016,18 @@ version = "0.6.0"
 dependencies = [
  "i-slint-backend-testing",
  "image",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
+name = "kazzu-universal-demo"
+version = "0.6.0"
+dependencies = [
+ "android_logger",
+ "femtovg",
+ "jni 0.21.1",
+ "log",
  "slint",
  "slint-build",
 ]
