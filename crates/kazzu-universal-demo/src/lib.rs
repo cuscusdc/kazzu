@@ -81,6 +81,16 @@ mod demo {
                 .window()
                 .set_size(PhysicalSize::new(width as u32, height as u32));
         }
+        // Diagnostics are enabled only by an explicit QA launch intent, never for normal use.
+        let qa_enabled = (|| -> jni::errors::Result<bool> {
+            let vm = unsafe { jni::JavaVM::from_raw(app.vm_as_ptr().cast()) }?;
+            let mut env = vm.attach_current_thread()?;
+            let activity = unsafe { jni::objects::JObject::from_raw(app.activity_as_ptr().cast()) };
+            env.call_method(activity, "isQaEnabled", "()Z", &[])?.z()
+        })().unwrap_or(false);
+        if qa_enabled {
+            window.on_qa_state(|state| log::info!("QA_STATE {state}"));
+        }
         WINDOW.with(|slot| *slot.borrow_mut() = Some(window.as_weak()));
         let weak = window.as_weak();
         let media_timer = slint::Timer::default();

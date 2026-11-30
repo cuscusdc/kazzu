@@ -22,6 +22,8 @@ export component Control inherits Rectangle {
     in property <string> label;
     in property <image> icon;
     in property <bool> active;
+    in property <bool> tint-only;
+    in property <bool> mark-active: true;
     in property <bool> filled;
     in property <bool> subtle;
     in property <bool> surface;
@@ -33,7 +35,7 @@ export component Control inherits Rectangle {
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
     border-radius: self.height / 2;
-    background: root.filled ? Theme.accent : root.active ? Theme.accent-container : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     backdrop-blur: root.surface ? 5px : 0px;
     opacity: root.enabled ? 1 : 0.45;
     accessible-role: button;
@@ -42,7 +44,7 @@ export component Control inherits Rectangle {
     if root.icon-only : Image {
         x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
         width: root.glyph-size; height: root.glyph-size;
-        source: root.icon; colorize: root.filled ? Theme.on-accent : Theme.text;
+        source: root.icon; colorize: root.filled ? Theme.on-accent : root.active && root.tint-only ? Theme.accent : Theme.text;
     }
     line := HorizontalLayout {
         alignment: root.leading ? start : center;
@@ -61,6 +63,7 @@ export component Control inherits Rectangle {
     tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     keyboard := FocusScope {
         enabled: root.enabled;
+        focus-on-click: false;
         key-pressed(event) => {
             if event.text == Key.Return || event.text == " " { root.clicked(); return accept; }
             return reject;

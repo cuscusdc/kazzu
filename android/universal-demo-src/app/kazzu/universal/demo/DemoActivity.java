@@ -16,6 +16,7 @@ public final class DemoActivity extends NativeActivity {
             requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 11);
         }
     }
+    public boolean isQaEnabled() { return getIntent().getBooleanExtra("kazzu_qa", false); }
     public void updatePlayback(String title, String artist, long duration, long position, boolean playing) {
         runOnUiThread(() -> {
             DemoMediaService.Playback state = new DemoMediaService.Playback(title, artist, duration, position, playing, false);

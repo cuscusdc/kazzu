@@ -14,8 +14,8 @@ component PlayButton inherits Control {
 
 component LikeButton inherits Control {
     label: Session.favorited ? "Remover dos favoritos" : "Curtir";
-    icon: @image-url("assets/heart.svg");
-    icon-only: true; active: Session.favorited;
+    icon: Session.favorited ? @image-url("assets/heart-filled.svg") : @image-url("assets/heart.svg");
+    icon-only: true; active: Session.favorited; tint-only: true;
     clicked => { Session.like(); }
 }
 
@@ -360,6 +360,34 @@ export component PlayerSheet inherits Rectangle {
                         }
                     }
                 }
+            }
+        }
+    }
+}
+
+
+// Anchored to the avatar: no full-screen scrim and no mostly empty bottom sheet.
+export component ProfileMenu inherits Rectangle {
+    in property <length> safe-top;
+    in property <length> safe-right;
+    TouchArea { clicked => { Session.sheet = Sheet.none; } }
+    Glass {
+        x: parent.width - self.width - root.safe-right - 16px;
+        y: root.safe-top + 82px;
+        width: min(256px, parent.width - 32px); height: 124px;
+        background: Theme.player.with-alpha(0.94);
+        border-radius: 22px;
+        TouchArea { }
+        VerticalLayout {
+            padding: 12px; spacing: 8px;
+            HorizontalLayout {
+                Label { text: "Perfil e conta"; font-weight: 750; horizontal-stretch: 1; }
+                Control { width: 36px; height: 36px; icon-only: true; label: "Fechar menu"; icon: @image-url("assets/close.svg"); clicked => { Session.sheet = Sheet.none; } }
+            }
+            Control {
+                height: 48px; label: "Configurações do app"; leading: true;
+                icon: @image-url("assets/settings.svg");
+                clicked => { Session.go(Page.settings); }
             }
         }
     }

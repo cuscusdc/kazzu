@@ -3,7 +3,7 @@ import { Session, Page, Sheet } from "state.slint";
 import { Catalog } from "catalog.slint";
 import { Control, Glass, Label, EntryRow, SearchField } from "components.slint";
 import { Home, Explore, Library, Search } from "browse.slint";
-import { MiniPlayer, Player, PlayerSheet } from "player.slint";
+import { MiniPlayer, Player, PlayerSheet, ProfileMenu } from "player.slint";
 import { Together, Replay, ReplayStory, Settings } from "pages.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
 
@@ -28,6 +28,9 @@ export component AppWindow inherits Window {
     background: Theme.bg;
     in property <string> preview;
     in property <bool> preview-desktop;
+    callback qa-state(string);
+    private property <string> qa-snapshot: "page=\{Session.page == Page.home ? "home" : Session.page == Page.explore ? "explore" : Session.page == Page.library ? "library" : Session.page == Page.search ? "search" : Session.page == Page.settings ? "settings" : Session.page == Page.replay ? "replay" : "together"};sheet=\{Session.sheet == Sheet.none ? "none" : Session.sheet == Sheet.profile ? "profile" : Session.sheet == Sheet.queue ? "queue" : Session.sheet == Sheet.timer ? "timer" : Session.sheet == Sheet.output ? "output" : Session.sheet == Sheet.playlist ? "playlist" : "other"};expanded=\{Session.expanded ? 1 : 0};playing=\{Session.playing ? 1 : 0};track=\{Session.current};liked=\{Session.favorited ? 1 : 0};volume=\{round(Session.volume * 100)};lyrics=\{Session.lyrics ? 1 : 0};filter=\{Session.home-filter}";
+    changed qa-snapshot => { root.qa-state(root.qa-snapshot); }
     changed preview => {
         if self.preview == "player" || self.preview == "queue" { Session.expanded = true; }
         if self.preview == "queue" { Session.sheet = Sheet.queue; }
@@ -36,6 +39,8 @@ export component AppWindow inherits Window {
         if self.preview == "together" { Session.go(Page.together); }
         if self.preview == "search" { Session.go(Page.search); Session.query = "Nirvana"; }
         if self.preview == "replay" { Session.go(Page.replay); }
+        if self.preview == "profile" { Session.sheet = Sheet.profile; }
+        if self.preview == "liked" { Session.like(); }
         if self.preview == "settings" { Session.go(Page.settings); }
     }
     private property <bool> wide: self.width >= Theme.wide-breakpoint;
@@ -174,8 +179,8 @@ export component AppWindow inherits Window {
                     accepted => { Session.go(Page.search); }
                 }
                 if !root.wide : Rectangle { horizontal-stretch: 1; }
-                Control { icon-only: true; width: 46px; height: 46px; surface: true; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
-                Control { width: 46px; height: 46px; surface: true; icon-only: true; label: "Replay"; icon: @image-url("assets/chart.svg"); active: Session.page == Page.replay; clicked => { Session.go(Page.replay); } }
+                Control { icon-only: true; width: 46px; height: 46px; surface: true; label: "Together"; mark-active: false; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
+                Control { width: 46px; height: 46px; surface: true; icon-only: true; label: "Replay"; mark-active: false; icon: @image-url("assets/chart.svg"); active: Session.page == Page.replay; clicked => { Session.go(Page.replay); } }
                 Control { width: 44px; height: 44px; label: "C"; filled: true; clicked => { Session.sheet = Sheet.profile; } }
             }
         }
@@ -236,7 +241,8 @@ export component AppWindow inherits Window {
         }
         if Session.expanded : Player { x: root.rail; y: 0px; width: parent.width - self.x; height: parent.height; wide: root.wide; safe-top: root.top; safe-bottom: root.bottom; }
         if Session.replay-story >= 0 : ReplayStory { }
-        if Session.sheet != Sheet.none : PlayerSheet { }
+        if Session.sheet != Sheet.none && Session.sheet != Sheet.profile : PlayerSheet { }
+        if Session.sheet == Sheet.profile : ProfileMenu { safe-top: root.top; safe-right: root.right; }
         if !Session.message.is-empty : Glass {
             x: (parent.width - self.width) / 2; y: parent.height - self.height - root.bottom - 146px;
             width: min(parent.width - 24px, 400px); height: 46px; background: Theme.card;
