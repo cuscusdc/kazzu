@@ -10,12 +10,20 @@ export component Label inherits Text {
 export component Glass inherits Rectangle {
     border-radius: Theme.radius-card;
     border-width: 1px;
-    border-color: Theme.line.with-alpha(Theme.dark ? 0.28 : 0.34);
-    background: @linear-gradient(155deg, Theme.text.with-alpha(0.16), Theme.glass, Theme.accent.with-alpha(0.12));
-    backdrop-blur: 5px;
-    drop-shadow-blur: 12px;
+    border-color: Theme.text.with-alpha(Theme.dark ? 0.25 : 0.32);
+    background: @linear-gradient(155deg, Theme.text.with-alpha(0.15), Theme.glass, Theme.accent.with-alpha(0.10));
+    backdrop-blur: 12px;
+    drop-shadow-blur: 16px;
     drop-shadow-offset-y: 6px;
-    drop-shadow-color: #00000030;
+    drop-shadow-color: #00000038;
+    Rectangle {
+        x: 1px; y: 1px;
+        width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
+        border-radius: max(0px, parent.border-radius - 1px);
+        border-width: 1px;
+        border-color: Theme.text.with-alpha(Theme.dark ? 0.08 : 0.16);
+        background: transparent;
+    }
 }
 
 export component Control inherits Rectangle {
