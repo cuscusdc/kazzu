@@ -11,7 +11,7 @@ export { Session, Page, Sheet, Theme }
 
 struct Destination { title: string, icon: image, page: Page }
 
-component Brand inherits Glass {
+component Brand inherits Rectangle {
     width: 132px; height: 48px;
     background: transparent; border-width: 0px;
     Image { x: 2px; width: 24px; height: 24px; source: @image-url("assets/mark.svg"); colorize: Theme.accent; }
