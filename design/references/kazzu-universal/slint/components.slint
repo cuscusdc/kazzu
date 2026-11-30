@@ -39,13 +39,18 @@ export component Control inherits Rectangle {
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { if root.enabled { root.clicked(); } }
+    if root.icon-only : Image {
+        x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
+        width: root.glyph-size; height: root.glyph-size;
+        source: root.icon; colorize: root.filled ? Theme.on-accent : Theme.text;
+    }
     line := HorizontalLayout {
         alignment: root.leading ? start : center;
         padding-left: root.leading ? 12px : 0px;
         spacing: 8px;
-        if root.icon-only || root.icon.width > 0 : Rectangle {
-            width: root.glyph-size; height: root.glyph-size;
-            Image { source: root.icon; width: root.glyph-size; height: root.glyph-size; colorize: root.filled || root.active ? Theme.on-accent : Theme.text; }
+        if !root.icon-only && root.icon.width > 0 : Rectangle {
+            width: root.glyph-size;
+            Image { source: root.icon; width: root.glyph-size; height: root.glyph-size; colorize: root.filled ? Theme.on-accent : Theme.text; }
         }
         if !root.icon-only : Label {
             text: root.label;
