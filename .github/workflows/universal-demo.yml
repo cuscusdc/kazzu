@@ -1,5 +1,7 @@
 name: Kazzu Universal Demo
 on:
+  push:
+    branches: [fix/universal-demo-glass-media]
   workflow_dispatch:
 permissions:
   contents: read
