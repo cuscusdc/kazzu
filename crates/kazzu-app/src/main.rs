@@ -1,5 +1,8 @@
 //! Binário `kazzu`: app desktop.
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod desktop {
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -113,6 +116,9 @@ fn run() -> Result<(), AppError> {
     if let Some((w, h)) = cli.size {
         app.window.window().set_size(slint::LogicalSize::new(w, h));
     }
+    // Garante que a janela fique visível: com o renderer de software (fallback quando o FemtoVG
+    // não está disponível) o probe não chama show(), e o loop rodaria sem janela.
+    app.window.window().show()?;
     match cli.snapshot {
         Some(dir) => kazzu_app::snapshot::run(app, dir, opts.software_renderer),
         None => app.run(),
@@ -138,7 +144,7 @@ fn relaunch_software() -> ExitCode {
     }
 }
 
-fn main() -> ExitCode {
+pub(super) fn main() -> ExitCode {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,lofty=error")).init();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -148,4 +154,16 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn main() -> std::process::ExitCode {
+    desktop::main()
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn main() {
+    #[cfg(target_os = "ios")]
+    kazzu_app::kazzu_ios_main();
 }

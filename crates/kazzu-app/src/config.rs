@@ -15,6 +15,7 @@ pub enum ThemePref {
     Auto,
     Light,
     Dark,
+    Oled,
 }
 
 /// Origem da cor de destaque.
@@ -69,7 +70,42 @@ impl StreamQualityPref {
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
+pub struct MobileAppearance {
+    pub glass: [f32; 5],
+    pub rounded: bool,
+    pub effects: i32,
+    pub vinyl: i32,
+    pub crossfade_seconds: i32,
+}
+
+impl Default for MobileAppearance {
+    fn default() -> Self {
+        Self { glass: [45.0, 24.0, 48.0, 107.0, 36.0], rounded: true, effects: 1, vinyl: 0, crossfade_seconds: 0 }
+    }
+}
+
+impl MobileAppearance {
+    pub fn sanitize(&mut self) {
+        let ranges = [(0.0, 100.0), (0.0, 40.0), (0.0, 100.0), (80.0, 130.0), (0.0, 100.0)];
+        let defaults = Self::default().glass;
+        for (i, (min, max)) in ranges.into_iter().enumerate() {
+            let value = self.glass[i];
+            self.glass[i] = if value.is_finite() { value.clamp(min, max) } else { defaults[i] };
+        }
+        self.effects = self.effects.clamp(0, 2);
+        self.vinyl = self.vinyl.clamp(0, 2);
+        self.crossfade_seconds = self.crossfade_seconds.clamp(0, 8) / 2 * 2;
+    }
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Config {
+    pub glass_style: i32,
+    pub color_palette: i32,
+    pub artwork_background: bool,
+    pub library_view: i32,
+    pub library_density: i32,
     pub theme: ThemePref,
     pub accent: AccentPref,
     /// `None` = ainda não decidido (usa a preferência do sistema, se houver).
@@ -85,11 +121,17 @@ pub struct Config {
     pub autoplay_radio: bool,
     /// O aviso "O YouTube Music já está ativo" já foi dispensado (nunca volta).
     pub first_run_dismissed: bool,
+    pub mobile_appearance: MobileAppearance,
 }
 
 impl Default for Config {
     fn default() -> Self {
         Self {
+            glass_style: 1,
+            color_palette: 0,
+            artwork_background: true,
+            library_view: 0,
+            library_density: 1,
             theme: ThemePref::Dark,
             accent: AccentPref::Cover,
             reduce_motion: None,
@@ -99,6 +141,7 @@ impl Default for Config {
             stream_quality: StreamQualityPref::Original,
             autoplay_radio: true,
             first_run_dismissed: false,
+            mobile_appearance: MobileAppearance::default(),
         }
     }
 }
@@ -136,7 +179,12 @@ impl Config {
     /// Corrige valores impossíveis vindos de um arquivo editado à mão (`volume = nan`, 7, -1...).
     pub fn sanitized(mut self) -> Self {
         self.volume = if self.volume.is_finite() { self.volume.clamp(0.0, 1.0) } else { 1.0 };
+        self.glass_style = self.glass_style.clamp(0, 3);
+        self.color_palette = self.color_palette.clamp(0, 5);
+        self.library_view = self.library_view.clamp(0, 1);
+        self.library_density = self.library_density.clamp(0, 2);
         self.recent_searches.truncate(Self::MAX_RECENT);
+        self.mobile_appearance.sanitize();
         self
     }
 
@@ -170,6 +218,7 @@ impl Config {
         self.recent_searches.retain(|s| !s.eq_ignore_ascii_case(q));
         self.recent_searches.insert(0, q.to_owned());
         self.recent_searches.truncate(Self::MAX_RECENT);
+        self.mobile_appearance.sanitize();
     }
 }
 
@@ -188,7 +237,7 @@ mod tests {
     fn roundtrip_and_partial_files() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub/config.toml");
-        let mut cfg = Config { theme: ThemePref::Light, reduce_motion: Some(true), ..Config::default() };
+        let mut cfg = Config { theme: ThemePref::Light, color_palette: 4, reduce_motion: Some(true), ..Config::default() };
         cfg.push_recent_search("aurora");
         cfg.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), cfg);

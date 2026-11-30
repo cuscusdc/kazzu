@@ -1,0 +1,34 @@
+[package]
+name = "kazzu-universal-demo"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+publish = false
+
+[lib]
+crate-type = ["cdylib"]
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "backend-android-activity-06",
+    "renderer-femtovg",
+    "renderer-software",
+    "compat-1-2",
+] }
+jni = "0.21"
+femtovg = { version = "0.28", default-features = false, features = ["kazzu-liquid-glass"] }
+log = "0.4"
+android_logger = "0.15"
+
+[build-dependencies]
+slint-build = "1.19"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "compat-1-2",
+] }

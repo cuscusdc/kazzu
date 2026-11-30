@@ -1,218 +1,259 @@
-// Janela raiz do Kazzu (v4). UMA árvore: o celular (compacto, < 600) é a base; `Theme.wide` (>= 1100) acrescenta a barra lateral e
-// a barra de reprodução. O conteúdo rola por baixo do cromo (doca, cabeçalho recolhido), que é vidro. Fundo liso: toda a cor vem das capas.
-import "fonts/Inter-Regular.ttf";
-import "fonts/Inter-SemiBold.ttf";
-import "fonts/Inter-Bold.ttf";
-import "fonts/InterDisplay-Bold.ttf";
+import { Theme } from "theme.slint";
+import { Session, Page, Sheet } from "state.slint";
+import { Catalog } from "catalog.slint";
+import { Control, Glass, Label, EntryRow, SearchField } from "components.slint";
+import { Home, Explore, Library, Search } from "browse.slint";
+import { MiniPlayer, Player, PlayerSheet, ProfileMenu } from "player.slint";
+import { Together, Replay, ReplayStory, Settings } from "pages.slint";
+import { ScrollView, Palette } from "std-widgets.slint";
 
-import { Palette } from "std-widgets.slint";
-import { Theme } from "theme/tokens.slint";
-import { Icons } from "theme/icons.slint";
-import { Metrics } from "theme/metrics.slint";
-import { Nav } from "theme/nav-state.slint";
-import { AppState, Tab, RepeatMode, SearchState, ThemeMode, DetailKind, LoadState, Track, Album, Highlight, Artist, Playlist, Collection, OutputDevice, ProviderRow } from "theme/app-contract.slint";
-import { Glass, Button, TextButton } from "components/atoms.slint";
-import { Dock, TopBar, Toast, Sidebar, NowBar } from "components/chrome.slint";
-import { MenuSheet, PlaylistSheet, NewPlaylistSheet, QueueSheet } from "components/sheets.slint";
-import { HomeScreen } from "screens/home.slint";
-import { ExploreScreen } from "screens/explore.slint";
-import { LibraryScreen } from "screens/library.slint";
-import { SearchScreen } from "screens/search.slint";
-import { SettingsScreen } from "screens/settings.slint";
-import { DetailScreen } from "screens/detail.slint";
-import { PlayerScreen } from "screens/player.slint";
+export { Session, Page, Sheet, Theme }
 
-export { Metrics, Nav, Theme, AppState, Tab, RepeatMode, SearchState, ThemeMode, DetailKind, LoadState, Track, Album, Highlight, Artist, Playlist, Collection, OutputDevice, ProviderRow }
+struct Destination { title: string, icon: image, page: Page }
+
+component Brand inherits Glass {
+    width: 132px; height: 48px;
+    background: transparent; border-width: 0px;
+    Image { x: 2px; width: 24px; height: 24px; source: @image-url("assets/mark.svg"); colorize: Theme.accent; }
+    Image { x: 39px; width: 97px; height: 32px; source: @image-url("assets/word.svg"); colorize: Theme.text; }
+}
 
 export component AppWindow inherits Window {
-    title: "Kazzu";
-    icon: @image-url("assets/icon-256.png");
-    default-font-family: Theme.font;
-    default-font-size: Theme.text-lg;
-    background: Theme.paper;
+    title: "Kazzu · Universal";
+    preferred-width: root.preview-desktop ? 1366px : 390px;
+    preferred-height: 844px;
     min-width: 320px;
     min-height: 480px;
-    // desktop abre largo (barra lateral); no Android a janela ocupa a tela e estes valores não contam
-    preferred-width: 1280px;
-    preferred-height: 800px;
-
-    init => { Theme.window-w = self.width; copy-insets(); apply-theme(); keys.focus(); }
-    // Áreas seguras: o backend (Android) alimenta Window.safe-area-inset-*; a UI só lê AppState.safe-* (a galeria pode forçar).
-    function copy-insets() {
-        AppState.safe-top = self.safe-area-insets.top;
-        AppState.safe-bottom = self.safe-area-insets.bottom;
-        AppState.safe-left = self.safe-area-insets.left;
-        AppState.safe-right = self.safe-area-insets.right;
+    default-font-family: "Roboto Flex";
+    background: Theme.bg;
+    in property <string> preview;
+    in property <bool> preview-desktop;
+    callback qa-state(string);
+    private property <string> qa-snapshot: "page=\{Session.page == Page.home ? "home" : Session.page == Page.explore ? "explore" : Session.page == Page.library ? "library" : Session.page == Page.search ? "search" : Session.page == Page.settings ? "settings" : Session.page == Page.replay ? "replay" : "together"};sheet=\{Session.sheet == Sheet.none ? "none" : Session.sheet == Sheet.profile ? "profile" : Session.sheet == Sheet.queue ? "queue" : Session.sheet == Sheet.timer ? "timer" : Session.sheet == Sheet.output ? "output" : Session.sheet == Sheet.playlist ? "playlist" : "other"};expanded=\{Session.expanded ? 1 : 0};playing=\{Session.playing ? 1 : 0};track=\{Session.current};liked=\{Session.favorited ? 1 : 0};volume=\{round(Session.volume * 100)};lyrics=\{Session.lyrics ? 1 : 0};filter=\{Session.home-filter}";
+    changed qa-snapshot => { root.qa-state(root.qa-snapshot); }
+    changed preview => {
+        if self.preview == "player" || self.preview == "queue" || self.preview == "more" { Session.expanded = true; }
+        if self.preview == "queue" { Session.sheet = Sheet.queue; }
+        if self.preview == "more" { Session.vinyl = 2; Session.sheet = Sheet.more; }
+        if self.preview == "explore" { Session.go(Page.explore); }
+        if self.preview == "library" { Session.go(Page.library); }
+        if self.preview == "together" { Session.go(Page.together); }
+        if self.preview == "search" { Session.go(Page.search); Session.query = "Nirvana"; }
+        if self.preview == "replay" { Session.go(Page.replay); }
+        if self.preview == "profile" { Session.sheet = Sheet.profile; }
+        if self.preview == "liked" { Session.like(); }
+        if self.preview == "settings" { Session.go(Page.settings); }
     }
-    property <length> inset-t: self.safe-area-insets.top;
-    property <length> inset-b: self.safe-area-insets.bottom;
-    property <length> inset-l: self.safe-area-insets.left;
-    property <length> inset-r: self.safe-area-insets.right;
-    changed inset-t => { AppState.safe-top = self.inset-t; }
-    changed inset-b => { AppState.safe-bottom = self.inset-b; }
-    changed inset-l => { AppState.safe-left = self.inset-l; }
-    changed inset-r => { AppState.safe-right = self.inset-r; }
-    changed width => { Theme.window-w = self.width; }
-
-    // Tema: "Auto" segue o sistema (Palette do Slint); Claro/Escuro são fixos. O Rust chama apply-theme ao mudar a preferência.
-    property <bool> sys-dark: Palette.color-scheme != ColorScheme.light;
-    changed sys-dark => { root.apply-theme(); }
-    property <ThemeMode> cur-mode: AppState.theme-mode;
-    changed cur-mode => { root.apply-theme(); }
-    public function apply-theme() {
-        Theme.dark = AppState.theme-mode == ThemeMode.dark || (AppState.theme-mode == ThemeMode.auto && root.sys-dark);
+    private property <bool> wide: self.width >= Theme.wide-breakpoint;
+    private property <length> rail: !self.wide ? 0px : Session.collapsed ? 78px : Theme.rail-w;
+    private property <length> top: self.safe-area-insets.top;
+    private property <length> bottom: self.safe-area-insets.bottom;
+    private property <length> left: self.safe-area-insets.left;
+    private property <length> right: self.safe-area-insets.right;
+    private property <[Destination]> destinations: [
+        { title: "Início", icon: @image-url("assets/home.svg"), page: Page.home },
+        { title: "Explorar", icon: @image-url("assets/compass.svg"), page: Page.explore },
+        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library },
+        { title: "Together", icon: @image-url("assets/group.svg"), page: Page.together }
+    ];
+    private property <string> heading:
+        Session.page == Page.home ? "Início" : Session.page == Page.explore ? "Explorar" :
+        Session.page == Page.library ? "Biblioteca" : Session.page == Page.together ? "Together" :
+        Session.page == Page.replay ? "Replay" : Session.page == Page.search ? "Pesquisa" : "Configurações";
+    private property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
+    private property <int> theme-mode: Session.theme-mode;
+    private property <int> scheme-index: Session.dynamic-color ? Session.current : 0;
+    changed system-dark => { root.apply-theme(); }
+    changed theme-mode => { root.apply-theme(); }
+    changed scheme-index => { Theme.track-index = root.scheme-index; }
+    function apply-theme() {
+        Theme.amoled = root.theme-mode == 2;
+        Theme.dark = root.theme-mode == 1 || root.theme-mode == 2 || (root.theme-mode == 3 && root.system-dark);
     }
-    /// Voltar (Esc; o Rust chama no botão Voltar do Android). false = já está no Início sem nada aberto (o sistema sai do app).
-    public function go-back() -> bool { return Nav.back(); }
-
-    // O foco volta ao atalho global quando algo abre/fecha (sem isso Espaço/setas ficariam mudos). A Busca pede o foco ao campo.
-    property <Tab> cur-tab: AppState.tab;
-    property <bool> cur-player: AppState.player-open;
-    property <bool> cur-queue: AppState.queue-open;
-    property <bool> cur-detail: AppState.detail-open;
-    changed cur-tab => { if (AppState.tab != Tab.search) { keys.focus(); } }
-    changed cur-player => { keys.focus(); }
-    changed cur-queue => { keys.focus(); }
-    changed cur-detail => { keys.focus(); }
-
-    property <bool> sheet-up: AppState.queue-open || AppState.menu-open || AppState.playlist-sheet-open || AppState.new-playlist-open;
-    // destino ativo da barra lateral e da doca: 0 Início, 1 Explorar, 2 Biblioteca, 3 Buscar, 4 Ajustes (nenhum)
-    property <int> tab-idx: AppState.tab == Tab.home ? 0 : AppState.tab == Tab.explore ? 1 : AppState.tab == Tab.library ? 2 : AppState.tab == Tab.search ? 3 : 4;
-    function go(i: int) { Nav.go(i == 0 ? Tab.home : i == 1 ? Tab.explore : i == 2 ? Tab.library : Tab.search); }
-    property <length> side-w: Theme.wide ? Metrics.sidebar-w : 0px;
-    property <length> content-x: AppState.safe-left + side-w;
-    property <length> content-w: root.width - content-x - AppState.safe-right;
-    property <length> scrolled: AppState.detail-open ? -Metrics.scroll-detail : -Metrics.saved-scroll(AppState.tab);
-    property <bool> bar-shown: AppState.detail-open ? root.scrolled > (content-w >= 840px ? 160px : min(content-w, 520px) - 110px) : root.scrolled > 56px;
-    property <string> bar-title: AppState.detail-open ? AppState.detail-title : AppState.tab == Tab.home ? (Theme.wide ? "Início" : "") : AppState.tab == Tab.explore ? "Explorar" : AppState.tab == Tab.search ? "Buscar" : AppState.tab == Tab.library ? "Biblioteca" : "Ajustes";
-
+    init => { root.apply-theme(); keys.focus(); }
+    Timer {
+        running: Session.playing || Session.sleep-seconds > 0;
+        interval: 1s;
+        triggered => {
+            if Session.playing {
+                if Session.position + 1 >= Session.track.duration {
+                    if Session.repeat { Session.position = 0; } else { Session.next(); }
+                } else { Session.position += 1; }
+            }
+            if Session.sleep-seconds > 0 {
+                Session.sleep-seconds -= 1;
+                if Session.sleep-seconds == 0 { Session.playing = false; }
+            }
+        }
+    }
+    Timer { running: !Session.message.is-empty; interval: 2600ms; triggered => { Session.message = ""; } }
     keys := FocusScope {
-        width: 100%;
-        height: 100%;
-        key-pressed(e) => {
-            // Esc (desktop) e Voltar do Android (Key.Back): só "accept" se algo foi fechado; senão o sistema fecha o app
-            if (e.text == Key.Escape || e.text == Key.Back) { return root.go-back() ? accept : reject; }
-            if (e.text == " ") { AppState.toggle-play(); return accept; }
-            if (e.text == Key.LeftArrow) { AppState.seek-relative(-5); return accept; }
-            if (e.text == Key.RightArrow) { AppState.seek-relative(5); return accept; }
-            if (e.text == Key.UpArrow) { AppState.volume-step(1); return accept; }
-            if (e.text == Key.DownArrow) { AppState.volume-step(-1); return accept; }
+        key-pressed(event) => {
+            if event.text == Key.Escape || event.text == Key.Back { Session.back(); return accept; }
+            if event.modifiers.control && event.text == "k" { Session.sheet = Sheet.command; return accept; }
+            if event.text == " " { Session.playing = !Session.playing; return accept; }
+            if event.text == "j" { Session.previous(); return accept; }
+            if event.text == "l" { Session.next(); return accept; }
+            if event.text == "s" { Session.shuffle = !Session.shuffle; return accept; }
+            if event.text == "r" { Session.repeat = !Session.repeat; return accept; }
             return reject;
         }
-
-        // ---- a área de conteúdo: a tela da aba (ou o detalhe) e o cromo que flutua sobre ela
-        area := Rectangle {
-            x: root.content-x;
-            width: root.content-w;
-            height: parent.height;
-            // as telas ficam numa coluna de até 1240, centralizada (janelas muito largas)
-            screens := Rectangle {
-                x: (parent.width - self.width) / 2;
-                width: min(parent.width, 1240px);
-                if AppState.detail-open : DetailScreen { }
-                if !AppState.detail-open && AppState.tab == Tab.home : HomeScreen { }
-                if !AppState.detail-open && AppState.tab == Tab.explore : ExploreScreen { }
-                if !AppState.detail-open && AppState.tab == Tab.library : LibraryScreen { }
-                if !AppState.detail-open && AppState.tab == Tab.search : SearchScreen { }
-                if !AppState.detail-open && AppState.tab == Tab.settings : SettingsScreen { }
+        if Session.blobs : Rectangle {
+            clip: true;
+            private property <length> vmax: max(self.width, self.height);
+            Image {
+                source: @image-url("assets/blob-1.svg");
+                width: max(520px, parent.vmax * 0.62);
+                height: self.width;
+                x: parent.width - self.width + parent.vmax * 0.18;
+                y: -parent.vmax * 0.22;
+                colorize: Theme.dark ? Theme.accent-container : #9183b2;
             }
-            TopBar {
-                y: 0;
-                width: parent.width;
-                safe-top: AppState.safe-top;
-                shown: root.bar-shown;
-                title: root.bar-title;
-                back: AppState.detail-open;
-                back-clicked => { Nav.close-detail(); }
+            Image {
+                source: @image-url("assets/blob-2.svg");
+                width: max(380px, parent.vmax * 0.46); height: self.width;
+                x: -parent.vmax * 0.14; y: parent.height - self.height + parent.vmax * 0.16;
+                colorize: Session.track.tint; opacity: 0.14;
             }
-            if !Theme.wide && !AppState.player-open : Dock {
-                y: parent.height - self.height;
-                width: parent.width;
-                tab: root.tab-idx;
-                has-now: AppState.has-now;
-                now: AppState.now;
-                now-tint: AppState.backdrop-wide;
-                now-dim: AppState.mini-dim;
-                playing: AppState.playing;
-                progress: AppState.progress;
-                safe-bottom: AppState.safe-bottom;
-                go(i) => { root.go(i); }
-                open-player => { Nav.open-player(); }
-                toggle-play => { AppState.toggle-play(); }
-                next => { AppState.next(); }
-            }
-            if Theme.wide && AppState.has-now && !AppState.player-open : NowBar {
-                x: Theme.s-md;
-                y: parent.height - self.height - Theme.s-md - AppState.safe-bottom;
-                width: parent.width - 2 * Theme.s-md;
-                now: AppState.now;
-                playing: AppState.playing;
-                progress: AppState.progress;
-                position: AppState.position-label;
-                remaining: AppState.remaining-label;
-                volume: AppState.volume;
-                open-player => { Nav.open-player(); }
-                toggle-play => { AppState.toggle-play(); }
-                previous => { AppState.previous(); }
-                next => { AppState.next(); }
-                seek(v) => { AppState.seek(v); }
-                set-volume(v) => { AppState.set-volume(v); }
-                toggle-like => { AppState.toggle-like(AppState.now.id); }
-                open-queue => { AppState.queue-open = true; }
+            Image {
+                source: @image-url("assets/blob-3.svg");
+                width: max(200px, parent.vmax * 0.24); height: self.width;
+                x: parent.width * 0.86 - self.width; y: parent.height - self.height + parent.vmax * 0.09;
+                colorize: Session.track.art; opacity: 0.16;
             }
         }
-        if Theme.wide : Sidebar {
-            x: AppState.safe-left;
-            width: Metrics.sidebar-w;
-            height: parent.height;
-            tab: AppState.detail-open ? 4 : root.tab-idx;
-            safe-top: AppState.safe-top;
-            playlists: AppState.playlists;
-            go(i) => { root.go(i); }
-            open-playlist(id) => { AppState.open-playlist(id); }
-        }
-
-        // ---- oferta de desempenho (aviso nível 2): aceitar liga Reduzir transparência
-        if AppState.perf-offer && !Theme.reduce-transparency : Glass {
-            radius: Theme.r-card;
-            width: min(560px, root.width - 2 * Theme.s-md);
-            x: (root.width - self.width) / 2;
-            y: AppState.safe-top + Theme.s-xs;
-            height: offer-col.preferred-height + 2 * Theme.s-md;
-            accessible-role: groupbox;
-            accessible-label: "Deixar mais leve?";
-            offer-col := VerticalLayout {
-                padding: Theme.s-md;
-                spacing: Theme.s-xxs;
-                Text { text: "Deixar mais leve?"; color: Theme.ink; font-size: Theme.text-lg; font-weight: 600; accessible-role: AccessibleRole.text; }
-                Text { text: "O app está lento neste aparelho. Reduzir a transparência ajuda."; color: Theme.ink; font-size: Theme.text-md; wrap: word-wrap; accessible-role: AccessibleRole.text; }
+        if root.wide : Glass {
+            x: root.left; y: root.top;
+            width: root.rail; height: parent.height - root.top - root.bottom;
+            border-radius: 0px; border-width: 0px;
+            background: Theme.card.with-alpha(0.86);
+            VerticalLayout {
+                padding: 10px; alignment: start;
                 HorizontalLayout {
-                    spacing: Theme.s-xs;
-                    alignment: end;
-                    TextButton { text: "Agora não"; ink: Theme.ink; width: 112px; clicked => { AppState.perf-offer-dismiss(); } }
-                    Button { text: "Reduzir transparência"; primary: true; clicked => { Theme.reduce-transparency = true; AppState.reduce-transparency-changed(true); AppState.perf-offer-accept(); } }
+                    height: 49px; alignment: Session.collapsed ? center : space-between;
+                    if !Session.collapsed : Brand { }
+                    Control {
+                        width: 40px; icon-only: true; label: Session.collapsed ? "Expandir menu" : "Recolher menu";
+                        icon: Session.collapsed ? @image-url("assets/chev.svg") : @image-url("assets/back.svg");
+                        clicked => { Session.collapsed = !Session.collapsed; }
+                    }
+                }
+                if !Session.collapsed : Label { height: 31px; text: "MENU"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
+                for d in root.destinations : VerticalLayout {
+                    if (d.page != Page.explore || Session.show-explore) && (d.page != Page.together || Session.show-together) : Control {
+                        height: 42px; leading: !Session.collapsed; label: d.title; icon: d.icon; active: Session.page == d.page; icon-only: Session.collapsed;
+                        clicked => { Session.go(d.page); }
+                    }
+                }
+                if !Session.collapsed : Label { height: 32px; text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
+            }
+            if !Session.collapsed : ScrollView {
+                    x: 12px;
+                    y: 291px - (Session.show-explore ? 0px : 42px) - (Session.show-together ? 0px : 42px);
+                    width: parent.width - 24px;
+                    height: max(0px, parent.height - self.y - 10px);
+                    vertical-scrollbar-policy: always-off;
+                    horizontal-scrollbar-policy: always-off;
+                    content-width: self.width;
+                    content-height: pins.preferred-height;
+                    pins := VerticalLayout {
+                        width: parent.width;
+                        spacing: 5px;
+                        for p in Catalog.all-playlists : EntryRow {
+                            title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone;
+                            clicked => { Session.playlist-title = p.title; Session.sheet = Sheet.playlist; }
+                        }
+                    }
+                }
+        }
+        Rectangle {
+            x: root.left + root.rail + (root.wide ? 40px : Theme.pad); y: root.top + 20px;
+            width: parent.width - self.x - root.right - Theme.pad; height: 54px;
+            HorizontalLayout {
+                spacing: 8px;
+                if !root.wide && Session.page != Page.settings : Brand { }
+                if !root.wide && Session.page == Page.settings : Control {
+                    width: 44px; height: 44px; surface: true; icon-only: true;
+                    label: "Voltar"; icon: @image-url("assets/back.svg");
+                    clicked => { if (Session.mobile-settings-section >= 0) { Session.mobile-settings-section = -1; } else { Session.back(); } }
+                }
+                if root.wide : Control { width: 34px; icon-only: true; label: "Voltar"; icon: @image-url("assets/back.svg"); enabled: Session.history.length > 0; clicked => { Session.back(); } }
+                if root.wide : Control { width: 34px; icon-only: true; label: "Avançar"; icon: @image-url("assets/chev.svg"); enabled: Session.forward-history.length > 0; clicked => { Session.forward(); } }
+                if root.wide : SearchField {
+                    horizontal-stretch: 1; shortcut: true;
+                    text <=> Session.query;
+                    accepted => { Session.go(Page.search); }
+                }
+                if !root.wide : Rectangle { horizontal-stretch: 1; }
+                if !root.wide && Session.page == Page.settings : Label { text: "Configurações"; font-weight: 750; }
+                if root.wide || Session.page != Page.settings : Control { icon-only: true; width: 46px; height: 46px; surface: true; label: "Together"; mark-active: false; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
+                if root.wide || Session.page != Page.settings : Control { width: 46px; height: 46px; surface: true; icon-only: true; label: "Replay"; mark-active: false; icon: @image-url("assets/chart.svg"); active: Session.page == Page.replay; clicked => { Session.go(Page.replay); } }
+                if root.wide || Session.page != Page.settings : Control { width: 44px; height: 44px; label: "C"; filled: true; clicked => { Session.sheet = Sheet.profile; } }
+            }
+        }
+        body := ScrollView {
+            x: root.left + root.rail; y: root.top + (root.wide ? 101px : 90px);
+            width: parent.width - self.x - root.right;
+            height: parent.height - self.y - root.bottom;
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: always-off;
+            content-width: self.width;
+            content-height: content.preferred-height;
+            property <Page> route: Session.page;
+            changed route => { self.content-y = 0px; }
+            content := VerticalLayout {
+                width: body.width; padding-left: root.wide ? 40px : Theme.pad; padding-right: root.wide ? 20px : Theme.pad; padding-bottom: root.wide ? 138px : 152px; spacing: 14px;
+                if root.wide || Session.page != Page.settings : Label { height: root.wide ? 48px : 44px; text: root.heading; font-size: root.wide ? 40px : 32px; font-weight: 850; }
+                if Session.page == Page.home : Home { wide: root.wide; }
+                if Session.page == Page.explore : Explore { wide: root.wide; }
+                if Session.page == Page.library : Library { wide: root.wide; }
+                if Session.page == Page.search : Search { }
+                if Session.page == Page.together : Together { wide: root.wide; }
+                if Session.page == Page.replay : Replay { wide: root.wide; }
+                if Session.page == Page.settings : Settings { wide: root.wide; }
+            }
+        }
+        MiniPlayer {
+            x: root.left + root.rail + (root.wide ? 40px : 12px);
+            y: parent.height - root.bottom - self.height - (root.wide ? 24px : 76px);
+            width: parent.width - self.x - root.right - (root.wide ? 24px : 12px);
+            wide: root.wide;
+        }
+        if !root.wide : HorizontalLayout {
+            x: root.left + 12px; y: parent.height - root.bottom - self.height - 12px;
+            width: parent.width - root.left - root.right - 24px; height: 56px; spacing: 8px;
+            Glass {
+                HorizontalLayout {
+                    padding: 4px; spacing: 2px;
+                    for index in 3 : Rectangle {
+                        border-radius: self.height / 2;
+                        border-width: 0px;
+                        background: Session.page == root.destinations[index].page ? Theme.accent-container : transparent;
+                        accessible-role: button;
+                        accessible-label: root.destinations[index].title;
+                        accessible-action-default => { Session.go(root.destinations[index].page); }
+                        VerticalLayout {
+                            alignment: center; spacing: 2px;
+                            Image { height: 20px; source: root.destinations[index].icon; colorize: Theme.text; }
+                            Label { height: 14px; font-size: 10px; text: root.destinations[index].title; horizontal-alignment: center; }
+                        }
+                        TouchArea { clicked => { Session.go(root.destinations[index].page); } }
+                    }
                 }
             }
+            Glass {
+                width: 56px;
+                Control { icon-only: true; label: "Pesquisar"; icon: @image-url("assets/search.svg"); clicked => { Session.go(Page.search); } }
+            }
         }
-
-        // ---- player (folha cheia, sempre escura) e folhas
-        if AppState.player-open : PlayerScreen { width: 100%; height: 100%; }
-        if AppState.queue-open : QueueSheet { width: 100%; height: 100%; }
-        if AppState.menu-open : MenuSheet { width: 100%; height: 100%; }
-        if AppState.playlist-sheet-open : PlaylistSheet { width: 100%; height: 100%; }
-        if AppState.new-playlist-open : NewPlaylistSheet { width: 100%; height: 100%; }
-
-        // ---- aviso: 8 acima do cromo (em cima de tudo)
-        Toast {
-            message: AppState.toast-text;
-            error: AppState.toast-error;
-            action-label: AppState.toast-action-label;
-            seq: AppState.toast-seq;
-            avail: root.width;
-            x: (root.width - self.width) / 2;
-            y: root.height - ((AppState.player-open || root.sheet-up) ? Theme.s-xl + AppState.safe-bottom : Metrics.chrome-top) - Theme.s-xs - self.height;
-            action => { AppState.toast-action(); }
-            dismissed => { AppState.dismiss-toast(); }
+        if Session.expanded : Player { x: root.rail; y: 0px; width: parent.width - self.x; height: parent.height; wide: root.wide; safe-top: root.top; safe-bottom: root.bottom; }
+        if Session.replay-story >= 0 : ReplayStory { }
+        if Session.sheet != Sheet.none && Session.sheet != Sheet.profile : PlayerSheet { }
+        if Session.sheet == Sheet.profile : ProfileMenu { safe-top: root.top; safe-right: root.right; }
+        if !Session.message.is-empty : Glass {
+            x: (parent.width - self.width) / 2; y: parent.height - self.height - root.bottom - 146px;
+            width: min(parent.width - 24px, 400px); height: 46px; background: Theme.card;
+            Label { text: Session.message; horizontal-alignment: center; }
         }
     }
 }

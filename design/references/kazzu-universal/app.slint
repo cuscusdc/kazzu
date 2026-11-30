@@ -1,0 +1,90 @@
+import { Theme } from "theme.slint";
+import { Island, SideRail, TrackTile } from "components.slint";
+
+// Dados de uma peça da grade de atalhos. row/col são calculados no Rust
+// a partir de cols (3 no telefone, automático no desktop).
+export struct TileItem {
+    title: string,
+    tint: color,
+    row: int,
+    col: int,
+}
+
+export component AppWindow inherits Window {
+    title: "kazzu";
+    preferred-width: 390px;
+    preferred-height: 844px;
+    min-width: 360px;
+    min-height: 640px;
+    background: Theme.bg;
+
+    // Entradas vindas do Rust
+    in property <[TileItem]> quick-tiles;
+    in property <int> grid-cols: 3;
+    in property <int> screen: 0;         // 0 início, 1 explorar, 2 biblioteca, 3 together
+    in property <int> rows-count: 4;
+
+    // Eventos para o Rust
+    callback navigate(int);
+    callback play-track(int);
+
+    property <bool> wide: root.width >= Theme.wide-breakpoint;
+    property <[string]> nav-labels: ["Início", "Explorar", "Biblioteca", "Together"];
+
+    // Telefone: ilha inferior
+    if !root.wide : Island {
+        x: 0px;
+        y: root.height - self.height - 12px;
+        width: root.width;
+        labels: ["Início", "Explorar", "Biblioteca"];
+        active: root.screen;
+        select(i) => { root.navigate(i); }
+    }
+
+    // Desktop: barra lateral
+    if root.wide : SideRail {
+        x: 16px;
+        y: 16px;
+        height: root.height - 32px;
+        labels: root.nav-labels;
+        active: root.screen;
+        select(i) => { root.navigate(i); }
+    }
+
+    // Área de conteúdo
+    Rectangle {
+        x: root.wide ? Theme.rail-w + 24px : 16px;
+        y: 16px;
+        width: root.width - self.x - 16px;
+        height: root.height - 32px;
+        background: transparent;
+
+        Text {
+            x: 0px;
+            y: 16px;
+            text: root.screen == 0 ? "Início" : (root.screen == 1 ? "Explorar" : (root.screen == 2 ? "Biblioteca" : "Together"));
+            color: Theme.text;
+            font-size: 34px;
+            font-weight: 700;
+        }
+
+        // Escolha rápida: grade de atalhos (3 colunas no telefone)
+        Rectangle {
+            x: 0px;
+            y: 80px;
+            width: parent.width;
+            height: parent.height - 80px;
+            background: transparent;
+
+            for tile[i] in root.quick-tiles : TrackTile {
+                x: tile.col * ((parent.width - (root.grid-cols - 1) * 10px) / root.grid-cols + 10px);
+                y: tile.row * ((parent.width - (root.grid-cols - 1) * 10px) / root.grid-cols + 10px);
+                width: (parent.width - (root.grid-cols - 1) * 10px) / root.grid-cols;
+                height: self.width;
+                title: tile.title;
+                tint: tile.tint;
+                clicked => { root.play-track(i); }
+            }
+        }
+    }
+}

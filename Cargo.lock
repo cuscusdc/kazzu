@@ -627,6 +627,12 @@ checksum = "f2032f911046de80f0a198e0901378627c33f59ea0ac00e363d481118bd70a53"
 
 [[package]]
 name = "base64"
+version = "0.22.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "72b3254f16251a8381aa12e40e3c4d2f0199f8c6508fbecb9d91f575e0fbb8c6"
+
+[[package]]
+name = "base64"
 version = "0.23.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ac07cdecf99051d9a5238b80f35af32cdeba5b336e55d957b318b50137e18da5"
@@ -657,7 +663,7 @@ dependencies = [
  "regex",
  "rustc-hash 2.1.3",
  "shlex",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -1103,6 +1109,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cpufeatures"
+version = "0.2.17"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "59ed5838eebb26a2bb2e58f6d5b5316989ae9d08bab10e0e6d103e656d1b0280"
+dependencies = [
+ "libc",
+]
+
+[[package]]
 name = "crc"
 version = "3.4.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1527,8 +1542,6 @@ dependencies = [
 [[package]]
 name = "femtovg"
 version = "0.28.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdd6dfbb6f827356c8a284b9b7ab83828d6d630fe5457aa59f56092ee49f407a"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -2904,7 +2917,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-app"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "android_logger",
  "crossbeam-channel",
@@ -2923,6 +2936,7 @@ dependencies = [
  "pollster",
  "rfd",
  "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "symphonia-adapter-libopus",
@@ -2935,7 +2949,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-audio"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "cpal",
  "crossbeam-channel",
@@ -2952,7 +2966,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-core"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -2962,7 +2976,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-library"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "directories",
  "hound",
@@ -2979,8 +2993,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "kazzu-ui-gallery"
+name = "kazzu-spotify"
 version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "blocking",
+ "directories",
+ "kazzu-core",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "ureq",
+ "url",
+]
+
+[[package]]
+name = "kazzu-ui-gallery"
+version = "0.6.0"
 dependencies = [
  "i-slint-backend-testing",
  "image",
@@ -2989,8 +3021,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kazzu-universal-demo"
+version = "0.6.0"
+dependencies = [
+ "android_logger",
+ "femtovg",
+ "jni 0.21.1",
+ "log",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "kazzu-ytm"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "async-trait",
  "blocking",
@@ -4260,12 +4304,12 @@ checksum = "e8cf8e6a8aa66ce33f63993ffc4ea4271eb5b0530a9002db8455ea6050c77bfa"
 
 [[package]]
 name = "prettyplease"
-version = "0.3.0"
+version = "0.2.37"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "2bfe0f4c752e450fc2faf62654f1c134747922825d5b04ca717b8874f41a40c0"
+checksum = "479ca8adacdd7ce8f1fb39ce9ecccbfe93a3f1344b3d0d97f20bc0196208f62b"
 dependencies = [
  "proc-macro2",
- "syn 3.0.10",
+ "syn 2.0.119",
 ]
 
 [[package]]
@@ -4880,6 +4924,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "9c187e0a369471c550af028cba56d4f4fa2a489ad28151ae95a4d340a2a8b782"
 dependencies = [
  "serde_core",
+]
+
+[[package]]
+name = "sha2"
+version = "0.10.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+dependencies = [
+ "cfg-if",
+ "cpufeatures",
+ "digest",
 ]
 
 [[package]]
@@ -5938,7 +5993,7 @@ version = "3.5.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3ac5cecf619ca81f66a96482db09687c9f7465af65f4300a8c30cca05bd5a59d"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "flate2",
  "log",
  "percent-encoding",
@@ -5955,7 +6010,7 @@ version = "0.7.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "622dce33c252115466d83f63e9744a18f12b4406aae51a01c15ad8fcf1185eb3"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "http",
  "httparse",
  "log",
@@ -5986,7 +6041,7 @@ version = "0.49.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "d09b73ee83641d390ad7ffd9000f347b16eb128e437675b6ff277ea5c7fcf22c"
 dependencies = [
- "base64",
+ "base64 0.23.1",
  "data-url",
  "flate2",
  "fontdb",

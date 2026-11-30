@@ -1,0 +1,184 @@
+import { Theme } from "theme.slint";
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component Glass inherits Rectangle {
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: Theme.line.with-alpha(Theme.dark ? 0.28 : 0.34);
+    background: @linear-gradient(155deg, Theme.text.with-alpha(0.16), Theme.glass, Theme.accent.with-alpha(0.12));
+    backdrop-blur: 5px;
+    drop-shadow-blur: 12px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #00000030;
+}
+
+export component Control inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> active;
+    in property <bool> tint-only;
+    in property <bool> mark-active: true;
+    in property <bool> filled;
+    in property <bool> subtle;
+    in property <bool> surface;
+    in property <bool> leading;
+    in property <length> glyph-size: 20px;
+    in property <bool> icon-only;
+    in property <bool> enabled: true;
+    callback clicked();
+    min-height: 36px;
+    min-width: root.icon-only ? 36px : line.preferred-width + 24px;
+    border-radius: self.height / 2;
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    backdrop-blur: root.surface ? 5px : 0px;
+    opacity: root.enabled ? 1 : 0.45;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    if root.icon-only : Image {
+        x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
+        width: root.glyph-size; height: root.glyph-size;
+        source: root.icon; colorize: root.filled ? Theme.on-accent : root.active && root.tint-only ? Theme.accent : Theme.text;
+    }
+    line := HorizontalLayout {
+        alignment: root.leading ? start : center;
+        padding-left: root.leading ? 12px : 0px;
+        spacing: 8px;
+        if !root.icon-only && root.icon.width > 0 : Rectangle {
+            width: root.glyph-size;
+            Image { source: root.icon; width: root.glyph-size; height: root.glyph-size; colorize: root.filled ? Theme.on-accent : Theme.text; }
+        }
+        if !root.icon-only : Label {
+            text: root.label;
+            color: root.filled ? Theme.on-accent : Theme.text;
+            font-weight: 650;
+        }
+    }
+    tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    keyboard := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component Section inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> action;
+    callback clicked();
+    Label { horizontal-stretch: 1; text: root.title; font-size: 22px; font-weight: 800; }
+    if !root.action.is-empty : Control { label: root.action; clicked => { root.clicked(); } }
+}
+
+export component Cover inherits Rectangle {
+    in property <image> art;
+    in property <color> tone: Theme.card-hover;
+    in property <string> glyph;
+    background: root.tone;
+    border-radius: Theme.radius-tile;
+    clip: true;
+    if root.art.width > 0 : Image { width: parent.width; height: parent.height; source: root.art; image-fit: cover; }
+    if !root.glyph.is-empty : Image {
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        width: min(32px, parent.width * 0.48); height: self.width;
+        source: root.glyph == "♥" ? @image-url("assets/heart.svg") : @image-url("assets/queue.svg");
+        colorize: white;
+    }
+}
+
+export component EntryRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> art;
+    in property <color> tone: Theme.card-hover;
+    in property <string> glyph;
+    in property <bool> flat;
+    callback clicked();
+    height: 56px;
+    border-radius: 14px;
+    backdrop-blur: root.flat ? 0px : 5px;
+    background: tap.has-hover ? Theme.card-hover : Theme.glass;
+    border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding: 6px;
+        spacing: 9px;
+        if root.art.width > 0 || !root.glyph.is-empty : Cover {
+            width: 44px; height: 44px; border-radius: 9px;
+            art: root.art; tone: root.tone; glyph: root.glyph;
+        }
+        VerticalLayout {
+            alignment: center;
+            Label { text: root.title; font-weight: 700; }
+            if !root.subtitle.is-empty : Label { text: root.subtitle; color: Theme.text-2; font-size: 12px; }
+        }
+    }
+    tap := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SliderBar inherits Rectangle {
+    in property <float> value;
+    in property <string> label;
+    callback moved(float);
+    min-height: 24px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: "\{round(root.value * 100)}%";
+    accessible-action-increment => { root.moved(min(1, root.value + 0.05)); }
+    accessible-action-decrement => { root.moved(max(0, root.value - 0.05)); }
+    Rectangle {
+        x: 6px; y: (root.height - self.height) / 2; width: root.width - 12px;
+        height: 4px; border-radius: 2px; background: Theme.text.with-alpha(0.25);
+        Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: Theme.accent; }
+    }
+    Rectangle {
+        x: clamp(root.value, 0, 1) * (root.width - 12px);
+        y: (root.height - 12px) / 2;
+        width: 12px; height: 12px; border-radius: 6px; background: Theme.text;
+    }
+    TouchArea {
+        moved => { if self.pressed { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); } }
+        clicked => { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); }
+    }
+}
+
+export component SearchField inherits Glass {
+    in-out property <string> text;
+    in property <string> hint: "Buscar músicas, artistas ou álbuns";
+    in property <bool> shortcut;
+    callback accepted();
+    min-height: 42px;
+    border-color: Theme.line.with-alpha(0.7);
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; spacing: 9px;
+        Rectangle {
+            width: 22px;
+            Image { width: 20px; height: 20px; source: @image-url("assets/search.svg"); colorize: Theme.text-2; }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Label { text: root.hint; horizontal-alignment: left; width: parent.width; color: Theme.text-2; visible: root.text.is-empty && !input.has-focus; }
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                text <=> root.text;
+                color: Theme.text;
+                font-size: 15px;
+                vertical-alignment: center;
+                accepted => { root.accepted(); }
+            }
+        }
+        if root.shortcut : Label { text: "Ctrl + K"; color: Theme.text-2; font-size: 11px; }
+    }
+}

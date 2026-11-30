@@ -132,6 +132,11 @@ pub struct ExploreVm {
 
 #[derive(Clone, Default)]
 pub struct LibraryVm {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    pub genres: Vec<String>,
+    pub listening_summary: String,
+    pub albums: Vec<AlbumVm>,
+    pub artists: Vec<ArtistVm>,
     pub collections: Vec<CollectionVm>,
     pub playlists: Vec<PlaylistVm>,
 }
@@ -154,6 +159,11 @@ pub enum DetailKindVm {
 
 #[derive(Clone, Default)]
 pub struct DetailVm {
+    #[cfg(any(target_os = "android", target_os = "ios"))]
+    pub cached_audio: bool,
+    pub editable_playlist: String,
+    pub description: String,
+    pub related: Vec<HighlightVm>,
     pub kind: DetailKindVm,
     pub state: LoadStateVm,
     pub title: String,
@@ -358,6 +368,7 @@ impl CoverSlots for SearchVm {
 
 impl CoverSlots for DetailVm {
     fn each_cover(&mut self, f: &mut dyn FnMut(Option<&str>, &mut Option<Pixels>)) {
+        each_in(&mut self.related, f);
         f(self.cover_url.as_deref(), &mut self.cover);
         each_in(&mut self.tracks, f);
         each_in(&mut self.albums, f);
@@ -397,4 +408,11 @@ pub fn apply_covers(vm: &mut dyn CoverSlots, lookup: &mut dyn FnMut(&str) -> Opt
         }
     });
     n
+}
+
+
+pub struct FolderListingVm {
+    pub current: String,
+    pub parent: String,
+    pub children: Vec<(String, String)>,
 }

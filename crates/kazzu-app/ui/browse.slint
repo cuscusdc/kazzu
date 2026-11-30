@@ -1,0 +1,214 @@
+import { Theme } from "theme.slint";
+import { Catalog, Entry } from "catalog.slint";
+import { Session, Page, Sheet } from "state.slint";
+import { Label, Cover, Section, Control, EntryRow, Glass, SearchField } from "components.slint";
+
+export component Chips inherits Flickable {
+    in property <[string]> labels;
+    in property <int> selected;
+    callback changed(int);
+    height: 40px;
+    content-width: max(self.width, row.preferred-width);
+    content-height: self.height;
+    row := HorizontalLayout {
+        x: 0px; width: parent.width;
+        alignment: start;
+        spacing: 5px;
+        for title[i] in root.labels : Control {
+            label: title; subtle: true; active: i == root.selected;
+            clicked => { root.changed(i); }
+        }
+    }
+}
+
+component SongGrid inherits Rectangle {
+    in property <bool> wide;
+    in property <int> start;
+    in property <int> count;
+    in property <bool> random;
+    in property <length> radius: Theme.radius-card;
+    in property <bool> album;
+    in property <bool> albums-only;
+    private property <int> cols: root.wide ? max(3, floor(self.width / 202px)) : 3;
+    private property <length> tile-w: (self.width - (root.cols - 1) * 10px) / root.cols;
+    private property <length> row-h: root.tile-w + (root.album ? 42px : 0px);
+    height: ceil((root.count + (root.random ? 1 : 0)) * 1.0 / root.cols) * (root.row-h + 10px) - 10px;
+
+    for slot in root.count + (root.random ? 1 : 0) : tile := Rectangle {
+        property <bool> is-random: slot == root.count;
+        property <int> index: self.is-random ? 0 : root.albums-only ? Catalog.albums[root.start + slot] : root.start + slot;
+        property <string> title: self.is-random ? "Aleatório" : root.album ? Catalog.songs[self.index].album : Catalog.songs[self.index].title;
+        x: mod(slot, root.cols) * (root.tile-w + 10px);
+        y: (slot - mod(slot, root.cols)) / root.cols * (root.row-h + 10px);
+        width: root.tile-w; height: root.row-h;
+        accessible-role: button;
+        accessible-label: self.title;
+        accessible-action-default => { if self.is-random { Session.random(); } else { Session.play(self.index); } }
+        Cover {
+            y: 0; height: self.width; border-radius: root.radius;
+            art: parent.is-random ? @image-url("") : Catalog.songs[parent.index].cover;
+            glyph: parent.is-random ? "⇄" : "";
+        }
+        if root.album : VerticalLayout {
+            y: root.tile-w + 3px; height: 36px;
+            Label { text: tile.title; font-weight: 750; }
+            Label { text: tile.is-random ? "" : Catalog.songs[tile.index].artist; color: Theme.text-2; font-size: 12px; }
+        }
+        if !root.album : Rectangle {
+            x: 6px; y: parent.height - 29px; width: parent.width - 12px; height: 23px;
+            border-radius: 12px; background: #000000a0;
+            Label { x: 4px; width: parent.width - 8px; text: tile.title; font-size: 12px; horizontal-alignment: left; font-weight: 750; color: white; }
+        }
+        TouchArea { clicked => { if parent.is-random { Session.random(); } else { Session.play(parent.index); } } }
+    }
+}
+
+component PlaylistGrid inherits Rectangle {
+    in property <[Entry]> items;
+    in property <int> count: root.items.length;
+    in property <bool> wide;
+    in property <bool> compact;
+    private property <int> cols: root.wide ? (root.compact ? 3 : max(2, floor(self.width / 165px))) : 2;
+    private property <length> cell: (self.width - (root.cols - 1) * 8px) / root.cols;
+    private property <length> row-h: root.compact ? (root.wide ? 76px : 56px) : root.wide ? root.cell + 40px : 56px;
+    height: max(0px, (root.count + root.cols - 1 - mod(root.count + root.cols - 1, root.cols)) / root.cols * (root.row-h + 8px) - 8px);
+    for i in root.count : item := Rectangle {
+        property <Entry> entry: root.items[i];
+        x: mod(i, root.cols) * (root.cell + 8px);
+        y: (i - mod(i, root.cols)) / root.cols * (root.row-h + 8px);
+        width: root.cell; height: root.row-h;
+        if root.wide && !root.compact : Cover { y: 0; height: self.width; tone: parent.entry.tone; glyph: parent.entry.glyph; }
+        if root.wide && !root.compact : Label { y: parent.width + 4px; height: 18px; text: parent.entry.title; font-weight: 800; }
+        if root.wide && !root.compact : Label { y: parent.width + 22px; height: 16px; text: parent.entry.subtitle; font-size: 12px; color: Theme.text-2; }
+        if root.wide && !root.compact : TouchArea { clicked => { Session.playlist-title = parent.entry.title; Session.sheet = Sheet.playlist; } }
+        if !root.wide || root.compact : Rectangle {
+            border-radius: Theme.radius-tile; clip: true;
+            backdrop-blur: 5px;
+            background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), Theme.card.with-alpha(0.62));
+            border-width: 1px; border-color: Theme.line.with-alpha(0.20);
+            Cover { x: 0px; width: self.height; tone: item.entry.tone; glyph: item.entry.glyph; border-radius: 0px; }
+            Text {
+                x: parent.height + 10px; width: parent.width - self.x - 8px;
+                height: parent.height; vertical-alignment: center; wrap: word-wrap; overflow: elide;
+                text: item.entry.title; color: Theme.text; font-size: root.wide ? 16px : 14px; font-weight: 700;
+            }
+            TouchArea { clicked => { Session.playlist-title = item.entry.title; Session.sheet = Sheet.playlist; } }
+        }
+    }
+}
+
+export component Home inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 12px;
+    Chips {
+        labels: ["Tudo", "Playlists", "Músicas", "Podcasts", "Álbuns", "Artistas"]; selected: Session.home-filter;
+        changed(index) => { Session.home-filter = index; }
+    }
+    if Session.home-filter == 1 || (Session.home-filter == 0 && Session.show-playlists) : Section {
+        title: "Suas playlists"; action: "Ver tudo";
+        clicked => { Session.library-filter = 1; Session.go(Page.library); }
+    }
+    if Session.home-filter == 1 || (Session.home-filter == 0 && Session.show-playlists) : PlaylistGrid {
+        wide: root.wide; compact: Session.home-filter == 0; items: Catalog.all-playlists; count: Session.home-filter == 0 ? 6 : Catalog.all-playlists.length;
+    }
+    if Session.home-filter == 3 : Label { text: "Nenhum podcast disponível"; color: Theme.text-2; }
+    if Session.home-filter == 0 || Session.home-filter == 2 : Section {
+        title: "Escolha rápida"; action: root.wide ? "Aleatório" : "";
+        clicked => { Session.random(); }
+    }
+    if Session.home-filter == 0 || Session.home-filter == 2 : SongGrid {
+        wide: root.wide; count: Session.home-filter == 2 ? Catalog.songs.length : root.wide ? 10 : 8;
+        random: !root.wide && Session.home-filter == 0;
+    }
+    if Session.home-filter == 4 || (root.wide && Session.home-filter == 0 && Session.show-recent) : Section { title: "Álbuns recentes"; }
+    if Session.home-filter == 4 || (root.wide && Session.home-filter == 0 && Session.show-recent) : SongGrid {
+        wide: root.wide; album: true; albums-only: true; count: Session.home-filter == 4 ? Catalog.albums.length : 6;
+    }
+    if Session.home-filter == 0 || Session.home-filter == 5 : Section { title: root.wide ? "Artistas favoritos" : "Artistas"; }
+    if Session.home-filter == 0 || Session.home-filter == 5 : PlaylistGrid { wide: root.wide; items: Catalog.artists; }
+    if root.wide && Session.home-filter == 0 : Section { title: "Recomendações"; }
+    if root.wide && Session.home-filter == 0 : SongGrid { wide: true; start: 12; count: 8; }
+}
+
+export component Explore inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 12px;
+    Section {
+        title: "Músicas sugeridas"; action: "Próximas";
+        clicked => { Session.suggestion-page = mod(Session.suggestion-page + 1, 9); }
+    }
+    SongGrid { wide: root.wide; start: Session.suggestion-page * 3; count: 3; }
+    Section { title: "Álbuns para descobrir"; }
+    SongGrid { wide: root.wide; album: true; albums-only: true; count: min(Catalog.albums.length, root.wide ? 8 : 6); }
+    Section { title: "Playlists sugeridas"; }
+    PlaylistGrid { wide: root.wide; items: Catalog.suggested; }
+    Section { title: "Categorias"; }
+    for c in Catalog.categories : EntryRow {
+        title: c.title; tone: c.tone; glyph: "♪"; art: Catalog.songs[c.track].cover;
+        clicked => { Session.play(c.track); }
+    }
+}
+
+export component SongList inherits VerticalLayout {
+    in property <[int]> entries;
+    in property <string> query;
+    in property <bool> albums;
+    in property <bool> favorites;
+    in property <bool> search;
+    in property <bool> offline;
+    for index in root.entries : VerticalLayout {
+        if (!root.offline || Session.offline[index]) && (!root.favorites || Session.liked[index]) && (Session.match(Catalog.songs[index].title, root.query) || Session.match(Catalog.songs[index].album, root.query) || Session.match(Catalog.songs[index].artist, root.query)) : EntryRow {
+            height: 58px;
+            title: root.albums ? Catalog.songs[index].album : Catalog.songs[index].title;
+            subtitle: Catalog.songs[index].artist + (root.albums ? "" : " · " + Catalog.songs[index].album);
+            art: Catalog.songs[index].cover;
+            clicked => { if root.search { Session.play-search(index); } else { Session.play(index); } }
+        }
+    }
+}
+
+export component Library inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 12px;
+    Label { text: "\{Catalog.playlists.length + Catalog.suggested.length} playlists · \{Catalog.albums.length} álbuns · \{Catalog.songs.length} faixas"; color: Theme.text-2; }
+    Chips {
+        labels: ["Visão geral", "Playlists", "Álbuns", "Artistas", "Músicas", "Downloads"];
+        selected: Session.library-filter;
+        changed(i) => { Session.library-filter = i; }
+    }
+    SearchField { hint: "Filtrar biblioteca"; text <=> Session.library-query; }
+    if Session.library-filter == 0 && Session.library-query.is-empty : Section { title: "Continue ouvindo"; }
+    if Session.library-filter == 0 && Session.library-query.is-empty : SongGrid { wide: root.wide; count: 3; }
+    if Session.library-filter == 0 || Session.library-filter == 1 : Section {
+        title: "Playlists"; action: "Nova playlist";
+        clicked => { Session.playlist-title = ""; Session.sheet = Sheet.playlist; }
+    }
+    if Session.library-filter == 0 || Session.library-filter == 1 : PlaylistGrid { wide: root.wide; items: Catalog.all-playlists; }
+    if Session.library-filter <= 1 : VerticalLayout {
+        for name in Session.custom-playlists : EntryRow { title: name; glyph: "♪"; clicked => { Session.playlist-title = name; Session.sheet = Sheet.playlist; } }
+    }
+    if Session.library-filter == 2 : SongList { entries: Catalog.albums; albums: true; query: Session.library-query; }
+    if Session.library-filter == 0 || Session.library-filter == 3 : Section { title: "Artistas"; }
+    if Session.library-filter == 0 || Session.library-filter == 3 : PlaylistGrid { wide: root.wide; items: Catalog.artists; }
+    if Session.library-filter == 4 || !Session.library-query.is-empty : SongList { entries: Catalog.indices; query: Session.library-query; }
+    if Session.library-filter == 5 : SongList { entries: Catalog.indices; offline: true; query: Session.library-query; }
+}
+
+export component Search inherits VerticalLayout {
+    spacing: 12px;
+    SearchField { text <=> Session.query; }
+    Label { text: "Catálogo de exemplo"; color: Theme.text-2; }
+    Section {
+        title: Session.query.is-empty ? "Pesquisas recentes" : "Resultados";
+        action: Session.query.is-empty && Session.recent-searches.length > 0 ? "Limpar" : "";
+        clicked => { Session.recent-searches = []; }
+    }
+    if Session.query.is-empty && Session.recent-searches.length == 0 : Label {
+        text: "Nenhuma pesquisa recente."; color: Theme.text-2;
+    }
+    SongList {
+        entries: Session.query.is-empty ? Session.recent-searches : Catalog.indices;
+        query: Session.query;
+        search: true;
+    }
+}
