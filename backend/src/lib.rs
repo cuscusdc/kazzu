@@ -7,6 +7,7 @@ mod error;
 mod internet_archive;
 mod matching;
 mod model;
+mod netease;
 mod playback;
 mod provider;
 mod registry;
@@ -20,6 +21,7 @@ pub use matching::{group_equivalent_tracks, same_recording};
 pub use model::{
     Album, Artist, AudioFormat, AudioQuality, ProviderId, SearchQuery, SearchResults, Track,
 };
+pub use netease::NetEaseProvider;
 pub use playback::{AudioPlayer, PlaybackStatus, decode_stream};
 pub use provider::{Provider, ProviderCapabilities, StreamDescriptor};
 pub use registry::{ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport};
