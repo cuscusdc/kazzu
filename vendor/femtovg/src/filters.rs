@@ -974,7 +974,8 @@ where
         #[cfg(feature = "kazzu-liquid-glass")]
         {
             // Device-space panel bounds. Unused slots in FillBlur carry the lens geometry.
-            fill_params.outer_col = [x as f32, y as f32, width as f32, height as f32];
+            let bounds = path_cache.expanded_bounds();
+            fill_params.outer_col = [bounds.minx, bounds.miny, bounds.maxx - bounds.minx, bounds.maxy - bounds.miny];
             fill_params.feather = (28.0 * (((transform.0[0] * transform.0[3] - transform.0[1] * transform.0[2]).abs().sqrt()))).min(width.min(height) as f32 * 0.5);
         }
         // Without a fringe, alpha or a clip that ramps, the fill covers every

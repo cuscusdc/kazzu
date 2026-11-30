@@ -20,7 +20,7 @@ Os estados disponíveis incluem `home`, `explore`, `library`, `together`, `repla
 
 Execute `node generate-data.mjs` após atualizar os arquivos de referência. Para substituir as capas geométricas pelas imagens do HTML, coloque as imagens em `../capas/` com os nomes de `content.json` e execute o gerador novamente.
 
-A prévia usa estado demonstrativo em memória. O backend de produção do Kazzu ainda precisa ser ligado aos controles e ao catálogo desta janela. O Replay personalizado usa um recorte demonstrativo de 90 dias. O vidro usa superfícies translúcidas e sombras nativas do Slint.
+A prévia usa estado demonstrativo em memória. O backend de produção do Kazzu ainda precisa ser ligado aos controles e ao catálogo desta janela. O Replay personalizado usa um recorte demonstrativo de 90 dias. O vidro usa `backdrop-blur` do Slint 1.19. No APK, o recurso `kazzu-liquid-glass` acrescenta refração do fundo no compositor OpenGL (ver `vendor/femtovg/KAZZU.md`). O Viewer instalado usa seu renderizador padrão, portanto mostra o desfoque, sem esse shader adicional.
 
 ## APK de demonstração
 
@@ -29,3 +29,14 @@ SDK e o NDK do Android instalados e a toolchain Rust `aarch64-linux-android`.
 Um argumento opcional define a pasta de saída. O APK é assinado com uma chave
 local de teste e usa o pacote `app.kazzu.universal.demo`, separado do Kazzu.
 Requer Android 8.0 ou posterior e um aparelho ARM64.
+
+
+## Atualização Android da demo
+
+A compilação do APK é feita pelo workflow `.github/workflows/universal-demo.yml`, com artifact `kazzu-universal-demo-arm64`. A chave descartável do Actions é adequada para testes; para atualizar o telefone preservando a instalação anterior, reassine o artifact com a chave local da demo. Não coloque essa chave nem a senha no Git.
+
+O ícone adaptativo inclui uma camada monocromática para ícones temáticos. Em Android 12+ o ícone normal também usa os recursos de cor do sistema. O launcher determina a máscara e as animações.
+
+A demo continua com reprodução simulada. Uma ponte Java publica uma MediaSession Android com título, artista, progresso e ações de pausar, continuar e trocar de faixa. Não há streaming nem áudio real nesta demo.
+
+O toca-discos foi removido. A Biblioteca usa uma única grade de playlists. O conteúdo rola atrás do miniplayer e da navegação, com espaço final para alcançar todos os itens.

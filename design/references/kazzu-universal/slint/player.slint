@@ -88,17 +88,6 @@ component Stage inherits Rectangle {
     in property <bool> wide;
     property <length> art-size: min(self.width, self.height);
     property <length> cover-size: root.art-size;
-    if false : Rectangle {
-        width: root.art-size * 0.85; height: self.width;
-        x: (root.width - root.art-size) / 2 + (Session.vinyl == 1 ? root.art-size * 0.15 : root.art-size * 0.075);
-        border-radius: self.width / 2;
-        background: @radial-gradient(circle, #141414 28%, #393839 29%, #141414 30%, #373638 38%, #141414 39%, #39383a 45%, #151515 46%, #343335 52%, #161616 54%, #333234 60%, #151515 61%, #303031 66%, #101010 70%);
-        Cover {
-            width: parent.width * 0.37; height: self.width; border-radius: self.width / 2;
-            art: Session.track.cover;
-            transform-rotation: Session.playing ? mod(animation-tick() / 5ms, 360) * 1deg : 0deg;
-        }
-    }
     Cover {
         x: (root.width - root.art-size) / 2; width: root.cover-size; height: self.width;
         art: Session.track.cover; border-radius: 28px;

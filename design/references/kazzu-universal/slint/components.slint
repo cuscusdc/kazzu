@@ -33,7 +33,7 @@ export component Control inherits Rectangle {
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
     border-radius: self.height / 2;
-    background: root.filled ? Theme.accent : root.active ? Theme.accent-container : ((tap.has-hover && !tap.pressed) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    background: root.filled ? Theme.accent : root.active ? Theme.accent-container : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     backdrop-blur: root.surface ? 5px : 0px;
     opacity: root.enabled ? 1 : 0.45;
     accessible-role: button;

@@ -182,7 +182,7 @@ component PreferencePages inherits VerticalLayout {
                 spacing: 5px;
                 if root.query.is-empty : Section { title: group.title; }
                 for item in group.items : VerticalLayout {
-                    if Session.match(item.title + " " + item.subtitle, root.query) : PreferenceItem { item: item; }
+                    if item.key != "vinylMode" && Session.match(item.title + " " + item.subtitle, root.query) : PreferenceItem { item: item; }
                 }
             }
         }
