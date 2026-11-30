@@ -116,6 +116,9 @@ fn run() -> Result<(), AppError> {
     if let Some((w, h)) = cli.size {
         app.window.window().set_size(slint::LogicalSize::new(w, h));
     }
+    // Garante que a janela fique visível: com o renderer de software (fallback quando o FemtoVG
+    // não está disponível) o probe não chama show(), e o loop rodaria sem janela.
+    app.window.window().show()?;
     match cli.snapshot {
         Some(dir) => kazzu_app::snapshot::run(app, dir, opts.software_renderer),
         None => app.run(),
