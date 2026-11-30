@@ -144,6 +144,7 @@ component PreferenceItem inherits Rectangle {
     in property <Preference> item;
     private property <float> value: Session.setting(root.item.index, root.item.initial);
     min-height: 58px;
+    max-width: 620px;
     border-radius: 16px;
     border-width: 1px;
     border-color: Theme.text.with-alpha(Theme.dark ? 0.18 : 0.24);
