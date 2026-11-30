@@ -20,7 +20,7 @@ Uso: kazzu [opções]
   --add-folder <dir>     indexa também esta pasta de músicas (pode repetir)
   --no-youtube           só arquivos locais: não usa o YouTube Music (nenhuma chamada de rede)
   --null-audio           saída de áudio simulada (sem placa de som)
-  --renderer <nome>      femtovg (padrão, com vidro desfocado) ou software (sem blur)
+  --renderer <nome>      skia (padrão), femtovg ou software (sem blur)
   --snapshot <dir>       gera capturas de tela de todas as telas em <dir> e sai
   --size <LxA>           tamanho inicial da janela, ex.: 1280x800
   -h, --help             esta ajuda
@@ -64,7 +64,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Cli, String> {
 
 /// Escolhe o backend/renderer. Devolve `true` se o renderer é o de software (sem `backdrop-blur`).
 fn select_renderer(wanted: Option<&str>) -> bool {
-    let name = wanted.unwrap_or("femtovg");
+    let name = wanted.unwrap_or(if cfg!(feature = "skia") { "skia" } else { "femtovg" });
     let selected = slint::BackendSelector::new().backend_name("winit".into()).renderer_name(name.into()).select();
     match selected {
         Ok(()) => name == "software",
@@ -110,7 +110,7 @@ fn run() -> Result<(), AppError> {
         opts.config_path = Some(cfg);
     }
 
-    // renderer padrão (FemtoVG): `App::build` o testa antes de subir motor, worker e banco
+    // Testa o renderer padrão antes de subir motor, worker e banco.
     opts.probe_renderer = !opts.software_renderer && cli.renderer.is_none();
     let app = App::build(&opts)?;
     if let Some((w, h)) = cli.size {

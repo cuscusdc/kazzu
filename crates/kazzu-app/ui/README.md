@@ -20,7 +20,7 @@ Os estados disponíveis incluem `home`, `explore`, `library`, `together`, `repla
 
 Execute `node generate-data.mjs` após atualizar os arquivos de referência. Para substituir as capas geométricas pelas imagens do HTML, coloque as imagens em `../capas/` com os nomes de `content.json` e execute o gerador novamente.
 
-A prévia usa estado demonstrativo em memória. O backend de produção do Kazzu ainda precisa ser ligado aos controles e ao catálogo desta janela. O Replay personalizado usa um recorte demonstrativo de 90 dias. O vidro usa `backdrop-blur` do Slint 1.19. No APK, o recurso `kazzu-liquid-glass` acrescenta refração do fundo no compositor OpenGL (ver `vendor/femtovg/KAZZU.md`). O Viewer instalado usa seu renderizador padrão, portanto mostra o desfoque, sem esse shader adicional.
+A prévia usa estado demonstrativo em memória. O backend de produção do Kazzu ainda precisa ser ligado aos controles e ao catálogo desta janela. O Replay personalizado usa um recorte demonstrativo de 90 dias. O vidro usa `backdrop-blur` do Slint 1.19. O app principal usa Skia por padrão no desktop e no backend Android; o desktop também inclui FemtoVG e fallback de software. A refração óptica do shader `kazzu-liquid-glass` existe apenas na antiga demo Universal com FemtoVG (ver `vendor/femtovg/KAZZU.md`), não no app principal nem no Skia. O Viewer depende dos renderizadores com que foi instalado.
 
 ## APK de demonstração
 

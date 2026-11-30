@@ -16,10 +16,10 @@ crate-type = ["cdylib", "rlib"]
 path = "src/lib.rs"
 
 [features]
-default = ["demo"]
+default = ["demo", "skia"]
 # Gera uma biblioteca de demonstração (WAV/FLAC fictícios com tags e capa) para `--demo-library`.
 demo = ["dep:hound", "dep:flacenc", "dep:lofty"]
-# Renderer Skia (opt-in; baixa binários do Skia no build). Útil para iOS/Android no futuro.
+# Renderer Skia para o desktop; pode baixar binários do Skia durante o build.
 skia = ["slint/renderer-skia"]
 # libopus estática (CI desktop Windows, sem libopus do sistema).
 opus-bundled = ["kazzu-audio/opus-bundled"]
@@ -55,6 +55,7 @@ slint-build = "1.19"
 slint = { version = "1.19", default-features = false, features = [
     "std",
     "backend-default",
+    "renderer-skia",
     "renderer-femtovg",
     "renderer-software",
     "accessibility",
@@ -83,7 +84,7 @@ symphonia-adapter-libopus = { version = "0.3", default-features = false, feature
 slint = { version = "1.19", default-features = false, features = [
     "std",
     "backend-android-activity-06",
-    "renderer-femtovg",
+    "renderer-skia",
     "renderer-software",
     "compat-1-2",
 ] }
