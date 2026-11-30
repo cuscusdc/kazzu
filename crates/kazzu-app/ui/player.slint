@@ -52,6 +52,7 @@ export component MiniPlayer inherits Glass {
     property <length> side-width: min(250px, max(180px, (self.width - 120px) / 2));
     height: root.wide ? 96px : 56px;
     border-radius: 28px;
+    background: Theme.dark ? @linear-gradient(155deg, #393738e8, #1d1c1ee8) : @linear-gradient(155deg, #e2dfdbe8, #c8c4c0e8);
     HorizontalLayout {
         spacing: root.wide ? 10px : 2px;
         padding-left: root.wide ? 16px : 8px; padding-right: root.wide ? 16px : 8px;
