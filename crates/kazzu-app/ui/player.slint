@@ -135,7 +135,7 @@ component Stage inherits Rectangle {
                 background: @linear-gradient(90deg, #777278, #dfd8d1, #69656a);
                 transform-origin: { x: self.width / 2, y: 0px };
                 transform-rotation: Session.playing ? 12deg + Session.progress * 25deg : 10deg;
-                animate transform-rotation { duration: Theme.animations ? 500ms : 0ms; easing: ease-in-out; }
+                animate transform-rotation { duration: Theme.motion-slow; easing: ease-in-out; }
             }
         }
         Rectangle {

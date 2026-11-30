@@ -9,6 +9,9 @@ export global Theme {
     in-out property <int> accent-choice;
     in-out property <bool> expressive-shapes;
     in-out property <bool> animations: true;
+    out property <duration> motion-fast: root.animations ? 160ms : 0ms;
+    out property <duration> motion-medium: root.animations ? 240ms : 0ms;
+    out property <duration> motion-slow: root.animations ? 360ms : 0ms;
     private property <Scheme> scheme: root.dark ? Catalog.dark[root.track-index] : Catalog.light[root.track-index];
     in-out property <color> bg: root.amoled ? black : root.scheme.bg;
     in-out property <color> card: root.scheme.card;

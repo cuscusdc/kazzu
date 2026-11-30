@@ -45,14 +45,14 @@ export component Control inherits Rectangle {
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
     border-radius: min(self.height / 2, 10px);
-    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : root.strong-surface ? Theme.card : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    background: tap.pressed ? Theme.text.with-alpha(0.18) : root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     border-width: root.strong-surface || root.surface ? 1px : 0px;
     border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) : transparent;
     backdrop-blur: root.surface ? 5px : 0px;
     opacity: root.enabled ? 1 : 0.45;
-    animate background { duration: Theme.animations ? 150ms : 0ms; easing: ease-out; }
-    animate border-color { duration: Theme.animations ? 150ms : 0ms; easing: ease-out; }
-    animate opacity { duration: Theme.animations ? 150ms : 0ms; easing: ease-out; }
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    animate border-color { duration: Theme.motion-fast; easing: ease-out; }
+    animate opacity { duration: Theme.motion-fast; easing: ease-out; }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { if root.enabled { root.clicked(); } }
@@ -127,6 +127,7 @@ export component EntryRow inherits Rectangle {
     border-radius: 10px;
     backdrop-blur: root.flat ? 0px : 5px;
     background: tap.has-hover ? Theme.card-hover : Theme.glass;
+    animate background { duration: Theme.motion-fast; easing: ease-out; }
     border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);
     accessible-role: button;
     accessible-label: root.title;
@@ -159,7 +160,8 @@ export component SliderBar inherits Rectangle {
     accessible-action-decrement => { root.moved(max(0, root.value - 0.05)); }
     Rectangle {
         x: 6px; y: (root.height - self.height) / 2; width: root.width - 12px;
-        height: 4px; border-radius: 2px; background: Theme.text.with-alpha(0.25);
+        height: slider-touch.pressed || slider-touch.has-hover ? 6px : 4px; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
+        animate height { duration: Theme.motion-fast; easing: ease-out; }
         Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: Theme.accent; }
     }
     Rectangle {
@@ -167,7 +169,7 @@ export component SliderBar inherits Rectangle {
         y: (root.height - 12px) / 2;
         width: 12px; height: 12px; border-radius: 6px; background: Theme.text;
     }
-    TouchArea {
+    slider-touch := TouchArea {
         moved => { if self.pressed { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); } }
         clicked => { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); }
     }
