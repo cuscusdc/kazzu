@@ -139,11 +139,20 @@ export component AppWindow inherits Window {
             VerticalLayout {
                 padding: 10px; alignment: start;
                 HorizontalLayout {
-                    height: 49px; alignment: Session.collapsed ? center : space-between;
+                    height: Session.collapsed ? 92px : 49px; alignment: Session.collapsed ? center : space-between;
                     if !Session.collapsed : Brand { }
-                    Control {
+                    if Session.collapsed : VerticalLayout {
+                        alignment: center; spacing: 2px;
+                        Image { width: 24px; height: 24px; source: @image-url("assets/mark.svg"); colorize: Theme.accent; }
+                        Control {
+                            width: 40px; height: 32px; icon-only: true;
+                            label: "Expandir menu"; icon: @image-url("assets/chev.svg");
+                            clicked => { Session.collapsed = false; }
+                        }
+                    }
+                    if !Session.collapsed : Control {
                         width: 40px; icon-only: true; label: Session.collapsed ? "Expandir menu" : "Recolher menu";
-                        icon: Session.collapsed ? @image-url("assets/chev.svg") : @image-url("assets/back.svg");
+                        icon: @image-url("assets/back.svg");
                         clicked => { Session.collapsed = !Session.collapsed; }
                     }
                 }
