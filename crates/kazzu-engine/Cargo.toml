@@ -1,0 +1,15 @@
+[package]
+name = "kazzu-engine"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "Provider registry and provider-independent music search for Kazzu"
+
+[dependencies]
+futures = { version = "0.3", default-features = false, features = ["std", "async-await"] }
+kazzu-core = { path = "../kazzu-core" }
+
+[dev-dependencies]
+async-trait = "0.1"
+pollster = "0.4"
+

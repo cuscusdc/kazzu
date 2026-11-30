@@ -51,7 +51,7 @@ Para desktop, compile a partir do fonte com os comandos abaixo.
 
 Stack: Rust 2024, Slint 1.19, SQLite com FTS5, symphonia e libopus, cpal, ureq com rustls e TOML. O projeto não usa Tokio; a comunicação entre threads passa por canais e um ring buffer SPSC.
 
-O workspace separa `kazzu-core` (tipos), `kazzu-audio` (motor e decodificação), `kazzu-library` (banco, varredura e buscas), `kazzu-ytm` (provedor YouTube Music) e `kazzu-app` (interface, controller, configuração e integração). A UI Slint envia comandos ao controller, que coordena o worker e o motor; o callback de áudio apenas consome o ring buffer.
+O workspace separa `kazzu-core` (tipos e contrato de provedores), `kazzu-audio` (motor e decodificação), `kazzu-library` (banco, varredura e buscas), `kazzu-ytm` (provedor YouTube Music), `kazzu-engine` (registro de provedores e busca unificada) e `kazzu-app` (interface, controller, configuração e integração). As crates de backend não dependem do Slint; a UI envia comandos ao controller, que coordena workers e o motor, e o callback de áudio apenas consome o ring buffer. Veja [docs/BACKEND.md](docs/BACKEND.md) para limites entre crates, status verificado dos provedores e estratégia de testes.
 
 ```sh
 cargo run -p kazzu-app --release
@@ -59,6 +59,10 @@ cargo run -p kazzu-app --release -- --demo-library target/fixtures/kazzu-demo
 cargo run -p kazzu-app --release -- --no-youtube
 cargo test --workspace
 ```
+
+Em pull requests, o workflow `CI` também executa formatação, check, Clippy,
+testes (incluindo streaming E2E com servidor local) e build release. Testes que
+dependem de serviços externos continuam opt-in e não bloqueiam a CI.
 
 Para Android, `scripts/build-apk.sh --abi arm64-v8a --version 0.6.0` gera o APK sem Gradle, usando Android SDK/NDK r30 e a chave de release configurada em `KAZZU_KEYSTORE` e `KAZZU_KEYSTORE_PASS_FILE`.
 
