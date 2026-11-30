@@ -140,12 +140,22 @@ export component ReplayStory inherits Rectangle {
     }
 }
 
-component PreferenceItem inherits VerticalLayout {
+component PreferenceItem inherits Rectangle {
     in property <Preference> item;
     private property <float> value: Session.setting(root.item.index, root.item.initial);
-    padding: 10px;
-    spacing: 5px;
-    HorizontalLayout {
+    min-height: 58px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.text.with-alpha(Theme.dark ? 0.18 : 0.24);
+    background: @linear-gradient(145deg, Theme.text.with-alpha(Theme.dark ? 0.09 : 0.06), Theme.glass, Theme.accent.with-alpha(Theme.dark ? 0.07 : 0.04));
+    backdrop-blur: 12px;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000024;
+    VerticalLayout {
+      padding: 12px;
+      spacing: 5px;
+      HorizontalLayout {
         spacing: 8px;
         Label { text: root.item.title; horizontal-stretch: 1; font-weight: 750; }
         if root.item.kind == "toggle" : Control {
@@ -157,16 +167,16 @@ component PreferenceItem inherits VerticalLayout {
             label: "Abrir"; enabled: !root.item.backend;
             clicked => { Session.action(root.item.key); Session.message = root.item.title; }
         }
-    }
-    if !root.item.subtitle.is-empty : Text { text: root.item.subtitle; color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
-    if root.item.backend : Label { text: "Requer backend"; color: Theme.text-3; font-size: 11px; }
-    if root.item.kind == "info" : Label { text: root.item.detail; color: Theme.text-2; }
-    if root.item.kind == "slider" && !root.item.backend : SliderBar {
+      }
+      if !root.item.subtitle.is-empty : Text { text: root.item.subtitle; color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
+      if root.item.backend : Label { text: "Requer backend"; color: Theme.text-3; font-size: 11px; }
+      if root.item.kind == "info" : Label { text: root.item.detail; color: Theme.text-2; }
+      if root.item.kind == "slider" && !root.item.backend : SliderBar {
         label: root.item.title;
         value: (root.value - root.item.minimum) / max(1, root.item.maximum - root.item.minimum);
         moved(fraction) => { Session.change-setting(root.item.index, root.item.key, round(root.item.minimum + fraction * (root.item.maximum - root.item.minimum))); }
-    }
-    if root.item.kind == "swatch" : HorizontalLayout {
+      }
+      if root.item.kind == "swatch" : HorizontalLayout {
         spacing: 8px;
         for option[i] in root.item.options : Rectangle {
             width: 46px;
@@ -178,10 +188,11 @@ component PreferenceItem inherits VerticalLayout {
             Label { text: i == 0 ? "Auto" : option == "Lavanda" ? "Lav." : option; color: i == 0 ? Theme.text : white; horizontal-alignment: center; font-size: 9px; }
             TouchArea { clicked => { Session.change-setting(root.item.index, root.item.key, i); } }
         }
-    }
-    if root.item.options.length > 0 && root.item.kind != "swatch" : Chips {
+      }
+      if root.item.options.length > 0 && root.item.kind != "swatch" : Chips {
         labels: root.item.options; selected: root.value;
         changed(i) => { if !root.item.backend { Session.change-setting(root.item.index, root.item.key, i); } }
+      }
     }
 }
 
@@ -190,9 +201,9 @@ component PreferencePages inherits VerticalLayout {
     spacing: 10px;
     for p[i] in Catalog.settings : VerticalLayout {
         if i == Session.settings-tab || !root.query.is-empty : VerticalLayout {
-            spacing: 8px;
+            spacing: 12px;
             for group in p.sections : VerticalLayout {
-                spacing: 5px;
+                spacing: 9px;
                 if root.query.is-empty : Section { title: group.title; }
                 for item in group.items : VerticalLayout {
                     if item.key != "vinylMode" && Session.match(item.title + " " + item.subtitle, root.query) : PreferenceItem { item: item; }
@@ -299,7 +310,7 @@ component MobilePreferences inherits VerticalLayout {
         spacing: 8px;
         Section { title: Catalog.settings[root.selected].title; }
         for group in Catalog.settings[root.selected].sections : VerticalLayout {
-            spacing: 5px;
+            spacing: 9px;
             Section { title: group.title; }
             for item in group.items : VerticalLayout {
                 if item.key != "vinylMode" : PreferenceItem { item: item; }
