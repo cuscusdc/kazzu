@@ -49,7 +49,7 @@ component Volume inherits HorizontalLayout {
 
 export component MiniPlayer inherits Glass {
     in property <bool> wide;
-    property <length> side-width: min(250px, max(180px, (self.width - 120px) / 2));
+    property <length> side-width: min(300px, max(240px, (self.width - 120px) / 2));
     height: root.wide ? 96px : 56px;
     border-radius: 28px;
     background: Theme.dark ? @linear-gradient(155deg, #393738e8, #1d1c1ee8) : @linear-gradient(155deg, #e2dfdbe8, #c8c4c0e8);
@@ -79,7 +79,7 @@ export component MiniPlayer inherits Glass {
         if root.wide : HorizontalLayout {
             width: root.side-width;
             alignment: end; spacing: 2px;
-            Volume { width: 112px; }
+            Volume { width: root.side-width - 144px; }
             LikeButton { width: 34px; }
             Control { width: 34px; icon-only: true; mark-active: false; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
             Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
