@@ -6,6 +6,8 @@ import android.os.Bundle;
 
 /** Android system integration for the simulated Universal demo. */
 public final class DemoActivity extends NativeActivity {
+    // NativeActivity dlopen alone does not register the library with the Java class loader.
+    static { System.loadLibrary("kazzu_universal_demo"); }
     public static native void nativeMediaAction(String action, long positionMs);
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
