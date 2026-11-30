@@ -1,4 +1,5 @@
 /target
+/backend/target
 **/*.rs.bk
 .refs/
 .taste-skill/
