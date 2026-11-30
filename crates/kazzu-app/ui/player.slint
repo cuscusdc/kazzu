@@ -237,6 +237,9 @@ component ToolIsland inherits VerticalLayout {
 
 export component Player inherits Rectangle {
     in property <bool> wide;
+    out property <bool> motion-ready: false;
+    init => { player-entrance.restart(); }
+    player-entrance := Timer { interval: 1ms; triggered => { root.motion-ready = true; self.stop(); } }
     in property <length> safe-top;
     in property <length> safe-bottom;
     private property <length> art-side: min(self.width * (root.wide ? 0.4 : 0.8), min(self.height * (root.wide ? 0.57 : 0.34), root.wide ? 800px : max(100px, self.height - root.safe-top - root.safe-bottom - 470px)));
@@ -278,17 +281,24 @@ export component Player inherits Rectangle {
 }
 
 export component PlayerSheet inherits Rectangle {
+    in property <bool> open;
+    in property <Sheet> kind;
+    private property <bool> ready: false;
+    init => { entrance.restart(); }
+    entrance := Timer { interval: 1ms; triggered => { root.ready = true; self.stop(); } }
+    opacity: root.open && root.ready ? 1 : 0;
+    animate opacity { duration: Theme.motion-medium; easing: ease-out; }
     background: #00000088;
-    TouchArea { clicked => { Session.back(); } }
+    TouchArea { enabled: root.open; clicked => { Session.back(); } }
     Glass {
         x: (parent.width - self.width) / 2; y: parent.height - self.height - 10px;
-        width: min(560px, parent.width - 20px); height: min(parent.height * 0.75, Session.sheet == Sheet.queue || Session.sheet == Sheet.playlist || Session.sheet == Sheet.playlist-add || Session.sheet == Sheet.command ? 488px : 330px);
+        width: min(560px, parent.width - 20px); height: min(parent.height * 0.75, root.kind == Sheet.queue || root.kind == Sheet.playlist || root.kind == Sheet.playlist-add || root.kind == Sheet.command ? 488px : 330px);
         background: Theme.player;
         TouchArea { }
         VerticalLayout {
             padding: 15px; spacing: 8px;
             Section {
-                title: Session.sheet == Sheet.playlist-add ? "Adicionar à playlist" : Session.sheet == Sheet.command ? "Comandos" : Session.sheet == Sheet.queue ? "Fila de reprodução" : Session.sheet == Sheet.timer ? "Temporizador" : Session.sheet == Sheet.output ? "Saída de áudio" : Session.sheet == Sheet.credits ? "Créditos" : Session.sheet == Sheet.share ? "Compartilhar" : Session.sheet == Sheet.profile ? "Perfil e conta" : Session.sheet == Sheet.playlist ? (Session.playlist-title.is-empty ? "Nova playlist" : Session.playlist-title) : "Mais opções";
+                title: root.kind == Sheet.playlist-add ? "Adicionar à playlist" : root.kind == Sheet.command ? "Comandos" : root.kind == Sheet.queue ? "Fila de reprodução" : root.kind == Sheet.timer ? "Temporizador" : root.kind == Sheet.output ? "Saída de áudio" : root.kind == Sheet.credits ? "Créditos" : root.kind == Sheet.share ? "Compartilhar" : root.kind == Sheet.profile ? "Perfil e conta" : root.kind == Sheet.playlist ? (Session.playlist-title.is-empty ? "Nova playlist" : Session.playlist-title) : "Mais opções";
                 action: "Fechar"; clicked => { Session.back(); }
             }
             ScrollView {
@@ -296,7 +306,7 @@ export component PlayerSheet inherits Rectangle {
                 content-height: sheet-items.preferred-height;
                 sheet-items := VerticalLayout {
                     width: parent.width; spacing: 7px;
-                    if Session.sheet == Sheet.command : VerticalLayout {
+                    if root.kind == Sheet.command : VerticalLayout {
                         spacing: 5px;
                         command := SearchField { hint: "Digite um comando ou busque no catálogo"; text <=> Session.query; accepted => { Session.go(Page.search); } }
                         if Session.query.is-empty : VerticalLayout {
@@ -310,7 +320,7 @@ export component PlayerSheet inherits Rectangle {
                         }
                         if !Session.query.is-empty : SongList { entries: Catalog.indices; query: Session.query; }
                     }
-                    if Session.sheet == Sheet.queue : VerticalLayout {
+                    if root.kind == Sheet.queue : VerticalLayout {
                         spacing: 7px;
                         Label { text: "Tocando agora"; font-weight: 800; }
                         EntryRow { title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover; }
@@ -327,7 +337,7 @@ export component PlayerSheet inherits Rectangle {
                             clicked => { Session.play(item); Session.queue.remove(i); }
                         }
                     }
-                    if Session.sheet == Sheet.more : VerticalLayout {
+                    if root.kind == Sheet.more : VerticalLayout {
                         spacing: 6px;
                         Chips { labels: ["Capa", "Capa e disco", "Disco"]; selected: Session.vinyl; changed(i) => { Session.vinyl = i; } }
                         EntryRow { title: "Adicionar à fila"; clicked => { Session.queue.push(Session.current); Session.sheet = Sheet.queue; } }
@@ -339,28 +349,28 @@ export component PlayerSheet inherits Rectangle {
                         EntryRow { title: "Créditos"; clicked => { Session.sheet = Sheet.credits; } }
                         EntryRow { title: "Compartilhar"; clicked => { Session.sheet = Sheet.share; } }
                     }
-                    if Session.sheet == Sheet.timer : VerticalLayout {
+                    if root.kind == Sheet.timer : VerticalLayout {
                         for minutes in [0, 5, 15, 30, 60] : EntryRow {
                             title: minutes == 0 ? "Desativar" : "\{minutes} minutos";
                             clicked => { Session.sleep-seconds = minutes * 60; Session.sheet = Sheet.none; }
                         }
                     }
-                    if Session.sheet == Sheet.output : EntryRow { title: "Este aparelho"; subtitle: "Padrão do sistema"; }
-                    if Session.sheet == Sheet.credits || Session.sheet == Sheet.share : EntryRow {
+                    if root.kind == Sheet.output : EntryRow { title: "Este aparelho"; subtitle: "Padrão do sistema"; }
+                    if root.kind == Sheet.credits || root.kind == Sheet.share : EntryRow {
                         title: Session.track.title; subtitle: Session.track.artist + " · " + Session.track.album; art: Session.track.cover;
                     }
-                    if Session.sheet == Sheet.credits : VerticalLayout {
+                    if root.kind == Sheet.credits : VerticalLayout {
                         spacing: 4px;
                         EntryRow { title: "Ano de lançamento"; subtitle: Session.track.year; }
                         EntryRow { title: "Composição"; subtitle: Session.track.writer; }
                         EntryRow { title: "Produção"; subtitle: Session.track.producer; }
                         EntryRow { title: "Qualidade de áudio"; subtitle: "AAC 256 kbps"; }
                     }
-                    if Session.sheet == Sheet.share : LineEdit { text: Session.track.title + " — " + Session.track.artist; read-only: true; }
-                    if Session.sheet == Sheet.profile : EntryRow {
+                    if root.kind == Sheet.share : LineEdit { text: Session.track.title + " — " + Session.track.artist; read-only: true; }
+                    if root.kind == Sheet.profile : EntryRow {
                         title: "Configurações do app"; clicked => { Session.go(Page.settings); }
                     }
-                    if Session.sheet == Sheet.playlist-add : VerticalLayout {
+                    if root.kind == Sheet.playlist-add : VerticalLayout {
                         spacing: 6px;
                         for p in Catalog.playlists : EntryRow {
                             title: p.title; glyph: p.glyph; tone: p.tone;
@@ -370,7 +380,7 @@ export component PlayerSheet inherits Rectangle {
                             title: name; glyph: "♪"; clicked => { Session.add-to-playlist(name); }
                         }
                     }
-                    if Session.sheet == Sheet.playlist && Session.playlist-title.is-empty : VerticalLayout {
+                    if root.kind == Sheet.playlist && Session.playlist-title.is-empty : VerticalLayout {
                         spacing: 8px;
                         name := LineEdit { placeholder-text: "Nome da playlist"; }
                         Control {
@@ -387,9 +397,15 @@ export component PlayerSheet inherits Rectangle {
 
 // Anchored to the avatar: no full-screen scrim and no mostly empty bottom sheet.
 export component ProfileMenu inherits Rectangle {
+    in property <bool> open;
+    private property <bool> ready: false;
+    init => { entrance.restart(); }
+    entrance := Timer { interval: 1ms; triggered => { root.ready = true; self.stop(); } }
+    opacity: root.open && root.ready ? 1 : 0;
+    animate opacity { duration: Theme.motion-medium; easing: ease-out; }
     in property <length> safe-top;
     in property <length> safe-right;
-    TouchArea { clicked => { Session.sheet = Sheet.none; } }
+    TouchArea { enabled: root.open; clicked => { Session.sheet = Sheet.none; } }
     Rectangle {
         x: parent.width - self.width - root.safe-right - 12px;
         y: root.safe-top + 68px;
