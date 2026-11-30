@@ -128,7 +128,7 @@ export component AppWindow inherits Window {
                 source: @image-url("assets/grain.png");
                 horizontal-tiling: repeat;
                 vertical-tiling: repeat;
-                opacity: 0.12;
+                opacity: root.wide ? 0.085 : 0.12;
             }
         }
         if root.wide : Glass {
@@ -163,6 +163,7 @@ export component AppWindow inherits Window {
                 for d in root.destinations : VerticalLayout {
                     if (d.page != Page.explore || Session.show-explore) && (d.page != Page.together || Session.show-together) : Control {
                         height: 42px; leading: !Session.collapsed; label: d.title; icon: d.icon; active: Session.page == d.page; icon-only: Session.collapsed;
+                        accent-rail: Session.page == d.page;
                         clicked => { Session.go(d.page); }
                     }
                 }
