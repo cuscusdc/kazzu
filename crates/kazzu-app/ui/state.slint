@@ -12,7 +12,6 @@ export global Session {
     in-out property <bool> dynamic-color: true;
     in-out property <bool> blobs: true;
     in-out property <bool> show-explore: true;
-    in-out property <bool> show-together: true;
     in-out property <bool> show-playlists: true;
     in-out property <bool> show-recent: true;
     in-out property <Sheet> sheet;
@@ -75,7 +74,6 @@ export global Session {
         if key == "animations" { Theme.animations = value > 0; }
         if key == "bgMode" { root.blobs = value == 0; }
         if key == "navExplore" { root.show-explore = value > 0; }
-        if key == "navTogether" { root.show-together = value > 0; }
         if key == "showPlaylists" { root.show-playlists = value > 0; }
         if key == "showRecent" { root.show-recent = value > 0; }
         if key == "transp" { Theme.glass-opacity = 1 - value / 100; }

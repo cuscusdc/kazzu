@@ -279,7 +279,6 @@ component MobilePreferences inherits VerticalLayout {
             preferred-height: account.preferred-height;
             account := VerticalLayout {
                 MobilePreference { title: "Conta e integrações"; icon: @image-url("assets/user.svg"); clicked => { Session.mobile-settings-section = 8; } }
-                MobilePreference { title: "Ouvir junto"; subtitle: "Compartilhe um código e ouçam a mesma música, em sincronia"; icon: @image-url("assets/group.svg"); divider: true; clicked => { Session.go(Page.together); } }
             }
         }
         VerticalLayout {

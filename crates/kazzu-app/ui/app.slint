@@ -71,8 +71,7 @@ export component AppWindow inherits Window {
     private property <[Destination]> destinations: [
         { title: "Início", icon: @image-url("assets/home.svg"), page: Page.home },
         { title: "Explorar", icon: @image-url("assets/compass.svg"), page: Page.explore },
-        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library },
-        { title: "Together", icon: @image-url("assets/group.svg"), page: Page.together }
+        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library }
     ];
     private property <string> heading:
         Session.page == Page.home ? "Início" : Session.page == Page.explore ? "Explorar" :
@@ -179,7 +178,7 @@ export component AppWindow inherits Window {
                 }
                 if !Session.collapsed : Label { height: 31px; text: "MENU"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
                 for d in root.destinations : VerticalLayout {
-                    if (d.page != Page.explore || Session.show-explore) && (d.page != Page.together || Session.show-together) : Control {
+                    if d.page != Page.explore || Session.show-explore : Control {
                         height: 42px; leading: !Session.collapsed; label: d.title; icon: d.icon; active: Session.page == d.page; icon-only: Session.collapsed;
                         accent-rail: Session.page == d.page;
                         clicked => { Session.go(d.page); }
@@ -189,7 +188,7 @@ export component AppWindow inherits Window {
             }
             if !Session.collapsed : ScrollView {
                     x: 12px;
-                    y: 291px - (Session.show-explore ? 0px : 42px) - (Session.show-together ? 0px : 42px);
+                    y: 249px - (Session.show-explore ? 0px : 42px);
                     width: parent.width - 24px;
                     height: max(0px, parent.height - self.y - 10px);
                     vertical-scrollbar-policy: always-off;
@@ -226,7 +225,6 @@ export component AppWindow inherits Window {
                 }
                 if !root.wide : Rectangle { horizontal-stretch: 1; }
                 if !root.wide && Session.page == Page.settings : Label { text: "Configurações"; font-weight: 750; }
-                if root.wide || Session.page != Page.settings : Control { icon-only: true; width: 46px; height: 46px; surface: true; label: "Together"; mark-active: false; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
                 if root.wide || Session.page != Page.settings : Control { width: 46px; height: 46px; surface: true; icon-only: true; label: "Replay"; mark-active: false; icon: @image-url("assets/chart.svg"); active: Session.page == Page.replay; clicked => { Session.go(Page.replay); } }
                 if root.wide || Session.page != Page.settings : Control { width: 44px; height: 44px; label: "C"; filled: true; clicked => { Session.sheet = Sheet.profile; } }
             }
