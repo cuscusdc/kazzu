@@ -19,6 +19,12 @@ faixas para as quais o provedor não concede áudio. O exemplo indica a falha e
 permite escolher outra faixa. Sem `--public-streams`, consulta apenas o
 Internet Archive. No Linux, a compilação requer bibliotecas de desenvolvimento ALSA.
 
+Para tocar um áudio público do Bilibili, use seu ID numérico:
+
+```sh
+cargo run --manifest-path backend/Cargo.toml --release --example internet_archive_player -- --bilibili 777180
+```
+
 ## Provedores
 
 | Provedor | Disponível na biblioteca | Verificação e limite |
@@ -27,7 +33,7 @@ Internet Archive. No Linux, a compilação requer bibliotecas de desenvolvimento
 | Internet Archive | Busca, metadados e streaming progressivo de arquivos originais com licença aberta declarada pelo uploader. | O serviço não confirma a declaração de licença do uploader. |
 | Deezer | Busca de faixas, álbuns e artistas, com capas. | Catálogo real verificado. A API pública avaliada não entrega faixas completas. |
 | QQ Music | Busca anônima de faixas. | Catálogo real verificado. O serviço recusou a resolução de áudio anônima nas faixas consultadas. |
-| Bilibili | Metadados por ID de áudio e resolução experimental de URLs de faixas completas. | Metadados e resolução reais verificados. A CDN respondeu HTTP 403 no teste de áudio. Sem busca por texto. |
+| Bilibili | Metadados por ID de áudio e resolução experimental de URLs de faixas completas. | Metadados e decodificação integral de uma faixa de 230 s verificados com o serviço real. A rota continua experimental e aceita apenas busca por ID. |
 | TIDAL | Desabilitado. | A [API oficial](https://developer.tidal.com/reference) exige credenciais da integração. Os [termos do desenvolvedor](https://developer.tidal.com/documentation/guidelines/guidelines-developer-terms-3_0) indicam reprodução pelo Player oficial. |
 | Qobuz | Desabilitado. | A [API Qobuz](https://static.qobuz.com/apps/api/QobuzAPI-TermsofUse.pdf) exige chave de aplicação emitida pelo provedor. |
 | Amazon Music | Desabilitado. | A [API Amazon Music](https://developer.amazon.com/docs/music/landing_home) está em beta fechado. |

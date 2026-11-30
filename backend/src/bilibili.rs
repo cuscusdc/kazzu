@@ -10,6 +10,7 @@ use crate::{
 };
 
 const API: &str = "https://api.bilibili.com/audio/music-service-c/web";
+const USER_AGENT: &str = concat!("Kazzu/", env!("CARGO_PKG_VERSION"));
 const REFERER: &str = "https://www.bilibili.com/";
 
 #[derive(Clone)]
@@ -24,7 +25,7 @@ impl BilibiliProvider {
             client: reqwest::Client::builder()
                 .connect_timeout(Duration::from_secs(5))
                 .timeout(Duration::from_secs(10))
-                .user_agent(concat!("Kazzu/", env!("CARGO_PKG_VERSION")))
+                .user_agent(USER_AGENT)
                 .build()?,
             base: API.into(),
         })
@@ -181,7 +182,10 @@ impl Provider for BilibiliProvider {
             })?;
         Ok(StreamDescriptor {
             url,
-            headers: vec![("referer".into(), REFERER.into())],
+            headers: vec![
+                ("referer".into(), REFERER.into()),
+                ("user-agent".into(), USER_AGENT.into()),
+            ],
             format: Some(AudioFormat {
                 codec: "aac".into(),
                 sample_rate_hz: None,

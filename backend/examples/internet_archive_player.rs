@@ -5,21 +5,39 @@ use std::{
     time::Duration,
 };
 
-use kazzu_backend::{AudioPlayer, AudioQuality, PlaybackStatus, ProviderRegistry, SearchQuery};
+use kazzu_backend::{
+    AudioPlayer, AudioQuality, BilibiliProvider, PlaybackStatus, Provider, ProviderRegistry,
+    SearchQuery, StreamDescriptor,
+};
 use tokio::runtime::Builder;
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1).peekable();
+    let runtime = Builder::new_current_thread().enable_all().build()?;
+    if args.peek().is_some_and(|arg| arg == "--bilibili") {
+        args.next();
+        let id = args
+            .next()
+            .ok_or("provide a numeric Bilibili audio ID")?
+            .parse::<u64>()?;
+        if args.next().is_some() {
+            return Err("provide exactly one Bilibili audio ID".into());
+        }
+        let provider = BilibiliProvider::new()?;
+        let metadata = runtime.block_on(provider.audio_metadata(id))?;
+        println!("Selected: {}", metadata.track.title);
+        let stream = runtime.block_on(provider.resolve(&metadata.track, AudioQuality::Original))?;
+        return play(&stream);
+    }
+
     let multi_provider = args.peek().is_some_and(|arg| arg == "--public-streams");
     if multi_provider {
         args.next();
     }
     let query = args.collect::<Vec<_>>().join(" ");
     if query.trim().is_empty() {
-        return Err("usage: cargo run --manifest-path backend/Cargo.toml --example internet_archive_player -- [--public-streams] <search terms>".into());
+        return Err("usage: cargo run --manifest-path backend/Cargo.toml --example internet_archive_player -- [--public-streams] <search terms> | --bilibili <audio id>".into());
     }
-
-    let runtime = Builder::new_current_thread().enable_all().build()?;
     let registry = if multi_provider {
         ProviderRegistry::with_public_streams()?
     } else {
@@ -77,8 +95,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         }
     };
 
-    println!("Starting original stream; Ctrl+C stops playback.");
-    let player = AudioPlayer::open(&stream)?;
+    play(&stream)
+}
+
+fn play(stream: &StreamDescriptor) -> Result<(), Box<dyn Error>> {
+    println!("Starting stream. Ctrl+C stops playback.");
+    let player = AudioPlayer::open(stream)?;
+    if let Some(quality) = &stream.advertised_quality {
+        println!("Source: {quality}");
+    }
     loop {
         match player.status() {
             PlaybackStatus::Finished => break,
