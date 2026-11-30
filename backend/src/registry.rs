@@ -16,8 +16,8 @@ use futures_util::stream::{self, StreamExt};
 use tokio::time::timeout;
 
 use crate::{
-    DeezerProvider, InternetArchiveProvider, Provider, ProviderId, Result, SearchQuery,
-    SearchResults,
+    DeezerProvider, InternetArchiveProvider, NetEaseProvider, Provider, ProviderId,
+    QqMusicProvider, Result, SearchQuery, SearchResults,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -44,6 +44,13 @@ pub struct ProviderFailure {
 pub struct SearchReport {
     pub results: SearchResults,
     pub failures: Vec<ProviderFailure>,
+}
+
+/// A selected recording source and its already-started HTTP body.
+pub struct OpenedStream {
+    pub track: crate::Track,
+    pub descriptor: crate::StreamDescriptor,
+    pub body: crate::AudioBody,
 }
 
 #[derive(Clone)]
@@ -77,10 +84,19 @@ impl ProviderRegistry {
         Ok(registry)
     }
 
-    /// Public catalogue sources; Deezer supports search only and is experimental.
+    /// Includes experimental catalogue searches for Deezer and QQ Music.
     pub fn with_public_catalogs() -> Result<Self> {
         let mut registry = Self::with_internet_archive()?;
         registry.register(Arc::new(DeezerProvider::new()?));
+        registry.register(Arc::new(QqMusicProvider::new()?));
+        Ok(registry)
+    }
+
+    /// Internet Archive and the experimental NetEase adapter for publicly
+    /// playable recordings. NetEase availability varies by track and region.
+    pub fn with_public_streams() -> Result<Self> {
+        let mut registry = Self::with_internet_archive()?;
+        registry.register(Arc::new(NetEaseProvider::new()?));
         Ok(registry)
     }
 
@@ -129,28 +145,72 @@ impl ProviderRegistry {
         candidates: &[crate::Track],
         quality: crate::AudioQuality,
     ) -> Result<crate::StreamDescriptor> {
-        for candidate in std::iter::once(original).chain(candidates.iter()) {
-            if candidate != original && !crate::same_recording(original, candidate) {
-                continue;
-            }
-            let Some(provider) = self.providers.get(&candidate.provider) else {
-                continue;
-            };
-            if !provider.capabilities().streaming {
-                continue;
-            }
-            if let Ok(Ok(stream)) = timeout(
+        for (track, provider) in self.playable_sources(original, candidates) {
+            if let Ok(Ok(descriptor)) = timeout(
                 self.provider_timeout,
-                provider.resolve(candidate, quality.clone()),
+                provider.resolve(track, quality.clone()),
             )
             .await
             {
-                return Ok(stream);
+                return Ok(descriptor);
             }
         }
         Err(crate::BackendError::Unavailable(
             "no equivalent playable source could be resolved".into(),
         ))
+    }
+
+    /// Open the first equivalent source that actually begins sending bytes.
+    /// This covers startup failures such as an expired URL or a refused request.
+    pub async fn open_with_fallback(
+        &self,
+        client: &crate::StreamingClient,
+        original: &crate::Track,
+        candidates: &[crate::Track],
+        quality: crate::AudioQuality,
+    ) -> Result<OpenedStream> {
+        for (track, provider) in self.playable_sources(original, candidates) {
+            let open = async {
+                let descriptor = provider.resolve(track, quality.clone()).await?;
+                let mut body = client.open(&descriptor, None).await?;
+                let first = body.next().await.transpose()?.ok_or_else(|| {
+                    crate::BackendError::Unavailable("the audio response is empty".into())
+                })?;
+                Ok::<_, crate::BackendError>((
+                    descriptor,
+                    stream::once(async { Ok(first) }).chain(body),
+                ))
+            };
+            if let Ok(Ok((descriptor, body))) = timeout(self.provider_timeout, open).await {
+                return Ok(OpenedStream {
+                    track: track.clone(),
+                    descriptor,
+                    body: Box::pin(body),
+                });
+            }
+        }
+        Err(crate::BackendError::Unavailable(
+            "no equivalent source started streaming".into(),
+        ))
+    }
+
+    fn playable_sources<'a>(
+        &'a self,
+        original: &'a crate::Track,
+        candidates: &'a [crate::Track],
+    ) -> impl Iterator<Item = (&'a crate::Track, &'a Arc<dyn Provider>)> {
+        let mut seen = std::collections::BTreeSet::new();
+        std::iter::once(original)
+            .chain(candidates)
+            .filter_map(move |track| {
+                if track != original && !crate::same_recording(original, track) {
+                    return None;
+                }
+                let provider = self.providers.get(&track.provider)?;
+                (provider.capabilities().streaming
+                    && seen.insert((track.provider, track.id.as_str())))
+                .then_some((track, provider))
+            })
     }
 
     /// Search with an explicitly supplied bounded cache. Failed searches are not cached.
@@ -214,7 +274,7 @@ mod tests {
 
     struct FakeProvider {
         id: ProviderId,
-        succeeds: bool,
+        url: Option<String>,
     }
     #[async_trait::async_trait]
     impl Provider for FakeProvider {
@@ -238,11 +298,12 @@ mod tests {
             _: &crate::Track,
             _: crate::AudioQuality,
         ) -> Result<crate::StreamDescriptor> {
-            if !self.succeeds {
-                return Err(crate::BackendError::Unavailable("offline".into()));
-            }
+            let url = self
+                .url
+                .clone()
+                .ok_or_else(|| crate::BackendError::Unavailable("offline".into()))?;
             Ok(crate::StreamDescriptor {
-                url: "https://example.org/audio".into(),
+                url,
                 headers: vec![],
                 format: None,
                 advertised_quality: None,
@@ -255,11 +316,11 @@ mod tests {
         let mut registry = ProviderRegistry::new();
         registry.register(Arc::new(FakeProvider {
             id: ProviderId::Deezer,
-            succeeds: false,
+            url: None,
         }));
         registry.register(Arc::new(FakeProvider {
             id: ProviderId::Tidal,
-            succeeds: true,
+            url: Some("https://example.org/audio".into()),
         }));
         let original = crate::Track {
             provider: ProviderId::Deezer,
@@ -292,6 +353,55 @@ mod tests {
                 .await
                 .is_ok()
         );
+    }
+
+    #[tokio::test]
+    async fn falls_back_when_a_resolved_url_rejects_the_request() {
+        use axum::{Router, http::StatusCode, routing::get};
+        let app = Router::new()
+            .route("/denied", get(|| async { StatusCode::FORBIDDEN }))
+            .route("/audio", get(|| async { "synthetic audio bytes" }));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let host = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(FakeProvider {
+            id: ProviderId::NetEase,
+            url: Some(format!("http://{host}/denied")),
+        }));
+        registry.register(Arc::new(FakeProvider {
+            id: ProviderId::InternetArchive,
+            url: Some(format!("http://{host}/audio")),
+        }));
+        let original = crate::Track {
+            provider: ProviderId::NetEase,
+            id: "1".into(),
+            title: "Song".into(),
+            artists: vec!["Artist".into()],
+            album: Some("Album".into()),
+            isrc: None,
+            duration: Some(Duration::from_secs(20)),
+            format: None,
+            license_url: None,
+        };
+        let mut equivalent = original.clone();
+        equivalent.provider = ProviderId::InternetArchive;
+        let mut opened = registry
+            .open_with_fallback(
+                &crate::StreamingClient::new().unwrap(),
+                &original,
+                &[equivalent],
+                crate::AudioQuality::Original,
+            )
+            .await
+            .unwrap();
+        assert_eq!(opened.track.provider, ProviderId::InternetArchive);
+        assert_eq!(
+            opened.body.next().await.unwrap().unwrap(),
+            "synthetic audio bytes"
+        );
+        assert!(opened.body.next().await.is_none());
+        server.abort();
     }
 
     #[test]

@@ -9,22 +9,31 @@ use kazzu_backend::{AudioPlayer, AudioQuality, PlaybackStatus, ProviderRegistry,
 use tokio::runtime::Builder;
 
 fn main() -> Result<(), Box<dyn Error>> {
-    let query = std::env::args().skip(1).collect::<Vec<_>>().join(" ");
+    let mut args = std::env::args().skip(1).peekable();
+    let multi_provider = args.peek().is_some_and(|arg| arg == "--public-streams");
+    if multi_provider {
+        args.next();
+    }
+    let query = args.collect::<Vec<_>>().join(" ");
     if query.trim().is_empty() {
-        return Err("usage: cargo run --manifest-path backend/Cargo.toml --example internet_archive_player -- <search terms>".into());
+        return Err("usage: cargo run --manifest-path backend/Cargo.toml --example internet_archive_player -- [--public-streams] <search terms>".into());
     }
 
     let runtime = Builder::new_current_thread().enable_all().build()?;
-    let registry = ProviderRegistry::with_internet_archive()?;
+    let registry = if multi_provider {
+        ProviderRegistry::with_public_streams()?
+    } else {
+        ProviderRegistry::with_internet_archive()?
+    };
     let report = runtime.block_on(registry.search(&SearchQuery::new(query)));
     for failure in report.failures {
         eprintln!("{:?}: {}", failure.provider, failure.message);
     }
     if report.results.tracks.is_empty() {
-        return Err("no results with a recognized open license were found".into());
+        return Err("no track results were found".into());
     }
 
-    println!("Select an Internet Archive recording:");
+    println!("Select a recording:");
     for (index, track) in report.results.tracks.iter().enumerate() {
         let artists = if track.artists.is_empty() {
             "Unknown artist".to_owned()
@@ -32,13 +41,14 @@ fn main() -> Result<(), Box<dyn Error>> {
             track.artists.join(", ")
         };
         println!(
-            "{index}: {} — {} [{}]",
+            "{index}: {} — {} [{:?}{}]",
             track.title,
             artists,
+            track.provider,
             track
                 .license_url
-                .as_deref()
-                .unwrap_or("license unavailable")
+                .as_ref()
+                .map_or(String::new(), |url| format!(", {url}"))
         );
     }
     let mut selection = String::new();
@@ -46,7 +56,9 @@ fn main() -> Result<(), Box<dyn Error>> {
         print!("Track number (or Ctrl+C to quit): ");
         io::stdout().flush()?;
         selection.clear();
-        io::stdin().read_line(&mut selection)?;
+        if io::stdin().read_line(&mut selection)? == 0 {
+            return Ok(());
+        }
         let Ok(index) = selection.trim().parse::<usize>() else {
             eprintln!("Enter a number from the list.");
             continue;
@@ -67,11 +79,24 @@ fn main() -> Result<(), Box<dyn Error>> {
 
     println!("Starting original stream; Ctrl+C stops playback.");
     let player = AudioPlayer::open(&stream)?;
-    while player.status() != PlaybackStatus::Finished {
+    loop {
+        match player.status() {
+            PlaybackStatus::Finished => break,
+            PlaybackStatus::Failed => {
+                return Err(player
+                    .error()
+                    .unwrap_or_else(|| "audio playback failed".into())
+                    .into());
+            }
+            _ => {}
+        }
         print!("\rPlaying: {}s", player.position().as_secs());
         io::stdout().flush()?;
         thread::sleep(Duration::from_millis(250));
     }
-    println!("\nPlayback finished.");
+    println!(
+        "\nPlayback finished at {}s.",
+        player.position().as_secs_f64()
+    );
     Ok(())
 }

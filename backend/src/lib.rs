@@ -1,6 +1,7 @@
 //! Standalone in-process streaming backend. This crate does not depend on the
 //! desktop app, its UI toolkit, or the existing app-specific backend crates.
 
+mod bilibili;
 mod cache;
 mod deezer;
 mod error;
@@ -10,9 +11,11 @@ mod model;
 mod netease;
 mod playback;
 mod provider;
+mod qq_music;
 mod registry;
 mod streaming;
 
+pub use bilibili::BilibiliProvider;
 pub use cache::MetadataCache;
 pub use deezer::DeezerProvider;
 pub use error::{BackendError, Result};
@@ -23,6 +26,9 @@ pub use model::{
 };
 pub use netease::NetEaseProvider;
 pub use playback::{AudioPlayer, PlaybackStatus, decode_stream};
-pub use provider::{Provider, ProviderCapabilities, StreamDescriptor};
-pub use registry::{ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport};
+pub use provider::{Provider, ProviderCapabilities, StreamDescriptor, TrackMetadata};
+pub use qq_music::QqMusicProvider;
+pub use registry::{
+    OpenedStream, ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport,
+};
 pub use streaming::{AudioBody, StreamingClient};

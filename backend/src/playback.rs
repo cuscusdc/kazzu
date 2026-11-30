@@ -5,7 +5,7 @@ use std::{
     io::{self, BufReader, Read, Seek, SeekFrom},
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU32, Ordering},
+        atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering},
         mpsc::{self, Receiver, SyncSender, TryRecvError},
     },
     thread::{self, JoinHandle},
@@ -42,7 +42,9 @@ pub struct AudioPlayer {
     player: Player,
     cancel: Arc<AtomicBool>,
     buffering: Arc<AtomicBool>,
-    failure: Arc<Mutex<Option<String>>>,
+    failure: SharedErrorSlot,
+    samples_played: Arc<AtomicU64>,
+    samples_per_second: u64,
     _worker: JoinHandle<()>,
 }
 
@@ -57,13 +59,15 @@ impl AudioPlayer {
         let (commands, command_rx) = mpsc::sync_channel(1);
         let cancel = Arc::new(AtomicBool::new(false));
         let ended = Arc::new(AtomicBool::new(false));
+        let finished_generation = Arc::new(AtomicU32::new(0));
         let buffering = Arc::new(AtomicBool::new(true));
         let player_buffering = Arc::clone(&buffering);
-        let generation = Arc::new(AtomicU32::new(0));
+        let samples_played = Arc::new(AtomicU64::new(0));
         let failure = Arc::new(Mutex::new(None));
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         let worker_cancel = Arc::clone(&cancel);
         let worker_ended = Arc::clone(&ended);
+        let worker_finished_generation = Arc::clone(&finished_generation);
         let worker_failure = Arc::clone(&failure);
         let worker = thread::Builder::new()
             .name("kazzu-audio-decode".into())
@@ -75,6 +79,7 @@ impl AudioPlayer {
                         commands: command_rx,
                         cancel: worker_cancel,
                         ended: worker_ended,
+                        finished_generation: worker_finished_generation,
                         failure: worker_failure,
                         read_error: Some(read_error),
                         ready: ready_tx,
@@ -108,8 +113,9 @@ impl AudioPlayer {
             commands: commands.clone(),
             cancel: Arc::clone(&cancel),
             ended,
+            finished_generation,
             buffering,
-            generation,
+            samples_played: Arc::clone(&samples_played),
             current_generation: 0,
             channels,
             sample_rate,
@@ -121,6 +127,8 @@ impl AudioPlayer {
             cancel,
             buffering: player_buffering,
             failure,
+            samples_played,
+            samples_per_second: u64::from(channels.get()) * u64::from(sample_rate.get()),
             _worker: worker,
         })
     }
@@ -150,7 +158,11 @@ impl AudioPlayer {
     }
 
     pub fn position(&self) -> Duration {
-        self.player.get_pos()
+        let samples = self.samples_played.load(Ordering::Relaxed);
+        let seconds = samples / self.samples_per_second;
+        let nanos = u128::from(samples % self.samples_per_second) * 1_000_000_000
+            / u128::from(self.samples_per_second);
+        Duration::new(seconds, nanos as u32)
     }
 
     pub fn status(&self) -> PlaybackStatus {
@@ -216,6 +228,7 @@ struct DecodeWorkerContext {
     commands: Receiver<DecodeCommand>,
     cancel: Arc<AtomicBool>,
     ended: Arc<AtomicBool>,
+    finished_generation: Arc<AtomicU32>,
     failure: SharedErrorSlot,
     read_error: Option<SharedErrorSlot>,
     ready: SyncSender<std::result::Result<(), String>>,
@@ -226,32 +239,36 @@ struct PrefetchedSource {
     commands: SyncSender<DecodeCommand>,
     cancel: Arc<AtomicBool>,
     ended: Arc<AtomicBool>,
+    finished_generation: Arc<AtomicU32>,
     buffering: Arc<AtomicBool>,
-    generation: Arc<AtomicU32>,
+    samples_played: Arc<AtomicU64>,
     current_generation: u32,
     channels: ChannelCount,
     sample_rate: SampleRate,
     duration: Option<Duration>,
 }
 
+impl PrefetchedSource {
+    fn has_ended(&self) -> bool {
+        self.ended.load(Ordering::Acquire)
+            && self.finished_generation.load(Ordering::Relaxed) == self.current_generation
+    }
+}
+
 impl Iterator for PrefetchedSource {
     type Item = f32;
 
     fn next(&mut self) -> Option<Self::Item> {
-        let current = self.generation.load(Ordering::Acquire);
-        if current != self.current_generation {
-            self.consumer.clear();
-            self.current_generation = current;
-        }
         loop {
             if let Some(frame) = self.consumer.try_pop() {
                 if frame.generation == self.current_generation {
+                    self.samples_played.fetch_add(1, Ordering::Relaxed);
                     self.buffering.store(false, Ordering::Release);
                     return Some(frame.sample);
                 }
                 continue;
             }
-            if self.ended.load(Ordering::Acquire) || self.cancel.load(Ordering::Acquire) {
+            if self.has_ended() || self.cancel.load(Ordering::Acquire) {
                 self.buffering.store(false, Ordering::Release);
                 return None;
             }
@@ -267,7 +284,7 @@ impl Iterator for PrefetchedSource {
 
 impl Source for PrefetchedSource {
     fn current_span_len(&self) -> Option<usize> {
-        if self.ended.load(Ordering::Acquire) && self.consumer.is_empty() {
+        if self.has_ended() && self.consumer.is_empty() {
             Some(0)
         } else {
             None
@@ -287,7 +304,10 @@ impl Source for PrefetchedSource {
     }
 
     fn try_seek(&mut self, position: Duration) -> std::result::Result<(), SeekError> {
-        let generation = self.generation.load(Ordering::Acquire).wrapping_add(1);
+        let position = self
+            .duration
+            .map_or(position, |duration| position.min(duration));
+        let generation = self.current_generation.wrapping_add(1);
         self.commands
             .try_send(DecodeCommand::Seek {
                 generation,
@@ -298,10 +318,12 @@ impl Source for PrefetchedSource {
                     "decoder seek queue unavailable: {error}"
                 ))))
             })?;
-        self.generation.store(generation, Ordering::Release);
         self.current_generation = generation;
-        self.consumer.clear();
-        self.ended.store(false, Ordering::Release);
+        let samples_per_second =
+            u128::from(self.channels.get()) * u128::from(self.sample_rate.get());
+        let offset = position.as_nanos() * samples_per_second / 1_000_000_000;
+        self.samples_played
+            .store(u64::try_from(offset).unwrap_or(u64::MAX), Ordering::Relaxed);
         self.buffering.store(true, Ordering::Release);
         Ok(())
     }
@@ -316,6 +338,7 @@ where
         commands,
         cancel,
         ended,
+        finished_generation,
         failure,
         read_error,
         ready,
@@ -338,6 +361,7 @@ where
                 Err(error) => {
                     *failure.lock().unwrap_or_else(|poison| poison.into_inner()) =
                         Some(error.to_string());
+                    finished_generation.store(next, Ordering::Relaxed);
                     ended.store(true, Ordering::Release);
                     return;
                 }
@@ -346,6 +370,7 @@ where
         }
 
         let Some(sample) = decoder.next() else {
+            finished_generation.store(generation, Ordering::Relaxed);
             ended.store(true, Ordering::Release);
             let stream_error = read_error.as_ref().and_then(|error| {
                 error
@@ -386,6 +411,7 @@ where
                         Err(error) => {
                             *failure.lock().unwrap_or_else(|poison| poison.into_inner()) =
                                 Some(error.to_string());
+                            finished_generation.store(next, Ordering::Relaxed);
                             ended.store(true, Ordering::Release);
                             return;
                         }
@@ -418,6 +444,7 @@ where
                             Err(error) => {
                                 *failure.lock().unwrap_or_else(|poison| poison.into_inner()) =
                                     Some(error.to_string());
+                                finished_generation.store(next, Ordering::Relaxed);
                                 ended.store(true, Ordering::Release);
                                 return;
                             }
@@ -737,12 +764,14 @@ mod tests {
         let (commands, command_rx) = mpsc::sync_channel(1);
         let cancel = Arc::new(AtomicBool::new(false));
         let ended = Arc::new(AtomicBool::new(false));
+        let finished_generation = Arc::new(AtomicU32::new(0));
         let buffering = Arc::new(AtomicBool::new(true));
-        let generation = Arc::new(AtomicU32::new(0));
+        let samples_played = Arc::new(AtomicU64::new(0));
         let failure = Arc::new(Mutex::new(None));
         let (ready_tx, ready_rx) = mpsc::sync_channel(1);
         let worker_cancel = Arc::clone(&cancel);
         let worker_ended = Arc::clone(&ended);
+        let worker_finished_generation = Arc::clone(&finished_generation);
         let worker_failure = Arc::clone(&failure);
         let worker = thread::spawn(move || {
             decode_worker(
@@ -752,6 +781,7 @@ mod tests {
                     commands: command_rx,
                     cancel: worker_cancel,
                     ended: worker_ended,
+                    finished_generation: worker_finished_generation,
                     failure: worker_failure,
                     read_error: None,
                     ready: ready_tx,
@@ -767,14 +797,16 @@ mod tests {
             commands,
             cancel: Arc::clone(&cancel),
             ended: Arc::clone(&ended),
+            finished_generation,
             buffering,
-            generation,
+            samples_played: Arc::clone(&samples_played),
             current_generation: 0,
             channels,
             sample_rate,
             duration,
         };
         assert!((source.next().unwrap() - 0.25).abs() < 0.01);
+        assert_eq!(samples_played.load(Ordering::Relaxed), 1);
         source.try_seek(Duration::from_millis(400)).unwrap();
 
         let deadline = std::time::Instant::now() + Duration::from_secs(2);
@@ -791,9 +823,45 @@ mod tests {
             thread::sleep(Duration::from_millis(2));
         };
         assert!((sought_sample - 0.5).abs() < 0.01);
+        assert_eq!(samples_played.load(Ordering::Relaxed), 3_201);
 
         cancel.store(true, Ordering::Release);
         worker.join().unwrap();
+    }
+
+    #[test]
+    fn buffering_silence_does_not_advance_position() {
+        let (mut producer, consumer) = HeapRb::<StampedSample>::new(2).split();
+        let (commands, _receiver) = mpsc::sync_channel(1);
+        let samples_played = Arc::new(AtomicU64::new(0));
+        let mut source = PrefetchedSource {
+            consumer,
+            commands,
+            cancel: Arc::new(AtomicBool::new(false)),
+            ended: Arc::new(AtomicBool::new(false)),
+            finished_generation: Arc::new(AtomicU32::new(0)),
+            buffering: Arc::new(AtomicBool::new(false)),
+            samples_played: Arc::clone(&samples_played),
+            current_generation: 0,
+            channels: ChannelCount::new(1).unwrap(),
+            sample_rate: SampleRate::new(8_000).unwrap(),
+            duration: None,
+        };
+        assert_eq!(source.next(), Some(0.0));
+        assert!(source.buffering.load(Ordering::Acquire));
+        assert_eq!(samples_played.load(Ordering::Relaxed), 0);
+
+        assert!(
+            producer
+                .try_push(StampedSample {
+                    generation: 0,
+                    sample: 0.0
+                })
+                .is_ok()
+        );
+        assert_eq!(source.next(), Some(0.0));
+        assert!(!source.buffering.load(Ordering::Acquire));
+        assert_eq!(samples_played.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test]
