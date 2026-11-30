@@ -1,4 +1,16 @@
-use std::{collections::BTreeMap, sync::Arc, time::Duration};
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc,
+        atomic::{AtomicU64, Ordering},
+    },
+    time::Duration,
+};
+
+static NEXT_CACHE_SCOPE: AtomicU64 = AtomicU64::new(1);
+fn next_scope() -> u64 {
+    NEXT_CACHE_SCOPE.fetch_add(1, Ordering::Relaxed)
+}
 
 use futures_util::stream::{self, StreamExt};
 use tokio::time::timeout;
@@ -37,6 +49,7 @@ pub struct SearchReport {
 #[derive(Clone)]
 pub struct ProviderRegistry {
     providers: BTreeMap<ProviderId, Arc<dyn Provider>>,
+    cache_scope: u64,
     concurrency: usize,
     provider_timeout: Duration,
 }
@@ -51,6 +64,7 @@ impl ProviderRegistry {
     pub fn new() -> Self {
         Self {
             providers: BTreeMap::new(),
+            cache_scope: next_scope(),
             concurrency: 4,
             provider_timeout: Duration::from_secs(10),
         }
@@ -77,6 +91,7 @@ impl ProviderRegistry {
     }
 
     pub fn register(&mut self, provider: Arc<dyn Provider>) -> Option<Arc<dyn Provider>> {
+        self.cache_scope = next_scope();
         self.providers.insert(provider.id(), provider)
     }
 
@@ -136,6 +151,20 @@ impl ProviderRegistry {
         Err(crate::BackendError::Unavailable(
             "no equivalent playable source could be resolved".into(),
         ))
+    }
+
+    /// Search with an explicitly supplied bounded cache. Failed searches are not cached.
+    pub async fn search_cached(
+        &self,
+        query: &SearchQuery,
+        cache: &crate::MetadataCache,
+    ) -> SearchReport {
+        if let Some(result) = cache.get(self.cache_scope, query) {
+            return result;
+        }
+        let result = self.search(query).await;
+        cache.insert(self.cache_scope, query.clone(), result.clone());
+        result
     }
 
     pub async fn search(&self, query: &SearchQuery) -> SearchReport {

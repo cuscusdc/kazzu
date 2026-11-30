@@ -8,6 +8,7 @@ depend on the existing `crates/kazzu-*` implementation or any UI crate.
 - Provider trait and normalized track, album, artist, audio-format and quality types.
 - Registry with capability reporting, bounded parallel search and per-provider timeouts.
 - Partial search results: one provider error or timeout does not discard successful results.
+- Optional metadata search cache with entry limits, expiry and registry isolation.
 - Conservative recording matching and grouping, and ordered resolution fallback for equivalent tracks.
 - Shared reqwest client using rustls, connection reuse, connect/request timeouts and HTTP Range seeking.
 - Progressive response body as `Stream<Item = Bytes>`; it does not collect the full audio file into RAM.
@@ -40,7 +41,7 @@ implemented and verified: TIDAL, Qobuz, Deezer, Amazon Music, Apple Music,
 NetEase Cloud Music, QQ Music, KuGou, Kuwo, Migu, JOOX and Bilibili. Provider
 IDs are type identifiers, not claims of support. Adapters must use
 documented/authorized access and must not bypass authentication, DRM,
-subscriptions or provider policy. Authentication storage, metadata cache,
+subscriptions or provider policy. Authentication storage,
 provider-specific lyrics/covers, album/artist search, continuous queue,
 prefetch and integration with the Kazzu UI are not implemented yet.
 
