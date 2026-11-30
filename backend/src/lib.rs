@@ -1,6 +1,7 @@
 //! Standalone in-process streaming backend. This crate does not depend on the
 //! desktop app, its UI toolkit, or the existing app-specific backend crates.
 
+mod deezer;
 mod error;
 mod internet_archive;
 mod model;
@@ -9,6 +10,7 @@ mod provider;
 mod registry;
 mod streaming;
 
+pub use deezer::DeezerProvider;
 pub use error::{BackendError, Result};
 pub use internet_archive::InternetArchiveProvider;
 pub use model::{

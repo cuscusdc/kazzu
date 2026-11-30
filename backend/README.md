@@ -11,6 +11,7 @@ depend on the existing `crates/kazzu-*` implementation or any UI crate.
 - Shared reqwest client using rustls, connection reuse, connect/request timeouts and HTTP Range seeking.
 - Progressive response body as `Stream<Item = Bytes>`; it does not collect the full audio file into RAM.
 - Local decode and output using rodio/CPAL, with play/pause/stop/seek/volume/status controls. A decode worker fills a fixed 32,768-sample lock-free ring buffer; the audio callback does no network reads or decoding.
+- Deezer experimental adapter: public track, album and artist search; full-track playback is unavailable.
 - Internet Archive adapter: metadata search, uploader-declared open-license filtering, original-file resolution and progressive stream delivery.
 - A runnable terminal example that searches, lets a user pick a result and plays the progressive stream through the default audio device.
 - E2E coverage for provider search → resolution → streamed bytes → decoded PCM, plus local HTTP Range/seek behavior.
@@ -32,8 +33,8 @@ the device/backend chooses the final output format and sample rate. Audio
 hardware can be unavailable, and that error must be shown to the user. Linux
 builds require ALSA development files (`libasound2-dev`).
 
-The requested commercial services still have no adapters in this crate.
-The registry reports all requested services as `Disabled` until an adapter is
+Deezer search can be enabled with `ProviderRegistry::with_public_catalogs()`; it does not provide full-track streaming. The remaining requested commercial services still have no adapters in this crate.
+The default registry reports unregistered services as `Disabled` until an adapter is
 implemented and verified: TIDAL, Qobuz, Deezer, Amazon Music, Apple Music,
 NetEase Cloud Music, QQ Music, KuGou, Kuwo, Migu, JOOX and Bilibili. Provider
 IDs are type identifiers, not claims of support. Adapters must use

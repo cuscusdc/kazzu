@@ -3,7 +3,10 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use futures_util::stream::{self, StreamExt};
 use tokio::time::timeout;
 
-use crate::{InternetArchiveProvider, Provider, ProviderId, Result, SearchQuery, SearchResults};
+use crate::{
+    DeezerProvider, InternetArchiveProvider, Provider, ProviderId, Result, SearchQuery,
+    SearchResults,
+};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProviderStatus {
@@ -57,6 +60,13 @@ impl ProviderRegistry {
     pub fn with_internet_archive() -> Result<Self> {
         let mut registry = Self::new();
         registry.register(Arc::new(InternetArchiveProvider::new()?));
+        Ok(registry)
+    }
+
+    /// Public catalogue sources; Deezer supports search only and is experimental.
+    pub fn with_public_catalogs() -> Result<Self> {
+        let mut registry = Self::with_internet_archive()?;
+        registry.register(Arc::new(DeezerProvider::new()?));
         Ok(registry)
     }
 
