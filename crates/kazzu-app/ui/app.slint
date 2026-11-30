@@ -99,10 +99,11 @@ export component AppWindow inherits Window {
             return reject;
         }
         if Session.blobs : Rectangle {
+            z: -100;
             clip: true;
             private property <length> vmax: max(self.width, self.height);
             Image {
-                source: @image-url("assets/blob-1.svg");
+                source: @image-url("assets/blob-1-soft.png");
                 width: max(520px, parent.vmax * 0.62);
                 height: self.width;
                 x: parent.width - self.width + parent.vmax * 0.18;
@@ -110,16 +111,24 @@ export component AppWindow inherits Window {
                 colorize: Theme.dark ? Theme.accent-container : #9183b2;
             }
             Image {
-                source: @image-url("assets/blob-2.svg");
+                source: @image-url("assets/blob-2-soft.png");
                 width: max(380px, parent.vmax * 0.46); height: self.width;
                 x: -parent.vmax * 0.14; y: parent.height - self.height + parent.vmax * 0.16;
                 colorize: Session.track.tint; opacity: 0.14;
             }
             Image {
-                source: @image-url("assets/blob-3.svg");
+                source: @image-url("assets/blob-3-soft.png");
                 width: max(200px, parent.vmax * 0.24); height: self.width;
                 x: parent.width * 0.86 - self.width; y: parent.height - self.height + parent.vmax * 0.09;
                 colorize: Session.track.art; opacity: 0.16;
+            }
+            Image {
+                width: parent.width;
+                height: parent.height;
+                source: @image-url("assets/grain.png");
+                horizontal-tiling: repeat;
+                vertical-tiling: repeat;
+                opacity: 0.12;
             }
         }
         if root.wide : Glass {
@@ -214,15 +223,16 @@ export component AppWindow inherits Window {
             }
         }
         MiniPlayer {
-            x: root.left + root.rail + (root.wide ? 40px : 12px);
+            x: root.wide ? root.left + root.rail + (parent.width - root.left - root.rail - root.right - self.width) / 2 : root.left + root.rail + 12px;
             y: parent.height - root.bottom - self.height - (root.wide ? 24px : 76px);
-            width: parent.width - self.x - root.right - (root.wide ? 24px : 12px);
+            width: root.wide ? min(1220px, parent.width - root.left - root.rail - root.right - 80px) : parent.width - root.left - root.rail - root.right - 24px;
             wide: root.wide;
         }
         if !root.wide : HorizontalLayout {
             x: root.left + 12px; y: parent.height - root.bottom - self.height - 12px;
             width: parent.width - root.left - root.right - 24px; height: 56px; spacing: 8px;
             Glass {
+                border-radius: 24px;
                 HorizontalLayout {
                     padding: 4px; spacing: 2px;
                     for index in 3 : Rectangle {
@@ -242,7 +252,7 @@ export component AppWindow inherits Window {
                 }
             }
             Glass {
-                width: 56px;
+                width: 56px; height: 56px; border-radius: 28px;
                 Control { icon-only: true; label: "Pesquisar"; icon: @image-url("assets/search.svg"); clicked => { Session.go(Page.search); } }
             }
         }

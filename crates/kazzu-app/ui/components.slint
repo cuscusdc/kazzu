@@ -27,6 +27,7 @@ export component Control inherits Rectangle {
     in property <bool> filled;
     in property <bool> subtle;
     in property <bool> surface;
+    in property <bool> strong-surface;
     in property <bool> leading;
     in property <length> glyph-size: 20px;
     in property <bool> icon-only;
@@ -34,8 +35,10 @@ export component Control inherits Rectangle {
     callback clicked();
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
-    border-radius: self.height / 2;
-    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    border-radius: min(self.height / 2, 10px);
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : root.strong-surface ? Theme.card : ((tap.has-hover && !root.icon-only) || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    border-width: root.strong-surface ? 1px : 0px;
+    border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : transparent;
     backdrop-blur: root.surface ? 5px : 0px;
     opacity: root.enabled ? 1 : 0.45;
     accessible-role: button;
@@ -104,7 +107,7 @@ export component EntryRow inherits Rectangle {
     in property <bool> flat;
     callback clicked();
     height: 56px;
-    border-radius: 14px;
+    border-radius: 10px;
     backdrop-blur: root.flat ? 0px : 5px;
     background: tap.has-hover ? Theme.card-hover : Theme.glass;
     border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);
@@ -115,7 +118,7 @@ export component EntryRow inherits Rectangle {
         padding: 6px;
         spacing: 9px;
         if root.art.width > 0 || !root.glyph.is-empty : Cover {
-            width: 44px; height: 44px; border-radius: 9px;
+            width: 44px; height: 44px; border-radius: 6px;
             art: root.art; tone: root.tone; glyph: root.glyph;
         }
         VerticalLayout {

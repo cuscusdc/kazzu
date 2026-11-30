@@ -56,7 +56,7 @@ component SongGrid inherits Rectangle {
         }
         if !root.album : Rectangle {
             x: 6px; y: parent.height - 29px; width: parent.width - 12px; height: 23px;
-            border-radius: 12px; background: #000000a0;
+            border-radius: 8px; background: #000000a0;
             Label { x: 4px; width: parent.width - 8px; text: tile.title; font-size: 12px; horizontal-alignment: left; font-weight: 750; color: white; }
         }
         TouchArea { clicked => { if parent.is-random { Session.random(); } else { Session.play(parent.index); } } }

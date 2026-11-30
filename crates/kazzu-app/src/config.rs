@@ -80,7 +80,7 @@ pub struct MobileAppearance {
 
 impl Default for MobileAppearance {
     fn default() -> Self {
-        Self { glass: [45.0, 24.0, 48.0, 107.0, 36.0], rounded: true, effects: 1, vinyl: 0, crossfade_seconds: 0 }
+        Self { glass: [45.0, 24.0, 48.0, 107.0, 36.0], rounded: true, effects: 1, vinyl: 2, crossfade_seconds: 0 }
     }
 }
 

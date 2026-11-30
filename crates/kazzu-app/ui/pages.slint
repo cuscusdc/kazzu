@@ -149,7 +149,7 @@ component PreferenceItem inherits VerticalLayout {
         spacing: 8px;
         Label { text: root.item.title; horizontal-stretch: 1; font-weight: 750; }
         if root.item.kind == "toggle" : Control {
-            label: root.value > 0 ? "Ativado" : "Desativado"; active: root.value > 0; enabled: !root.item.backend;
+            label: root.value > 0 ? "Ativado" : "Desativado"; active: root.value > 0; filled: root.value > 0; strong-surface: true; enabled: !root.item.backend;
             clicked => { Session.change-setting(root.item.index, root.item.key, root.value > 0 ? 0 : 1); }
         }
         if root.item.kind == "slider" : Label { text: "\{round(root.value)}\{root.item.unit}"; color: Theme.accent; }
@@ -166,7 +166,20 @@ component PreferenceItem inherits VerticalLayout {
         value: (root.value - root.item.minimum) / max(1, root.item.maximum - root.item.minimum);
         moved(fraction) => { Session.change-setting(root.item.index, root.item.key, round(root.item.minimum + fraction * (root.item.maximum - root.item.minimum))); }
     }
-    if root.item.options.length > 0 : Chips {
+    if root.item.kind == "swatch" : HorizontalLayout {
+        spacing: 8px;
+        for option[i] in root.item.options : Rectangle {
+            width: 46px;
+            height: 34px;
+            border-radius: 10px;
+            border-width: Session.setting(root.item.index, root.item.initial) == i ? 2px : 1px;
+            border-color: Session.setting(root.item.index, root.item.initial) == i ? Theme.accent : Theme.line.with-alpha(0.5);
+            background: i == 0 ? Theme.card-hover : i == 1 ? #6750a4 : i == 2 ? #2e7d6b : i == 3 ? #b5563a : i == 4 ? #3b6fb6 : #8a5a9e;
+            Label { text: i == 0 ? "Auto" : option == "Lavanda" ? "Lav." : option; color: i == 0 ? Theme.text : white; horizontal-alignment: center; font-size: 9px; }
+            TouchArea { clicked => { Session.change-setting(root.item.index, root.item.key, i); } }
+        }
+    }
+    if root.item.options.length > 0 && root.item.kind != "swatch" : Chips {
         labels: root.item.options; selected: root.value;
         changed(i) => { if !root.item.backend { Session.change-setting(root.item.index, root.item.key, i); } }
     }
@@ -223,7 +236,7 @@ component MobilePreference inherits Rectangle {
             Image { width: 16px; height: 16px; source: @image-url("assets/chev.svg"); colorize: Theme.text-3; }
         }
         if root.toggle : Rectangle {
-            width: 65px; height: 28px; border-radius: 14px;
+            width: 65px; height: 28px; border-radius: 10px;
             background: root.checked ? Theme.accent : Theme.text.with-alpha(0.19);
             Rectangle { x: root.checked ? 24px : 2px; width: 39px; height: 24px; border-radius: 12px; background: root.checked ? Theme.on-accent : Theme.text; }
         }
@@ -237,7 +250,7 @@ component MobilePreference inherits Rectangle {
 
 component PreferenceCard inherits Rectangle {
     background: Theme.dark ? #1c1c1e : Theme.card;
-    border-radius: 16px;
+    border-radius: 12px;
     clip: true;
     @children
 }

@@ -66,6 +66,13 @@ export global Session {
         root.settings-values[index] = value;
         if key == "theme" { root.theme-mode = value; }
         if key == "dynColor" { root.dynamic-color = value > 0; }
+        if key == "accent" { Theme.accent-choice = value; }
+        if key == "expressiveShapes" {
+            Theme.expressive-shapes = value > 0;
+            Theme.radius-card = (Theme.expressive-shapes ? 24px : 16px) * root.setting(22, 100) / 100;
+            Theme.radius-tile = (Theme.expressive-shapes ? 16px : 10px) * root.setting(22, 100) / 100;
+        }
+        if key == "animations" { Theme.animations = value > 0; }
         if key == "bgMode" { root.blobs = value == 0; }
         if key == "navExplore" { root.show-explore = value > 0; }
         if key == "navTogether" { root.show-together = value > 0; }
@@ -73,7 +80,7 @@ export global Session {
         if key == "showRecent" { root.show-recent = value > 0; }
         if key == "transp" { Theme.glass-opacity = 1 - value / 100; }
         if key == "railW" { Theme.rail-w = value * 1px; }
-        if key == "radius" { Theme.radius-card = 28px * value / 100; Theme.radius-tile = 20px * value / 100; }
+        if key == "radius" { Theme.radius-card = (Theme.expressive-shapes ? 24px : 16px) * value / 100; Theme.radius-tile = (Theme.expressive-shapes ? 16px : 10px) * value / 100; }
         if key == "vinylMode" { root.vinyl = value; }
         root.action(key);
     }
