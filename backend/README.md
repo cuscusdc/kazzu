@@ -8,6 +8,7 @@ depend on the existing `crates/kazzu-*` implementation or any UI crate.
 - Provider trait and normalized track, album, artist, audio-format and quality types.
 - Registry with capability reporting, bounded parallel search and per-provider timeouts.
 - Partial search results: one provider error or timeout does not discard successful results.
+- Conservative recording matching and grouping, and ordered resolution fallback for equivalent tracks.
 - Shared reqwest client using rustls, connection reuse, connect/request timeouts and HTTP Range seeking.
 - Progressive response body as `Stream<Item = Bytes>`; it does not collect the full audio file into RAM.
 - Local decode and output using rodio/CPAL, with play/pause/stop/seek/volume/status controls. A decode worker fills a fixed 32,768-sample lock-free ring buffer; the audio callback does no network reads or decoding.
@@ -41,7 +42,7 @@ IDs are type identifiers, not claims of support. Adapters must use
 documented/authorized access and must not bypass authentication, DRM,
 subscriptions or provider policy. Authentication storage, metadata cache,
 provider-specific lyrics/covers, album/artist search, continuous queue,
-prefetch/fallback and integration with the Kazzu UI are not implemented yet.
+prefetch and integration with the Kazzu UI are not implemented yet.
 
 TIDAL playback is constrained to the official, unmodified Player SDK by its
 developer terms. Spotify's official playback routes require Premium and have

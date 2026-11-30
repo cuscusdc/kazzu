@@ -4,6 +4,7 @@
 mod deezer;
 mod error;
 mod internet_archive;
+mod matching;
 mod model;
 mod playback;
 mod provider;
@@ -13,6 +14,7 @@ mod streaming;
 pub use deezer::DeezerProvider;
 pub use error::{BackendError, Result};
 pub use internet_archive::InternetArchiveProvider;
+pub use matching::{group_equivalent_tracks, same_recording};
 pub use model::{
     Album, Artist, AudioFormat, AudioQuality, ProviderId, SearchQuery, SearchResults, Track,
 };

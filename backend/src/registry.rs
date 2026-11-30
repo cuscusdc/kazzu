@@ -106,6 +106,38 @@ impl ProviderRegistry {
             .collect()
     }
 
+    /// Resolve equivalent candidates in the caller's preference order. A failure
+    /// from one provider never permits substitution of a different recording.
+    pub async fn resolve_with_fallback(
+        &self,
+        original: &crate::Track,
+        candidates: &[crate::Track],
+        quality: crate::AudioQuality,
+    ) -> Result<crate::StreamDescriptor> {
+        for candidate in std::iter::once(original).chain(candidates.iter()) {
+            if candidate != original && !crate::same_recording(original, candidate) {
+                continue;
+            }
+            let Some(provider) = self.providers.get(&candidate.provider) else {
+                continue;
+            };
+            if !provider.capabilities().streaming {
+                continue;
+            }
+            if let Ok(Ok(stream)) = timeout(
+                self.provider_timeout,
+                provider.resolve(candidate, quality.clone()),
+            )
+            .await
+            {
+                return Ok(stream);
+            }
+        }
+        Err(crate::BackendError::Unavailable(
+            "no equivalent playable source could be resolved".into(),
+        ))
+    }
+
     pub async fn search(&self, query: &SearchQuery) -> SearchReport {
         let limit = self.provider_timeout;
         let mut outcomes = stream::iter(
@@ -150,6 +182,88 @@ impl ProviderRegistry {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    struct FakeProvider {
+        id: ProviderId,
+        succeeds: bool,
+    }
+    #[async_trait::async_trait]
+    impl Provider for FakeProvider {
+        fn id(&self) -> ProviderId {
+            self.id
+        }
+        fn capabilities(&self) -> crate::ProviderCapabilities {
+            crate::ProviderCapabilities {
+                search: false,
+                streaming: true,
+                requires_authentication: false,
+                requires_subscription: false,
+                experimental: true,
+            }
+        }
+        async fn search(&self, _: &SearchQuery) -> Result<SearchResults> {
+            Ok(SearchResults::default())
+        }
+        async fn resolve(
+            &self,
+            _: &crate::Track,
+            _: crate::AudioQuality,
+        ) -> Result<crate::StreamDescriptor> {
+            if !self.succeeds {
+                return Err(crate::BackendError::Unavailable("offline".into()));
+            }
+            Ok(crate::StreamDescriptor {
+                url: "https://example.org/audio".into(),
+                headers: vec![],
+                format: None,
+                advertised_quality: None,
+                content_length_bytes: None,
+            })
+        }
+    }
+    #[tokio::test]
+    async fn fallback_only_accepts_matching_recordings() {
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(FakeProvider {
+            id: ProviderId::Deezer,
+            succeeds: false,
+        }));
+        registry.register(Arc::new(FakeProvider {
+            id: ProviderId::Tidal,
+            succeeds: true,
+        }));
+        let original = crate::Track {
+            provider: ProviderId::Deezer,
+            id: "1".into(),
+            title: "Song".into(),
+            artists: vec!["Artist".into()],
+            album: Some("Album".into()),
+            isrc: None,
+            duration: Some(Duration::from_secs(200)),
+            format: None,
+            license_url: None,
+        };
+        let mut candidate = original.clone();
+        candidate.provider = ProviderId::Tidal;
+        candidate.title = "Song (Live)".into();
+        assert!(
+            registry
+                .resolve_with_fallback(
+                    &original,
+                    &[candidate.clone()],
+                    crate::AudioQuality::Original
+                )
+                .await
+                .is_err()
+        );
+        candidate.title = "Song".into();
+        assert!(
+            registry
+                .resolve_with_fallback(&original, &[candidate], crate::AudioQuality::Original)
+                .await
+                .is_ok()
+        );
+    }
 
     #[test]
     fn catalog_marks_unimplemented_providers_disabled() {
