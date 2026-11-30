@@ -163,9 +163,8 @@ export component BottomIsland inherits Rectangle {
                 height: 38px;
                 border-radius: self.height / 2;
                 opacity: selected >= 0 ? 1 : 0;
-                background: @linear-gradient(160deg, #ffffff39, #ffffff0e);
-                border-width: 1px;
-                border-color: #ffffff34;
+                background: transparent;
+                border-width: 0px;
                 animate x, opacity { duration: UI.motion ? 380ms : 0ms; easing: ease-out; }
             }
             HorizontalLayout {
