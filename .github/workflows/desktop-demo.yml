@@ -33,7 +33,8 @@ jobs:
             libfontconfig1-dev libfreetype6-dev libx11-dev libxcursor-dev libxfixes-dev \
             libxi-dev libxrandr-dev libxinerama-dev libxss-dev libxtst-dev \
             libdbus-1-dev libwayland-dev libxkbcommon-dev \
-            libasound2-dev
+            libasound2-dev \
+            libopus-dev
 
       - uses: dtolnay/rust-toolchain@stable
 
