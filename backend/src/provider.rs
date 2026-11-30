@@ -18,6 +18,7 @@ pub struct StreamDescriptor {
     pub headers: Vec<(String, String)>,
     pub format: Option<crate::AudioFormat>,
     pub advertised_quality: Option<String>,
+    pub content_length_bytes: Option<u64>,
 }
 
 #[async_trait]

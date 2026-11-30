@@ -10,17 +10,37 @@ depend on the existing `crates/kazzu-*` implementation or any UI crate.
 - Partial search results: one provider error or timeout does not discard successful results.
 - Shared reqwest client using rustls, connection reuse, connect/request timeouts and HTTP Range seeking.
 - Progressive response body as `Stream<Item = Bytes>`; it does not collect the full audio file into RAM.
-- Local HTTP E2E test for incremental body delivery and Range request behavior.
+- Local decode and output using rodio/CPAL, with play/pause/stop/seek/volume/status controls. A decode worker fills a fixed 32,768-sample lock-free ring buffer; the audio callback does no network reads or decoding.
+- Internet Archive adapter: metadata search, uploader-declared open-license filtering, original-file resolution and progressive stream delivery.
+- A runnable terminal example that searches, lets a user pick a result and plays the progressive stream through the default audio device.
+- E2E coverage for provider search → resolution → streamed bytes → decoded PCM, plus local HTTP Range/seek behavior.
 
 ## Provider status
 
-No commercial or user requested music-source adapter is implemented in this
-crate yet. Provider IDs are type identifiers, not claims of support. Adapters
-must use documented/authorized access, must not bypass authentication, DRM,
-subscriptions or provider policy, and need fixture tests plus explicitly
-opt-in live tests before being listed as ready. This is not yet an end-user
-music player backend: there is no real catalog provider, decoder/output engine,
-authentication vault, metadata cache, or integration with the Kazzu UI.
+Internet Archive is enabled by `ProviderRegistry::with_internet_archive()`. It
+only returns audio items whose metadata declares CC0/public-domain, CC BY or CC
+BY-SA, and resolves only files marked as originals. The license declaration
+comes from the uploader and is not independently verified by Internet Archive
+or this software; users should inspect the license and attribution before use.
+The adapter uses the documented [Advanced Search API](https://doc-tools.readthedocs.io/en/ia-test-gsod/item-search-apis.html)
+and [Item Metadata API](https://doc-tools.readthedocs.io/en/ia-test-gsod/metadata.html).
+
+The decoder build enables FLAC, MP3, AAC/MP4, ALAC, Vorbis/Ogg, WAV/PCM,
+AIFF and ADPCM. Opus is not enabled in this standalone decoder yet. Decoded PCM
+is sent to the OS audio device as `f32`, so bit-perfect output is not promised;
+the device/backend chooses the final output format and sample rate. Audio
+hardware can be unavailable, and that error must be shown to the user. Linux
+builds require ALSA development files (`libasound2-dev`).
+
+The requested commercial services still have no adapters in this crate.
+The registry reports all requested services as `Disabled` until an adapter is
+implemented and verified: TIDAL, Qobuz, Deezer, Amazon Music, Apple Music,
+NetEase Cloud Music, QQ Music, KuGou, Kuwo, Migu, JOOX and Bilibili. Provider
+IDs are type identifiers, not claims of support. Adapters must use
+documented/authorized access and must not bypass authentication, DRM,
+subscriptions or provider policy. Authentication storage, metadata cache,
+provider-specific lyrics/covers, album/artist search, continuous queue,
+prefetch/fallback and integration with the Kazzu UI are not implemented yet.
 
 TIDAL playback is constrained to the official, unmodified Player SDK by its
 developer terms. Spotify's official playback routes require Premium and have
@@ -29,6 +49,17 @@ Those service-specific SDK constraints do not currently map to a generic Rust
 audio source, so no adapter is enabled here.
 
 ## Build and test
+
+To run the real-source playback example on a computer with an audio output:
+
+```sh
+cargo run --manifest-path backend/Cargo.toml --example internet_archive_player -- "Moby Dick"
+```
+
+The example searches Internet Archive, displays only results with recognized
+license declarations, asks which recording to play and streams the original
+file. It needs a working system audio device. It is a diagnostic/demo, not the
+Kazzu frontend integration.
 
 Run these commands from the repository root:
 

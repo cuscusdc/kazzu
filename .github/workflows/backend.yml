@@ -26,6 +26,10 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
+      - name: Install Linux audio build dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libasound2-dev pkg-config
       - uses: Swatinem/rust-cache@v2
         with:
           workspaces: backend -> backend/target

@@ -20,6 +20,25 @@ pub enum ProviderId {
     Bilibili,
 }
 
+impl ProviderId {
+    /// Every provider slot currently tracked by the standalone backend.
+    pub const ALL: [Self; 13] = [
+        Self::InternetArchive,
+        Self::Tidal,
+        Self::Qobuz,
+        Self::Deezer,
+        Self::AmazonMusic,
+        Self::AppleMusic,
+        Self::NetEase,
+        Self::QqMusic,
+        Self::KuGou,
+        Self::Kuwo,
+        Self::Migu,
+        Self::Joox,
+        Self::Bilibili,
+    ];
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Track {
     pub provider: ProviderId,
@@ -30,6 +49,8 @@ pub struct Track {
     pub isrc: Option<String>,
     pub duration: Option<Duration>,
     pub format: Option<AudioFormat>,
+    /// Provider-declared license for this recording; never inferred by the client.
+    pub license_url: Option<String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

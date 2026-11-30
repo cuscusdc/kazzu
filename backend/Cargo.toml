@@ -12,13 +12,18 @@ description = "Standalone, in-process Rust streaming backend for Kazzu"
 async-trait = "0.1"
 bytes = "1"
 futures-util = { version = "0.3", default-features = false, features = ["std"] }
-reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream"] }
+reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "blocking"] }
+ringbuf = "0.6"
+rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-aac", "symphonia-adpcm", "symphonia-aiff", "symphonia-alac", "flac", "mp3", "mp4", "vorbis", "wav"] }
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 thiserror = "2"
-tokio = { version = "1", features = ["rt", "sync", "time"] }
+tokio = { version = "1", features = ["rt", "sync", "time", "net"] }
 
 [dev-dependencies]
 axum = "0.8"
+hound = "3.5"
+serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "sync", "time"] }
 
 [lints.rust]

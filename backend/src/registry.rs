@@ -3,7 +3,7 @@ use std::{collections::BTreeMap, sync::Arc, time::Duration};
 use futures_util::stream::{self, StreamExt};
 use tokio::time::timeout;
 
-use crate::{Provider, ProviderId, SearchQuery, SearchResults};
+use crate::{InternetArchiveProvider, Provider, ProviderId, Result, SearchQuery, SearchResults};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProviderStatus {
@@ -53,6 +53,13 @@ impl ProviderRegistry {
         }
     }
 
+    /// Creates a registry with the verified public Internet Archive adapter.
+    pub fn with_internet_archive() -> Result<Self> {
+        let mut registry = Self::new();
+        registry.register(Arc::new(InternetArchiveProvider::new()?));
+        Ok(registry)
+    }
+
     pub fn with_limits(mut self, concurrency: usize, provider_timeout: Duration) -> Self {
         self.concurrency = concurrency.max(1);
         self.provider_timeout = provider_timeout.max(Duration::from_millis(1));
@@ -68,16 +75,23 @@ impl ProviderRegistry {
     }
 
     pub fn providers(&self) -> Vec<ProviderInfo> {
-        self.providers
+        ProviderId::ALL
             .iter()
-            .map(|(id, provider)| ProviderInfo {
-                id: *id,
-                status: if provider.capabilities().experimental {
-                    ProviderStatus::Experimental
-                } else {
-                    ProviderStatus::Ready
+            .map(|id| match self.providers.get(id) {
+                Some(provider) => ProviderInfo {
+                    id: *id,
+                    status: if provider.capabilities().experimental {
+                        ProviderStatus::Experimental
+                    } else {
+                        ProviderStatus::Ready
+                    },
+                    capabilities: Some(provider.capabilities()),
                 },
-                capabilities: Some(provider.capabilities()),
+                None => ProviderInfo {
+                    id: *id,
+                    status: ProviderStatus::Disabled,
+                    capabilities: None,
+                },
             })
             .collect()
     }
@@ -120,5 +134,28 @@ impl ProviderRegistry {
             }
         }
         report
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn catalog_marks_unimplemented_providers_disabled() {
+        let registry = ProviderRegistry::with_internet_archive().unwrap();
+        let providers = registry.providers();
+
+        assert_eq!(providers.len(), ProviderId::ALL.len());
+        assert!(providers.iter().any(|provider| {
+            provider.id == ProviderId::InternetArchive
+                && provider.status == ProviderStatus::Ready
+                && provider.capabilities.is_some()
+        }));
+        assert!(providers.iter().any(|provider| {
+            provider.id == ProviderId::Tidal
+                && provider.status == ProviderStatus::Disabled
+                && provider.capabilities.is_none()
+        }));
     }
 }

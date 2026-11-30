@@ -53,6 +53,8 @@ Stack: Rust 2024, Slint 1.19, SQLite com FTS5, symphonia e libopus, cpal, ureq c
 
 O workspace separa `kazzu-core` (tipos), `kazzu-audio` (motor e decodificação), `kazzu-library` (banco, varredura e buscas), `kazzu-ytm` (provedor YouTube Music) e `kazzu-app` (interface, controller, configuração e integração). A UI Slint envia comandos ao controller, que coordena o worker e o motor; o callback de áudio apenas consome o ring buffer.
 
+O backend independente em [`backend/`](backend/README.md) tem seu próprio `Cargo.toml` e lockfile, sem dependência das crates atuais nem da UI. Inclui busca e streaming progressivo de áudio com licença aberta declarada no Internet Archive. Para testar: `cargo test --manifest-path backend/Cargo.toml`.
+
 ```sh
 cargo run -p kazzu-app --release
 cargo run -p kazzu-app --release -- --demo-library target/fixtures/kazzu-demo

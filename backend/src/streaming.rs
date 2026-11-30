@@ -62,18 +62,26 @@ impl StreamingClient {
 
 fn body(response: Response, max_chunk_bytes: usize) -> AudioBody {
     Box::pin(futures_util::stream::unfold(
-        (response.bytes_stream(), max_chunk_bytes),
-        |(mut stream, max)| async move {
-            match futures_util::StreamExt::next(&mut stream).await {
-                Some(Ok(bytes)) if bytes.len() <= max => Some((Ok(bytes), (stream, max))),
-                Some(Ok(_)) => Some((
-                    Err(BackendError::Provider(
-                        "HTTP body chunk exceeded configured memory bound".into(),
-                    )),
-                    (stream, max),
-                )),
-                Some(Err(error)) => Some((Err(BackendError::Network(error)), (stream, max))),
-                None => None,
+        (
+            response.bytes_stream(),
+            Bytes::new(),
+            max_chunk_bytes.max(1),
+        ),
+        |(mut stream, mut pending, max)| async move {
+            loop {
+                if !pending.is_empty() {
+                    let count = pending.len().min(max);
+                    let chunk = pending.slice(..count);
+                    pending = pending.slice(count..);
+                    return Some((Ok(chunk), (stream, pending, max)));
+                }
+                match futures_util::StreamExt::next(&mut stream).await {
+                    Some(Ok(bytes)) => pending = bytes,
+                    Some(Err(error)) => {
+                        return Some((Err(BackendError::Network(error)), (stream, pending, max)));
+                    }
+                    None => return None,
+                }
             }
         },
     ))

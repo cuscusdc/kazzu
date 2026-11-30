@@ -14,4 +14,8 @@ pub enum BackendError {
     Network(#[from] reqwest::Error),
     #[error("invalid stream URL: {0}")]
     InvalidUrl(String),
+    #[error("audio output unavailable: {0}")]
+    Output(String),
+    #[error("audio decode failed: {0}")]
+    Decode(String),
 }

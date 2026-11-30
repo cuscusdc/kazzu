@@ -2,15 +2,19 @@
 //! desktop app, its UI toolkit, or the existing app-specific backend crates.
 
 mod error;
+mod internet_archive;
 mod model;
+mod playback;
 mod provider;
 mod registry;
 mod streaming;
 
 pub use error::{BackendError, Result};
+pub use internet_archive::InternetArchiveProvider;
 pub use model::{
     Album, Artist, AudioFormat, AudioQuality, ProviderId, SearchQuery, SearchResults, Track,
 };
+pub use playback::{AudioPlayer, PlaybackStatus, decode_stream};
 pub use provider::{Provider, ProviderCapabilities, StreamDescriptor};
 pub use registry::{ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport};
 pub use streaming::{AudioBody, StreamingClient};
