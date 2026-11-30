@@ -104,7 +104,12 @@ pub(crate) fn refresh_music_folders() {}
 
 #[allow(dead_code)]
 pub(crate) fn prefers_reduced_motion() -> Option<bool> {
-    None
+    #[link(name = "UIKit", kind = "framework")]
+    unsafe extern "C" {
+        fn UIAccessibilityIsReduceMotionEnabled() -> bool;
+    }
+    // The activity initializes preferences on the main thread.
+    Some(unsafe { UIAccessibilityIsReduceMotionEnabled() })
 }
 
 #[allow(dead_code)]

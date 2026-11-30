@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { Theme, MotionCurve } from "theme.slint";
 
 export component Label inherits Text {
     color: Theme.text;
@@ -8,6 +8,12 @@ export component Label inherits Text {
 }
 
 export component Glass inherits Rectangle {
+    in property <float> reflection;
+    if root.reflection > 0 : Rectangle {
+        border-radius: root.border-radius;
+        background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), transparent 55%);
+        opacity: root.reflection;
+    }
     border-radius: Theme.radius-card;
     border-width: 1px;
     border-color: Theme.text.with-alpha(Theme.dark ? 0.30 : 0.38);
@@ -45,23 +51,34 @@ export component Control inherits Rectangle {
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
     border-radius: min(self.height / 2, 10px);
-    background: tap.pressed ? Theme.text.with-alpha(0.18) : root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     border-width: root.strong-surface || root.surface ? 1px : 0px;
     border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) : transparent;
     backdrop-blur: root.surface ? 5px : 0px;
     opacity: root.enabled ? 1 : 0.45;
-    animate background { duration: Theme.motion-fast; easing: ease-out; }
-    animate border-color { duration: Theme.motion-fast; easing: ease-out; }
-    animate opacity { duration: Theme.motion-fast; easing: ease-out; }
+    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    animate border-color { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    animate opacity { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    // Feedback stays inside the existing hit area and retains the text contrast.
+    if root.surface || root.strong-surface || root.filled : Rectangle {
+        border-radius: root.border-radius;
+        background: @linear-gradient(145deg, Theme.text.with-alpha(0.15), transparent 72%);
+        opacity: tap.pressed ? 0.24 : tap.has-hover ? 0.65 : 0;
+        animate opacity { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    }
     accessible-role: button;
     accessible-label: root.label;
     accessible-action-default => { if root.enabled { root.clicked(); } }
     if root.icon-only : Image {
+        transform-scale: Theme.motion-enabled && tap.pressed ? 0.89 : 1;
+        animate transform-scale { duration: tap.pressed ? Theme.motion-fast : Theme.motion-medium; easing: MotionCurve.spring; }
         x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
         width: root.glyph-size; height: root.glyph-size;
         source: root.icon; colorize: root.filled ? Theme.on-accent : root.active && root.tint-only ? Theme.accent : Theme.text;
     }
     line := HorizontalLayout {
+        transform-scale: Theme.motion-enabled && tap.pressed ? 0.96 : 1;
+        animate transform-scale { duration: tap.pressed ? Theme.motion-fast : Theme.motion-medium; easing: MotionCurve.spring; }
         alignment: root.leading ? start : center;
         padding-left: root.leading ? 12px : 0px;
         spacing: 8px;
@@ -103,10 +120,42 @@ export component Cover inherits Rectangle {
     in property <image> art;
     in property <color> tone: Theme.card-hover;
     in property <string> glyph;
+    in property <bool> crossfade;
+    private property <image> current-art;
+    init => { root.current-art = root.art; }
+    private property <image> previous-art;
+    private property <bool> fading;
+    private property <bool> swap-pending;
+    private property <float> previous-opacity: root.fading && Theme.motion-enabled ? 0 : 1;
+    animate previous-opacity {
+        duration: root.fading ? Theme.motion-medium : 0ms;
+        easing: MotionCurve.response;
+    }
+    changed art => {
+        if root.crossfade && Theme.motion-enabled && root.current-art.width > 0 {
+            root.previous-art = root.current-art;
+            root.fading = false;
+            root.swap-pending = true;
+        } else {
+            root.previous-art = @image-url("");
+            root.swap-pending = false;
+        }
+        root.current-art = root.art;
+    }
+    changed previous-opacity => { if root.previous-opacity <= 0 { root.previous-art = @image-url(""); } }
+    Timer {
+        running: root.swap-pending;
+        interval: 16ms;
+        triggered => { root.fading = true; root.swap-pending = false; }
+    }
     background: root.tone;
     border-radius: Theme.radius-tile;
     clip: true;
     if root.art.width > 0 : Image { width: parent.width; height: parent.height; source: root.art; image-fit: cover; }
+    if root.crossfade && Theme.motion-enabled && root.previous-art.width > 0 && root.previous-opacity > 0 : Image {
+        width: parent.width; height: parent.height;
+        source: root.previous-art; image-fit: cover; opacity: root.previous-opacity;
+    }
     if !root.glyph.is-empty : Image {
         x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
         width: min(32px, parent.width * 0.48); height: self.width;
@@ -121,13 +170,14 @@ export component EntryRow inherits Rectangle {
     in property <image> art;
     in property <color> tone: Theme.card-hover;
     in property <string> glyph;
+    in property <bool> fade-art;
     in property <bool> flat;
     callback clicked();
     height: 56px;
     border-radius: 10px;
     backdrop-blur: root.flat ? 0px : 5px;
     background: tap.has-hover ? Theme.card-hover : Theme.glass;
-    animate background { duration: Theme.motion-fast; easing: ease-out; }
+    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
     border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);
     accessible-role: button;
     accessible-label: root.title;
@@ -137,7 +187,7 @@ export component EntryRow inherits Rectangle {
         spacing: 9px;
         if root.art.width > 0 || !root.glyph.is-empty : Cover {
             width: 44px; height: 44px; border-radius: 6px;
-            art: root.art; tone: root.tone; glyph: root.glyph;
+            art: root.art; tone: root.tone; glyph: root.glyph; crossfade: root.fade-art;
         }
         VerticalLayout {
             alignment: center;
@@ -161,13 +211,15 @@ export component SliderBar inherits Rectangle {
     Rectangle {
         x: 6px; y: (root.height - self.height) / 2; width: root.width - 12px;
         height: slider-touch.pressed || slider-touch.has-hover ? 6px : 4px; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
-        animate height { duration: Theme.motion-fast; easing: ease-out; }
+        animate height { duration: Theme.motion-fast; easing: MotionCurve.response; }
         Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: Theme.accent; }
     }
     Rectangle {
-        x: clamp(root.value, 0, 1) * (root.width - 12px);
-        y: (root.height - 12px) / 2;
+        x: 6px + clamp(root.value, 0, 1) * (root.width - 12px) - self.width / 2;
+        y: (root.height - self.height) / 2;
         width: 12px; height: 12px; border-radius: 6px; background: Theme.text;
+        transform-scale: Theme.motion-enabled && slider-touch.pressed ? 1.2 : 1;
+        animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
     }
     slider-touch := TouchArea {
         moved => { if self.pressed { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); } }

@@ -1,6 +1,12 @@
 // Generated from theme.slint, css-tokens.json, and the reference palette.
 import { Catalog, Scheme } from "catalog.slint";
 
+export global MotionCurve {
+    out property <easing> response: cubic-bezier(0.2, 0.8, 0.2, 1);
+    out property <easing> enter: cubic-bezier(0.16, 1, 0.3, 1);
+    out property <easing> spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+}
+
 export global Theme {
     in-out property <float> glass-opacity: 0.38;
     in-out property <int> track-index;
@@ -9,9 +15,11 @@ export global Theme {
     in-out property <int> accent-choice;
     in-out property <bool> expressive-shapes;
     in-out property <bool> animations: true;
-    out property <duration> motion-fast: root.animations ? 160ms : 0ms;
-    out property <duration> motion-medium: root.animations ? 240ms : 0ms;
-    out property <duration> motion-slow: root.animations ? 360ms : 0ms;
+    in-out property <bool> reduce-motion: false;
+    out property <bool> motion-enabled: root.animations && !root.reduce-motion;
+    out property <duration> motion-fast: root.motion-enabled ? 160ms : 0ms;
+    out property <duration> motion-medium: root.motion-enabled ? 240ms : 0ms;
+    out property <duration> motion-slow: root.motion-enabled ? 360ms : 0ms;
     private property <Scheme> scheme: root.dark ? Catalog.dark[root.track-index] : Catalog.light[root.track-index];
     in-out property <color> bg: root.amoled ? black : root.scheme.bg;
     in-out property <color> card: root.scheme.card;

@@ -428,6 +428,9 @@ impl View for AndroidView {
     }
 
     fn set_prefs(&self, prefs: &PrefsVm) {
+        if let Some(window) = self.window.upgrade() {
+            window.global::<crate::ui::Theme>().set_reduce_motion(prefs.reduce_motion);
+        }
         self.update(|bridge| {
             bridge.set_cover_theme(prefs.accent == crate::config::AccentPref::Cover);
             bridge.set_stream_quality(prefs.stream_quality.index());

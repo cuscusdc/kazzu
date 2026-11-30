@@ -1,4 +1,4 @@
-import { Theme } from "theme.slint";
+import { Theme, MotionCurve } from "theme.slint";
 import { Catalog } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
 import { Label, Control, Cover, Glass, SliderBar, EntryRow, Section, SearchField } from "components.slint";
@@ -59,7 +59,7 @@ export component MiniPlayer inherits Glass {
         padding-top: root.wide ? 18px : 0px;
         padding-bottom: root.wide ? 18px : 0px;
         EntryRow {
-            flat: true;
+            flat: true; fade-art: true;
             min-width: 80px;
             max-width: root.wide ? root.side-width : 400px;
             title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover;
@@ -118,6 +118,7 @@ component Stage inherits Rectangle {
             }
         }
         if Session.vinyl < 2 : Cover {
+            crossfade: true;
             x: 0px;
             width: parent.width * (Session.vinyl == 1 ? 0.67 : 1);
             height: self.width;
@@ -135,7 +136,7 @@ component Stage inherits Rectangle {
                 background: @linear-gradient(90deg, #777278, #dfd8d1, #69656a);
                 transform-origin: { x: self.width / 2, y: 0px };
                 transform-rotation: Session.playing ? 12deg + Session.progress * 25deg : 10deg;
-                animate transform-rotation { duration: Theme.motion-slow; easing: ease-in-out; }
+                animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
             }
         }
         Rectangle {
@@ -237,9 +238,6 @@ component ToolIsland inherits VerticalLayout {
 
 export component Player inherits Rectangle {
     in property <bool> wide;
-    out property <bool> motion-ready: false;
-    init => { player-entrance.restart(); }
-    player-entrance := Timer { interval: 1ms; triggered => { root.motion-ready = true; self.stop(); } }
     in property <length> safe-top;
     in property <length> safe-bottom;
     private property <length> art-side: min(self.width * (root.wide ? 0.4 : 0.8), min(self.height * (root.wide ? 0.57 : 0.34), root.wide ? 800px : max(100px, self.height - root.safe-top - root.safe-bottom - 470px)));
@@ -283,16 +281,15 @@ export component Player inherits Rectangle {
 export component PlayerSheet inherits Rectangle {
     in property <bool> open;
     in property <Sheet> kind;
-    private property <bool> ready: false;
-    init => { entrance.restart(); }
-    entrance := Timer { interval: 1ms; triggered => { root.ready = true; self.stop(); } }
-    opacity: root.open && root.ready ? 1 : 0;
-    animate opacity { duration: Theme.motion-medium; easing: ease-out; }
+    in property <float> reveal;
+    opacity: root.reveal;
     background: #00000088;
     TouchArea { enabled: root.open; clicked => { Session.back(); } }
     Glass {
-        x: (parent.width - self.width) / 2; y: parent.height - self.height - 10px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - self.height - 10px + min(72px, self.height) * (1 - root.reveal);
         width: min(560px, parent.width - 20px); height: min(parent.height * 0.75, root.kind == Sheet.queue || root.kind == Sheet.playlist || root.kind == Sheet.playlist-add || root.kind == Sheet.command ? 488px : 330px);
+        reflection: Theme.motion-enabled ? 4 * root.reveal * (1 - root.reveal) : 0;
         background: Theme.player;
         TouchArea { }
         VerticalLayout {
@@ -391,6 +388,7 @@ export component PlayerSheet inherits Rectangle {
                 }
             }
         }
+        if !root.open : TouchArea { }
     }
 }
 
@@ -398,17 +396,14 @@ export component PlayerSheet inherits Rectangle {
 // Anchored to the avatar: no full-screen scrim and no mostly empty bottom sheet.
 export component ProfileMenu inherits Rectangle {
     in property <bool> open;
-    private property <bool> ready: false;
-    init => { entrance.restart(); }
-    entrance := Timer { interval: 1ms; triggered => { root.ready = true; self.stop(); } }
-    opacity: root.open && root.ready ? 1 : 0;
-    animate opacity { duration: Theme.motion-medium; easing: ease-out; }
+    in property <float> reveal;
+    opacity: root.reveal;
     in property <length> safe-top;
     in property <length> safe-right;
     TouchArea { enabled: root.open; clicked => { Session.sheet = Sheet.none; } }
     Rectangle {
         x: parent.width - self.width - root.safe-right - 12px;
-        y: root.safe-top + 68px;
+        y: root.safe-top + 68px - 8px * (1 - root.reveal);
         width: min(276px, parent.width - root.safe-right - 24px); height: 116px;
         background: Theme.dark ? #242321f0 : #f8f7f2f0;
         border-radius: 16px;
@@ -430,6 +425,7 @@ export component ProfileMenu inherits Rectangle {
             Rectangle {
                 height: 42px;
                 border-radius: 10px;
+                animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
                 background: action-area.has-hover ? Theme.text.with-alpha(0.08) : transparent;
                 HorizontalLayout {
                     padding-left: 8px; padding-right: 8px; spacing: 10px;
@@ -444,5 +440,6 @@ export component ProfileMenu inherits Rectangle {
                 action-area := TouchArea { clicked => { Session.go(Page.settings); } }
             }
         }
+        if !root.open : TouchArea { }
     }
 }
