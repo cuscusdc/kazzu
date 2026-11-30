@@ -2,7 +2,7 @@ name: Kazzu Desktop Demo
 
 on:
   push:
-    branches: [fix/universal-demo-glass-media]
+    branches: [feat/cuscusdc]
   workflow_dispatch:
 
 permissions:
@@ -43,12 +43,12 @@ jobs:
           shared-key: kazzu-desktop-linux
 
       - name: Compilar a demo desktop
-        run: cargo build -p kazzu-app --bin kazzu --release
+        run: cargo build --locked -p kazzu-universal-demo --bin kazzu-desktop-demo --release
 
       - name: Empacotar binário
         run: |
           mkdir -p target/desktop
-          cp target/release/kazzu target/desktop/kazzu
+          cp target/release/kazzu-desktop-demo target/desktop/kazzu
           chmod +x target/desktop/kazzu
 
       - uses: actions/upload-artifact@v4

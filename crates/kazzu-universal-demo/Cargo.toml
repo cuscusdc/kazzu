@@ -23,3 +23,12 @@ android_logger = "0.15"
 
 [build-dependencies]
 slint-build = "1.19"
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "backend-winit",
+    "renderer-femtovg",
+    "renderer-software",
+    "compat-1-2",
+] }

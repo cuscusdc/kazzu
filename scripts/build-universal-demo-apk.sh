@@ -25,7 +25,7 @@ export CARGO_TARGET_AARCH64_LINUX_ANDROID_LINKER="$clang"
 export CC_aarch64_linux_android="$clang" CXX_aarch64_linux_android="$clang++"
 export AR_aarch64_linux_android="$toolchain/llvm-ar"
 export CARGO_TARGET_DIR="${CARGO_TARGET_DIR:-$repo/target}"
-cargo build --locked -p kazzu-universal-demo --target aarch64-linux-android --release \
+cargo build --locked -p kazzu-universal-demo --lib --target aarch64-linux-android --release \
     --config 'profile.release.strip="symbols"'
 
 work="$(mktemp -d)"
