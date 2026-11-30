@@ -80,7 +80,7 @@ component PlaylistGrid inherits Rectangle {
         if root.wide && !root.compact : Cover { y: 0; height: self.width; tone: parent.entry.tone; glyph: parent.entry.glyph; }
         if root.wide && !root.compact : Label { y: parent.width + 4px; height: 18px; text: parent.entry.title; font-weight: 800; }
         if root.wide && !root.compact : Label { y: parent.width + 22px; height: 16px; text: parent.entry.subtitle; font-size: 12px; color: Theme.text-2; }
-        if root.wide && !root.compact : TouchArea { clicked => { Session.playlist-title = parent.entry.title; Session.sheet = Sheet.playlist; } }
+        if root.wide && !root.compact : TouchArea { clicked => { Session.open-playlist(parent.entry.title); } }
         if !root.wide || root.compact : Rectangle {
             border-radius: Theme.radius-tile; clip: true;
             backdrop-blur: 5px;
@@ -92,7 +92,7 @@ component PlaylistGrid inherits Rectangle {
                 height: parent.height; vertical-alignment: center; wrap: word-wrap; overflow: elide;
                 text: item.entry.title; color: Theme.text; font-size: root.wide ? 16px : 14px; font-weight: 700;
             }
-            TouchArea { clicked => { Session.playlist-title = item.entry.title; Session.sheet = Sheet.playlist; } }
+            TouchArea { clicked => { Session.open-playlist(item.entry.title); } }
         }
     }
 }
@@ -185,7 +185,7 @@ export component Library inherits VerticalLayout {
     }
     if Session.library-filter == 0 || Session.library-filter == 1 : PlaylistGrid { wide: root.wide; items: Catalog.all-playlists; }
     if Session.library-filter <= 1 : VerticalLayout {
-        for name in Session.custom-playlists : EntryRow { title: name; glyph: "♪"; clicked => { Session.playlist-title = name; Session.sheet = Sheet.playlist; } }
+        for name in Session.custom-playlists : EntryRow { title: name; glyph: "♪"; clicked => { Session.open-playlist(name); } }
     }
     if Session.library-filter == 2 : SongList { entries: Catalog.albums; albums: true; query: Session.library-query; }
     if Session.library-filter == 0 || Session.library-filter == 3 : Section { title: "Artistas"; }
@@ -210,5 +210,60 @@ export component Search inherits VerticalLayout {
         entries: Session.query.is-empty ? Session.recent-searches : Catalog.indices;
         query: Session.query;
         search: true;
+    }
+}
+
+// A playlist is a route shared by the desktop and mobile layouts.
+export component PlaylistPage inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 20px;
+    HorizontalLayout {
+        alignment: start;
+        Control { label: "Voltar"; icon: @image-url("assets/back.svg"); surface: true; clicked => { Session.back(); } }
+    }
+    Glass {
+        height: root.wide ? 220px : 156px;
+        HorizontalLayout {
+            padding: root.wide ? 24px : 16px; spacing: root.wide ? 24px : 16px;
+            Cover {
+                width: root.wide ? 172px : 96px; height: self.width;
+                tone: Session.playlist-title == "Músicas que gostei" ? #9b4fd8 : Theme.accent-container;
+                glyph: Session.playlist-title == "Músicas que gostei" ? "♥" : "♪";
+            }
+            VerticalLayout {
+                alignment: center; spacing: 8px;
+                Label { text: Session.playlist-title == "Músicas que gostei" ? "PLAYLIST AUTOMÁTICA" : "PLAYLIST"; font-size: 11px; color: Theme.text-2; font-weight: 700; }
+                Text { text: Session.playlist-title; color: Theme.text; font-size: root.wide ? 36px : 23px; font-weight: 800; wrap: word-wrap; }
+                Label { text: Session.playlist-title == "Músicas que gostei" ? "Suas favoritas, sempre por perto." : "Sua seleção, no seu ritmo."; font-size: 12px; color: Theme.text-2; }
+            }
+        }
+    }
+    Section { title: "Músicas"; }
+    tracks := VerticalLayout {
+        spacing: 0px;
+        if Session.playlist-title == "Músicas que gostei" : SongList { entries: Catalog.indices; favorites: true; }
+        if Session.playlist-title != "Músicas que gostei" : VerticalLayout {
+            spacing: 0px;
+            for item[i] in Session.playlist-tracks : VerticalLayout {
+                if item.playlist == Session.playlist-title : HorizontalLayout {
+                    spacing: 8px;
+                    EntryRow {
+                        horizontal-stretch: 1;
+                        title: Catalog.songs[item.track].title; subtitle: Catalog.songs[item.track].artist;
+                        art: Catalog.songs[item.track].cover;
+                        clicked => { Session.play(item.track); }
+                    }
+                    Control { width: 38px; icon-only: true; label: "Remover faixa"; icon: @image-url("assets/close.svg"); clicked => { Session.playlist-tracks.remove(i); } }
+                }
+            }
+        }
+    }
+    if tracks.preferred-height < 1px : Glass {
+        height: 160px;
+        VerticalLayout {
+            padding: 24px; spacing: 8px; alignment: center;
+            Label { text: "Sua próxima descoberta começa aqui"; font-weight: 750; horizontal-alignment: center; }
+            Label { text: "Adicione músicas pelo menu do player."; color: Theme.text-2; font-size: 12px; horizontal-alignment: center; }
+        }
     }
 }

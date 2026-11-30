@@ -360,7 +360,6 @@ export component PlayerSheet inherits Rectangle {
                     if Session.sheet == Sheet.profile : EntryRow {
                         title: "Configurações do app"; clicked => { Session.go(Page.settings); }
                     }
-                    if Session.sheet == Sheet.playlist && Session.playlist-title == "Músicas que gostei" : SongList { entries: Catalog.indices; favorites: true; }
                     if Session.sheet == Sheet.playlist-add : VerticalLayout {
                         spacing: 6px;
                         for p in Catalog.playlists : EntryRow {
@@ -371,28 +370,12 @@ export component PlayerSheet inherits Rectangle {
                             title: name; glyph: "♪"; clicked => { Session.add-to-playlist(name); }
                         }
                     }
-                    if Session.sheet == Sheet.playlist && !Session.playlist-title.is-empty && Session.playlist-title != "Músicas que gostei" : VerticalLayout {
-                        spacing: 6px;
-                        for item[i] in Session.playlist-tracks : VerticalLayout {
-                            if item.playlist == Session.playlist-title : HorizontalLayout {
-                                EntryRow {
-                                    title: Catalog.songs[item.track].title; subtitle: Catalog.songs[item.track].artist;
-                                    art: Catalog.songs[item.track].cover;
-                                    clicked => { Session.play(item.track); }
-                                }
-                                Control {
-                                    width: 38px; icon-only: true; label: "Remover faixa"; icon: @image-url("assets/close.svg");
-                                    clicked => { Session.playlist-tracks.remove(i); }
-                                }
-                            }
-                        }
-                    }
                     if Session.sheet == Sheet.playlist && Session.playlist-title.is-empty : VerticalLayout {
                         spacing: 8px;
                         name := LineEdit { placeholder-text: "Nome da playlist"; }
                         Control {
                             label: "Criar playlist"; filled: true; enabled: !name.text.is-empty;
-                            clicked => { Session.custom-playlists.push(name.text); Session.sheet = Sheet.none; }
+                            clicked => { Session.custom-playlists.push(name.text); Session.open-playlist(name.text); }
                         }
                     }
                 }

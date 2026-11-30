@@ -2,7 +2,7 @@ import { Theme } from "theme.slint";
 import { Session, Page, Sheet } from "state.slint";
 import { Catalog } from "catalog.slint";
 import { Control, Glass, Label, EntryRow, SearchField } from "components.slint";
-import { Home, Explore, Library, Search } from "browse.slint";
+import { Home, Explore, Library, Search, PlaylistPage } from "browse.slint";
 import { MiniPlayer, Player, PlayerSheet, ProfileMenu } from "player.slint";
 import { Together, Replay, ReplayStory, Settings } from "pages.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
@@ -29,7 +29,7 @@ export component AppWindow inherits Window {
     in property <string> preview;
     in property <bool> preview-desktop;
     callback qa-state(string);
-    private property <string> qa-snapshot: "page=\{Session.page == Page.home ? "home" : Session.page == Page.explore ? "explore" : Session.page == Page.library ? "library" : Session.page == Page.search ? "search" : Session.page == Page.settings ? "settings" : Session.page == Page.replay ? "replay" : "together"};sheet=\{Session.sheet == Sheet.none ? "none" : Session.sheet == Sheet.profile ? "profile" : Session.sheet == Sheet.queue ? "queue" : Session.sheet == Sheet.timer ? "timer" : Session.sheet == Sheet.output ? "output" : Session.sheet == Sheet.playlist ? "playlist" : "other"};expanded=\{Session.expanded ? 1 : 0};playing=\{Session.playing ? 1 : 0};track=\{Session.current};liked=\{Session.favorited ? 1 : 0};volume=\{round(Session.volume * 100)};lyrics=\{Session.lyrics ? 1 : 0};filter=\{Session.home-filter}";
+    private property <string> qa-snapshot: "page=\{Session.page == Page.home ? "home" : Session.page == Page.explore ? "explore" : Session.page == Page.library ? "library" : Session.page == Page.search ? "search" : Session.page == Page.settings ? "settings" : Session.page == Page.replay ? "replay" : Session.page == Page.playlist ? "playlist" : "together"};sheet=\{Session.sheet == Sheet.none ? "none" : Session.sheet == Sheet.profile ? "profile" : Session.sheet == Sheet.queue ? "queue" : Session.sheet == Sheet.timer ? "timer" : Session.sheet == Sheet.output ? "output" : Session.sheet == Sheet.playlist ? "playlist" : "other"};expanded=\{Session.expanded ? 1 : 0};playing=\{Session.playing ? 1 : 0};track=\{Session.current};liked=\{Session.favorited ? 1 : 0};volume=\{round(Session.volume * 100)};lyrics=\{Session.lyrics ? 1 : 0};filter=\{Session.home-filter}";
     changed qa-snapshot => { root.qa-state(root.qa-snapshot); }
     changed preview => {
         if self.preview == "player" || self.preview == "queue" || self.preview == "more" { Session.expanded = true; }
@@ -42,6 +42,7 @@ export component AppWindow inherits Window {
         if self.preview == "replay" { Session.go(Page.replay); }
         if self.preview == "profile" { Session.sheet = Sheet.profile; }
         if self.preview == "liked" { Session.like(); }
+        if self.preview == "playlist" { Session.open-playlist("vocaloids"); }
         if self.preview == "settings" { Session.go(Page.settings); }
     }
     private property <bool> wide: self.width >= Theme.wide-breakpoint;
@@ -59,7 +60,7 @@ export component AppWindow inherits Window {
     private property <string> heading:
         Session.page == Page.home ? "Início" : Session.page == Page.explore ? "Explorar" :
         Session.page == Page.library ? "Biblioteca" : Session.page == Page.together ? "Together" :
-        Session.page == Page.replay ? "Replay" : Session.page == Page.search ? "Pesquisa" : "Configurações";
+        Session.page == Page.playlist ? "Playlist" : Session.page == Page.replay ? "Replay" : Session.page == Page.search ? "Pesquisa" : "Configurações";
     private property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
     private property <int> theme-mode: Session.theme-mode;
     private property <int> scheme-index: Session.dynamic-color ? Session.current : 0;
@@ -183,7 +184,7 @@ export component AppWindow inherits Window {
                         spacing: 5px;
                         for p in Catalog.all-playlists : EntryRow {
                             title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone;
-                            clicked => { Session.playlist-title = p.title; Session.sheet = Sheet.playlist; }
+                            clicked => { Session.open-playlist(p.title); }
                         }
                     }
                 }
@@ -229,6 +230,7 @@ export component AppWindow inherits Window {
                 if Session.page == Page.home : Home { wide: root.wide; }
                 if Session.page == Page.explore : Explore { wide: root.wide; }
                 if Session.page == Page.library : Library { wide: root.wide; }
+                if Session.page == Page.playlist : PlaylistPage { wide: root.wide; }
                 if Session.page == Page.search : Search { }
                 if Session.page == Page.together : Together { wide: root.wide; }
                 if Session.page == Page.replay : Replay { wide: root.wide; }
