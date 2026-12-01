@@ -35,7 +35,7 @@ component Brand inherits Rectangle {
 }
 
 export component AppWindow inherits Window {
-    title: "Kazzu · Universal";
+    title: "Kazzu";
     preferred-width: root.preview-desktop ? 1366px : 390px;
     preferred-height: 844px;
     min-width: 320px;
@@ -82,7 +82,7 @@ export component AppWindow inherits Window {
     private property <float> sheet-reveal: root.sheet-open ? 1 : 0;
     private property <float> profile-reveal: Session.sheet == Sheet.profile ? 1 : 0;
     private property <float> player-reveal: Session.expanded ? 1 : 0;
-    private property <string> message: Session.message;
+    private property <string> message: !AppState.player-error.is-empty ? AppState.player-error : !AppState.toast-text.is-empty ? AppState.toast-text : Session.message;
     private property <string> visible-message;
     private property <float> message-reveal: root.message.is-empty ? 0 : 1;
     changed message => { if !root.message.is-empty { root.visible-message = root.message; } }
@@ -209,8 +209,9 @@ export component AppWindow inherits Window {
                 if root.wide : Control { width: 34px; icon-only: true; label: "Avançar"; icon: @image-url("assets/chev.svg"); enabled: Session.forward-history.length > 0; clicked => { Session.forward(); } }
                 if root.wide : SearchField {
                     horizontal-stretch: 1; shortcut: true;
-                    text <=> Session.query;
-                    accepted => { Session.go(Page.search); }
+                    text <=> AppState.search-text;
+                    edited(q) => { Session.query = q; Session.go(Page.search); AppState.search(q); }
+                    accepted => { Session.query = AppState.search-text; Session.go(Page.search); AppState.search(AppState.search-text); }
                 }
                 if !root.wide : Rectangle { horizontal-stretch: 1; }
                 if !root.wide && Session.page == Page.settings : Label { text: "Configurações"; font-weight: 750; }

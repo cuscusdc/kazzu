@@ -35,19 +35,19 @@ export component Glass inherits Rectangle {
     }
     border-radius: Theme.radius-card;
     border-width: 1px;
-    border-color: @linear-gradient(165deg, #ffffffa8 0%, Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) 42%, #ffffff42 100%);
-    background: @linear-gradient(160deg, #ffffff2e 0%, Theme.glass 48%, Theme.accent.with-alpha(0.10) 100%);
-    backdrop-blur: 36px;
-    drop-shadow-blur: 28px;
-    drop-shadow-offset-y: 10px;
-    drop-shadow-color: #00000052;
+    border-color: Theme.text.with-alpha(Theme.dark ? 0.30 : 0.38);
+    background: @linear-gradient(155deg, Theme.text.with-alpha(0.19), Theme.glass, Theme.accent.with-alpha(0.08));
+    backdrop-blur: 12px;
+    drop-shadow-blur: 16px;
+    drop-shadow-offset-y: 6px;
+    drop-shadow-color: #00000038;
     Rectangle {
         x: 1px; y: 1px;
         width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
         border-radius: max(0px, parent.border-radius - 1px);
         border-width: 1px;
-        border-color: @linear-gradient(180deg, #ffffff38 0%, transparent 45%, #ffffff1c 100%);
-        background: @linear-gradient(180deg, #ffffff1f 0%, transparent 42%);
+        border-color: Theme.text.with-alpha(Theme.dark ? 0.12 : 0.20);
+        background: transparent;
     }
     GlassReflection {
         enabled: root.cursor-reflection;
@@ -84,7 +84,7 @@ export component Control inherits HoverLift {
     background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? root.circle-active-fill : Theme.accent-container) : root.light-icons && (tap.has-hover || keyboard.has-focus) ? #2a2a2a : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     border-width: root.strong-surface || root.surface ? 1px : 0px;
     border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) : transparent;
-    backdrop-blur: root.surface ? 18px : 0px;
+    backdrop-blur: root.surface ? 5px : 0px;
     opacity: root.enabled ? 1 : 0.45;
     animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
     animate border-color { duration: Theme.motion-fast; easing: MotionCurve.response; }
@@ -219,7 +219,7 @@ export component EntryRow inherits StaggerReveal {
     callback clicked();
     height: 56px;
     border-radius: 10px;
-    backdrop-blur: root.flat ? 0px : 18px;
+    backdrop-blur: root.flat ? 0px : 5px;
     drop-shadow-blur: tap.has-hover && Theme.motion-enabled ? 12px : 0px;
     drop-shadow-offset-y: tap.has-hover && Theme.motion-enabled ? 4px : 0px;
     drop-shadow-color: #00000045;
@@ -290,6 +290,7 @@ export component SearchField inherits Glass {
     in property <string> hint: "Buscar músicas, artistas ou álbuns";
     in property <bool> shortcut;
     callback accepted();
+    callback edited(string);
     min-height: 42px;
     border-color: Theme.line.with-alpha(0.7);
     HorizontalLayout {
@@ -309,6 +310,7 @@ export component SearchField inherits Glass {
                 font-size: 15px;
                 vertical-alignment: center;
                 accepted => { root.accepted(); }
+                edited => { root.edited(self.text); }
             }
         }
         if root.shortcut : Label { text: "Ctrl + K"; color: Theme.text-2; font-size: 11px; }

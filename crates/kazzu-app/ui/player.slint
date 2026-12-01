@@ -1,37 +1,39 @@
 import { Theme, MotionCurve } from "theme.slint";
 import { Catalog } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
+import { AppState } from "theme/app-contract.slint";
 import { Label, Control, Cover, Glass, SliderBar, EntryRow, Section, SearchField, HeartPop, HoverLift, SheetTransition, DragFeedback } from "components.slint";
 import { ScrollView, LineEdit } from "std-widgets.slint";
 import { Chips, SongList } from "browse.slint";
 
 component PlayButton inherits Control {
+    private property <bool> is-playing: AppState.has-now ? AppState.playing : Session.playing;
     icon-only: true;
-    label: Session.playing ? "Pausar" : "Reproduzir";
+    label: root.is-playing ? "Pausar" : "Reproduzir";
     icon: @image-url("");
     border-radius: self.height / 2;
-    transform-scale: Theme.motion-enabled && Session.playing ? 1.05 : 1;
+    transform-scale: Theme.motion-enabled && root.is-playing ? 1.05 : 1;
     animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
     Image {
         x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
         source: @image-url("assets/play.svg"); colorize: Theme.text;
-        opacity: Session.playing ? 0 : 1;
-        transform-scale: Session.playing ? 0.76 : 1;
+        opacity: root.is-playing ? 0 : 1;
+        transform-scale: root.is-playing ? 0.76 : 1;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
     }
     Image {
         x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
         source: @image-url("assets/pause.svg"); colorize: Theme.text;
-        opacity: Session.playing ? 1 : 0;
-        transform-scale: Session.playing ? 1 : 0.76;
+        opacity: root.is-playing ? 1 : 0;
+        transform-scale: root.is-playing ? 1 : 0.76;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
     }
-    clicked => { Session.playing = !Session.playing; }
+    clicked => { if AppState.has-now { AppState.toggle-play(); } else { Session.playing = !Session.playing; } }
 }
 
 component LikeButton inherits HeartPop {
-    favorited: Session.favorited;
-    clicked => { Session.like(); }
+    favorited: AppState.has-now ? AppState.now.liked : Session.favorited;
+    clicked => { if AppState.has-now { AppState.toggle-like(AppState.now.id); } else { Session.like(); } }
 }
 
 component Transport inherits HorizontalLayout {
@@ -41,25 +43,25 @@ component Transport inherits HorizontalLayout {
     spacing: 3px; alignment: root.spacious ? space-between : center;
     padding-left: root.spacious ? 8px : 0px; padding-right: root.spacious ? 8px : 0px;
     if root.full : Control { icon-only: true; label: "Aleatório"; icon: @image-url("assets/shuffle.svg"); active: Session.shuffle; clicked => { Session.shuffle = !Session.shuffle; } }
-    Control { icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { Session.previous(); } }
+    Control { icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { if AppState.has-now { AppState.previous(); } else { Session.previous(); } } }
     PlayButton { width: root.play-size; height: root.play-size; glyph-size: root.spacious ? 24px : 20px; }
-    Control { icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { Session.next(); } }
+    Control { icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { if AppState.has-now { AppState.next(); } else { Session.next(); } } }
     if root.full : Control { icon-only: true; label: "Repetir"; icon: @image-url("assets/repeat.svg"); active: Session.repeat; clicked => { Session.repeat = !Session.repeat; } }
 }
 
 component Progress inherits HorizontalLayout {
     spacing: 8px;
-    Label { text: Session.time(Session.position); color: Theme.text-2; font-size: 11px; width: 34px; }
-    SliderBar { label: "Progresso"; value: Session.progress; moved(ratio) => { Session.position = ratio * Session.track.duration; } }
-    Label { text: "−" + Session.time(max(0, Session.track.duration - Session.position)); color: Theme.text-2; font-size: 11px; width: 40px; horizontal-alignment: right; }
+    Label { text: AppState.has-now ? AppState.position-label : Session.time(Session.position); color: Theme.text-2; font-size: 11px; width: 34px; }
+    SliderBar { label: "Progresso"; value: AppState.has-now ? AppState.progress : Session.progress; moved(ratio) => { if AppState.has-now { AppState.seek(ratio); } else { Session.position = ratio * Session.track.duration; } } }
+    Label { text: AppState.has-now ? AppState.remaining-label : ("−" + Session.time(max(0, Session.track.duration - Session.position))); color: Theme.text-2; font-size: 11px; width: 40px; horizontal-alignment: right; }
 }
 
 component Volume inherits HorizontalLayout {
     spacing: 4px;
     in property <bool> full;
-    Control { icon-only: true; label: "Silenciar ou reativar"; icon: @image-url("assets/volumeLow.svg"); clicked => { Session.volume = Session.volume > 0 ? 0 : 0.7; } }
-    SliderBar { label: "Volume"; value: Session.volume; moved(value) => { Session.volume = value; } }
-    if root.full : Control { icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.volume = 1; } }
+    Control { icon-only: true; label: "Silenciar ou reativar"; icon: @image-url("assets/volumeLow.svg"); clicked => { if AppState.has-now { AppState.set-volume(AppState.volume > 0 ? 0 : 0.7); } else { Session.volume = Session.volume > 0 ? 0 : 0.7; } } }
+    SliderBar { label: "Volume"; value: AppState.has-now ? AppState.volume : Session.volume; moved(value) => { if AppState.has-now { AppState.set-volume(value); } else { Session.volume = value; } } }
+    if root.full : Control { icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { if AppState.has-now { AppState.set-volume(1); } else { Session.volume = 1; } } }
 }
 
 export component MiniPlayer inherits Rectangle {
@@ -83,7 +85,7 @@ export component MiniPlayer inherits Rectangle {
                 flat: true; fade-art: true;
                 min-width: 80px;
                 max-width: root.wide ? root.side-width : 400px;
-                title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover;
+                title: AppState.has-now ? AppState.now.title : Session.track.title; subtitle: AppState.has-now ? (AppState.now.artist + (AppState.now.detail.is-empty ? "" : " · " + AppState.now.detail)) : Session.track.artist; art: AppState.has-now ? AppState.now.cover : Session.track.cover;
                 background: transparent;
                 clicked => { Session.expanded = true; }
             }
@@ -113,7 +115,7 @@ export component MiniPlayer inherits Rectangle {
             x: 22px; y: parent.height - 4px; width: parent.width - 44px; height: 2px;
             background: Theme.text.with-alpha(0.16);
             Rectangle {
-                x: 0; width: parent.width * Session.progress; height: parent.height;
+                x: 0; width: parent.width * (AppState.has-now ? AppState.progress : Session.progress); height: parent.height;
                 border-radius: 1px;
                 background: @linear-gradient(90deg, Theme.accent, Theme.text.with-alpha(0.88));
             }
@@ -157,7 +159,7 @@ component Stage inherits Rectangle {
                 border-radius: 3px;
                 background: @linear-gradient(90deg, #777278, #dfd8d1, #69656a);
                 transform-origin: { x: self.width / 2, y: 0px };
-                transform-rotation: Session.playing ? 12deg + Session.progress * 25deg : 10deg;
+                transform-rotation: (AppState.has-now ? AppState.playing : Session.playing) ? 12deg + Session.progress * 25deg : 10deg;
                 animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
             }
         }
@@ -211,13 +213,13 @@ component PlayerControls inherits VerticalLayout {
     in property <bool> wide;
     spacing: root.wide ? 22px : 11px;
     alignment: center;
-    if root.wide : Label { text: "Tocando de " + Session.track.album; color: Theme.text-3; font-weight: 700; }
+    if root.wide : Label { text: "Tocando de " + (AppState.has-now ? AppState.now.album : Session.track.album); color: Theme.text-3; font-weight: 700; }
     HorizontalLayout {
         height: 55px; spacing: 6px;
         VerticalLayout {
             horizontal-stretch: 1;
-            Label { text: Session.track.title; font-size: root.wide ? 34px : 27px; font-weight: 850; }
-            Label { text: Session.track.artist; font-size: root.wide ? 22px : 16px; color: Theme.text-2; }
+            Label { text: AppState.has-now ? AppState.now.title : Session.track.title; font-size: root.wide ? 34px : 27px; font-weight: 850; }
+            Label { text: AppState.has-now ? AppState.now.artist : Session.track.artist; font-size: root.wide ? 22px : 16px; color: Theme.text-2; }
         }
         Control { icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
         LikeButton { width: 40px; }
@@ -225,7 +227,7 @@ component PlayerControls inherits VerticalLayout {
     if root.wide : VerticalLayout {
         spacing: 6px;
         Label { text: "Lançamento  " + Session.track.year; color: Theme.text-2; }
-        Label { text: "Qualidade  •  AAC 256 kbps"; color: Theme.text-2; }
+        Label { text: AppState.has-now ? (AppState.now.detail.is-empty ? "Qualidade  •  " + AppState.now.source : "Qualidade  •  " + AppState.now.detail) : "Qualidade  •  AAC 256 kbps"; color: Theme.text-2; }
     }
     Transport { full: true; spacious: true; play-size: 64px; height: root.wide ? 94px : 69px; }
     Waveform { }
@@ -333,7 +335,7 @@ export component PlayerSheet inherits SheetTransition {
                             EntryRow { title: "Biblioteca"; clicked => { Session.go(Page.library); } }
                             EntryRow { title: "Replay"; clicked => { Session.go(Page.replay); } }
                             EntryRow { title: "Configurações"; clicked => { Session.go(Page.settings); } }
-                            EntryRow { title: "Reproduzir ou pausar"; clicked => { Session.playing = !Session.playing; Session.back(); } }
+                            EntryRow { title: "Reproduzir ou pausar"; clicked => { if AppState.has-now { AppState.toggle-play(); } else { Session.playing = !Session.playing; } Session.back(); } }
                         }
                         if !Session.query.is-empty : SongList { entries: Catalog.indices; query: Session.query; }
                     }

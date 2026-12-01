@@ -1,6 +1,7 @@
 import { Theme, MotionCurve } from "theme.slint";
 import { Catalog, Entry } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
+import { AppState, SearchState, LoadState } from "theme/app-contract.slint";
 import { Label, Cover, Section, Control, EntryRow, Glass, SearchField, SkeletonShimmer, ContextMenu } from "components.slint";
 
 export component Chips inherits Flickable {
@@ -108,7 +109,7 @@ component PlaylistGrid inherits Rectangle {
         if root.wide && !root.compact : TouchArea { clicked => { Session.open-playlist(parent.entry.title); } }
         if !root.wide || root.compact : Rectangle {
             border-radius: Theme.radius-tile; clip: true;
-            backdrop-blur: 20px;
+            backdrop-blur: 5px;
             background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), Theme.card.with-alpha(0.62));
             border-width: 1px; border-color: Theme.line.with-alpha(0.20);
             Cover { x: 0px; width: self.height; tone: item.entry.tone; glyph: item.entry.glyph; border-radius: 0px; }
@@ -231,20 +232,46 @@ export component Library inherits VerticalLayout {
 
 export component Search inherits VerticalLayout {
     spacing: 12px;
-    SearchField { text <=> Session.query; }
-    Label { text: "Catálogo de exemplo"; color: Theme.text-2; }
+    SearchField {
+        text <=> AppState.search-text;
+        edited(q) => { Session.query = q; AppState.search(q); }
+        accepted => { Session.query = AppState.search-text; AppState.search(AppState.search-text); }
+    }
+    Label {
+        text: AppState.search-state == SearchState.loading ? "Buscando no YouTube Music..."
+            : AppState.search-state == SearchState.error ? AppState.search-error-text
+            : AppState.search-state == SearchState.empty ? AppState.search-empty-text
+            : "YouTube Music";
+        color: AppState.search-state == SearchState.error ? #f97770 : Theme.text-2;
+    }
     Section {
-        title: Session.query.is-empty ? "Pesquisas recentes" : "Resultados";
-        action: Session.query.is-empty && Session.recent-searches.length > 0 ? "Limpar" : "";
-        clicked => { Session.recent-searches = []; }
+        title: AppState.search-text.is-empty ? "Pesquisas recentes" : "Resultados";
+        action: AppState.search-text.is-empty && AppState.recent-searches.length > 0 ? "Limpar" : "";
+        clicked => { AppState.clear-recent-searches(); }
     }
-    if Session.query.is-empty && Session.recent-searches.length == 0 : Label {
-        text: "Nenhuma pesquisa recente."; color: Theme.text-2;
+    if AppState.search-text.is-empty && AppState.recent-searches.length == 0 : Label {
+        text: "Digite uma música ou artista para buscar no YouTube Music."; color: Theme.text-2;
     }
-    SongList {
-        entries: Session.query.is-empty ? Session.recent-searches : Catalog.indices;
-        query: Session.query;
-        search: true;
+    if AppState.search-text.is-empty && AppState.recent-searches.length > 0 : VerticalLayout {
+        spacing: 2px;
+        for q in AppState.recent-searches : EntryRow {
+            title: q;
+            glyph: "⌕";
+            clicked => { AppState.search-text = q; Session.query = q; AppState.search(q); }
+        }
+    }
+    if !AppState.search-text.is-empty && AppState.search-state == SearchState.loading && AppState.search-songs.length == 0 : VerticalLayout {
+        spacing: 8px;
+        for _ in 4 : SkeletonShimmer { height: 52px; border-radius: 12px; }
+    }
+    if !AppState.search-text.is-empty && AppState.search-songs.length > 0 : VerticalLayout {
+        spacing: 2px;
+        for track in AppState.search-songs : EntryRow {
+            title: track.title;
+            subtitle: track.artist + (track.duration-label.is-empty ? "" : " · " + track.duration-label);
+            art: track.cover;
+            clicked => { AppState.play-track(track.id); }
+        }
     }
 }
 
