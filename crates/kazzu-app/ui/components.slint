@@ -71,11 +71,14 @@ export component Control inherits HoverLift {
     in property <length> glyph-size: 20px;
     in property <bool> icon-only;
     in property <string> tooltip: root.icon-only ? root.label : "";
+    in property <bool> circle;
+    in property <bool> tooltip-right;
+    in property <bool> accent-active-icon;
     callback clicked();
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
-    border-radius: min(self.height / 2, 10px);
-    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? Theme.accent-container : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    border-radius: root.circle ? self.height / 2 : min(self.height / 2, 10px);
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? Theme.accent.with-alpha(0.18) : Theme.accent-container) : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     border-width: root.strong-surface || root.surface ? 1px : 0px;
     border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) : transparent;
     backdrop-blur: root.surface ? 5px : 0px;
@@ -98,7 +101,7 @@ export component Control inherits HoverLift {
         animate transform-scale { duration: tap.pressed ? Theme.motion-fast : Theme.motion-medium; easing: MotionCurve.spring; }
         x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
         width: root.glyph-size; height: root.glyph-size;
-        source: root.icon; colorize: root.filled ? Theme.on-accent : root.active && root.tint-only ? Theme.accent : Theme.text;
+        source: root.icon; colorize: root.filled ? Theme.on-accent : root.active && (root.tint-only || root.accent-active-icon) ? Theme.accent : Theme.text;
     }
     line := HorizontalLayout {
         transform-scale: Theme.motion-enabled && tap.pressed ? 0.96 : 1;
@@ -124,8 +127,8 @@ export component Control inherits HoverLift {
     if !root.tooltip.is-empty && tap.has-hover && !tap.pressed : AnimatedTooltip {
         text: root.tooltip;
         visible: true;
-        y: -32px;
-        x: (parent.width - self.width) / 2;
+        y: root.tooltip-right ? (parent.height - self.height) / 2 : -32px;
+        x: root.tooltip-right ? parent.width + 10px : (parent.width - self.width) / 2;
     }
     tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     keyboard := FocusScope {
