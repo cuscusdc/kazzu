@@ -9,15 +9,67 @@ fn normalized(value: &str) -> String {
         .to_lowercase()
 }
 
+fn edition_suffix(value: &str) -> Option<String> {
+    let suffix = if let Some((_, suffix)) = value.rsplit_once('(') {
+        suffix.strip_suffix(')')?
+    } else if let Some((_, suffix)) = value.rsplit_once('[') {
+        suffix.strip_suffix(']')?
+    } else {
+        return None;
+    };
+    let normalized = normalized(suffix);
+    let tokens = normalized
+        .split(|character: char| !character.is_alphanumeric())
+        .filter(|token| !token.is_empty())
+        .collect::<Vec<_>>();
+    let has = |wanted: &str| tokens.contains(&wanted);
+    (has("live")
+        || has("remaster")
+        || has("remastered")
+        || has("acoustic")
+        || has("demo")
+        || has("mono")
+        || has("stereo")
+        || has("instrumental")
+        || has("karaoke")
+        || has("edit")
+        || tokens.windows(2).any(|pair| pair == ["radio", "edit"]))
+    .then_some(normalized)
+}
+
+fn isrc_conflicts(a: &Track, b: &Track) -> bool {
+    if edition_suffix(&a.title) != edition_suffix(&b.title)
+        && (edition_suffix(&a.title).is_some() || edition_suffix(&b.title).is_some())
+    {
+        return true;
+    }
+    if let (Some(left), Some(right)) = (a.duration, b.duration)
+        && left.abs_diff(right) > std::time::Duration::from_secs(2)
+    {
+        return true;
+    }
+    false
+}
+
 /// Determines whether two provider results can safely represent the same recording.
-/// Without a shared ISRC, title, complete artist list, album and duration must agree.
+/// A shared ISRC is strong evidence unless an explicit edition or duration conflicts.
+/// Without shared ISRC, title, complete artist list, album and duration must agree.
 pub fn same_recording(a: &Track, b: &Track) -> bool {
-    if let (Some(left), Some(right)) = (&a.isrc, &b.isrc) {
-        let left = left.trim();
-        let right = right.trim();
-        if !left.is_empty() && !right.is_empty() {
-            return left.eq_ignore_ascii_case(right);
+    let left_isrc = a
+        .isrc
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    let right_isrc = b
+        .isrc
+        .as_deref()
+        .map(str::trim)
+        .filter(|value| !value.is_empty());
+    if let (Some(left), Some(right)) = (left_isrc, right_isrc) {
+        if !left.eq_ignore_ascii_case(right) {
+            return false;
         }
+        return !isrc_conflicts(a, b);
     }
     if normalized(&a.title).is_empty() || normalized(&a.title) != normalized(&b.title) {
         return false;
@@ -103,6 +155,51 @@ mod tests {
         b.title = "Song".into();
         assert!(!same_recording(&a, &b));
     }
+    #[test]
+    fn matching_isrc_rejects_explicit_edition_and_duration_conflicts() {
+        let mut a = track("Song");
+        let mut b = track("Song (Live)");
+        a.isrc = Some("USABC1234567".into());
+        b.isrc = a.isrc.clone();
+        assert!(!same_recording(&a, &b));
+        b.title = "Song (2019 Remaster)".into();
+        a.title = "Song (2009 Remaster)".into();
+        assert!(!same_recording(&a, &b));
+        b.title = "Song".into();
+        a.title = "Song".into();
+        b.duration = Some(Duration::from_secs(205));
+        assert!(!same_recording(&a, &b));
+    }
+
+    #[test]
+    fn title_difference_without_isrc_is_not_enough_to_match() {
+        let mut a = track("Song");
+        let mut b = track("Wrong song");
+        a.duration = Some(Duration::from_secs(200));
+        b.duration = a.duration;
+        assert!(!same_recording(&a, &b));
+    }
+
+    #[test]
+    fn only_delimited_edition_suffixes_are_considered() {
+        let mut a = track("Song (Deliver)");
+        let mut b = track("Canción");
+        a.isrc = Some("USABC1234567".into());
+        b.isrc = a.isrc.clone();
+        assert!(same_recording(&a, &b));
+        b.title = "Canción (2019 Remaster)".into();
+        assert!(!same_recording(&a, &b));
+    }
+
+    #[test]
+    fn conflicting_nonempty_isrcs_never_match() {
+        let mut a = track("Song");
+        let mut b = track("Song");
+        a.isrc = Some("USABC1234567".into());
+        b.isrc = Some("USABC1234568".into());
+        assert!(!same_recording(&a, &b));
+    }
+
     #[test]
     fn grouping_retains_all_sources() {
         let tracks = vec![track("Song"), track("song"), track("Song (Live)")];
