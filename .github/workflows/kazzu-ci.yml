@@ -36,7 +36,7 @@ jobs:
             ${{ runner.os }}-cargo-
 
       - name: Verificar compilação (cargo check)
-        run: cargo check --offline --all-targets
+        run: cargo check --all-targets
 
       - name: Build release (binário desktop)
         run: cargo build --release -p kazzu-app --bin kazzu
