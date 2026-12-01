@@ -10,8 +10,9 @@ description = "Standalone, in-process Rust streaming backend for Kazzu"
 
 [dependencies]
 async-trait = "0.1"
+base64 = "0.22"
 bytes = "1"
-futures-util = { version = "0.3", default-features = false, features = ["std"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "stream", "json", "blocking"] }
 ringbuf = "0.6"
 rodio = { version = "0.23", default-features = false, features = ["playback", "symphonia-aac", "symphonia-adpcm", "symphonia-aiff", "symphonia-alac", "flac", "mp3", "mp4", "vorbis", "wav"] }
@@ -19,6 +20,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
 tokio = { version = "1", features = ["rt", "sync", "time", "net", "macros"] }
+tokio-tungstenite = { version = "0.26", default-features = false, features = ["connect", "handshake"] }
 ytmapi-rs = { version = "0.3.4", default-features = false, features = ["rustls", "simplified-queries"] }
 
 [dev-dependencies]

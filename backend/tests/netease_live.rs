@@ -10,11 +10,12 @@ async fn searches_and_decodes_a_complete_netease_recording() {
     let provider = Arc::new(NetEaseProvider::new().unwrap());
     let mut registry = ProviderRegistry::new();
     registry.register(provider.clone());
-    let report = registry.search(&SearchQuery::new("独立音乐")).await;
-    assert!(report.failures.is_empty(), "{:?}", report.failures);
-    assert!(!report.results.albums.is_empty());
-    let track = report
-        .results
+    let catalog = provider
+        .search(&SearchQuery::new("独立音乐"))
+        .await
+        .unwrap();
+    assert!(!catalog.albums.is_empty());
+    let track = catalog
         .tracks
         .iter()
         .find(|track| track.id == "1498335782")

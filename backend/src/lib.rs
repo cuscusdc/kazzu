@@ -15,7 +15,9 @@ mod provider;
 mod qobuz;
 mod qq_music;
 mod registry;
+mod spotify_soloist;
 mod streaming;
+mod tidal_hifi;
 mod ytmusic;
 
 pub use bilibili::BilibiliProvider;
@@ -35,7 +37,14 @@ pub use qobuz::QobuzProvider;
 pub use qq_music::QqMusicProvider;
 pub use registry::{
     OpenedStream, ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport,
-    TrackSources, YouTubeMusicSearchReport,
+    SourceLookupReport, TrackSources, YouTubeMusicSearchReport,
+};
+pub use spotify_soloist::{
+    CoverImage, EntityDecorations, EntityIdentity, EntityPlayback, PlaybackOptions,
+    PlaybackPosition, PlaybackState, PlaybackStatus as SoloistPlaybackStatus, QueueEntry,
+    QueueState, RelatedEntity, SoloistConfig, SoloistConnection, SoloistEntity, SoloistEvent,
+    VisualIdentity,
 };
 pub use streaming::{AudioBody, StreamingClient};
+pub use tidal_hifi::TidalHifiProvider;
 pub use ytmusic::YouTubeMusicProvider;

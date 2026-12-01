@@ -25,6 +25,7 @@ pub enum ProviderStatus {
     Experimental,
     Disabled,
     Ready,
+    RequiresLocalProcess,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,6 +59,13 @@ pub struct TrackSources {
 pub struct YouTubeMusicSearchReport {
     pub catalog: SearchResults,
     pub tracks: Vec<TrackSources>,
+    pub failures: Vec<ProviderFailure>,
+}
+
+/// Streaming candidates for a selected YouTube Music catalogue track.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceLookupReport {
+    pub sources: Vec<crate::Track>,
     pub failures: Vec<ProviderFailure>,
 }
 
@@ -115,10 +123,37 @@ impl ProviderRegistry {
         Ok(registry)
     }
 
+    /// Register a caller-selected `binimum/hifi-api` compatible TIDAL gateway.
+    /// The endpoint is never guessed or selected from an unverified public list.
+    pub fn register_tidal_hifi_gateway(&mut self, base_url: &str) -> Result<()> {
+        self.register(Arc::new(crate::TidalHifiProvider::new(base_url)?));
+        Ok(())
+    }
+
     /// Ready-to-use text search in YouTube Music with public stream-capable
     /// providers registered for matching. Sources remain opt-in per match.
     pub async fn with_youtube_music_and_public_streams() -> Result<Self> {
+        Self::with_youtube_music_and_sources(std::iter::empty()).await
+    }
+
+    /// Configure the TIDAL HTTP gateway without exposing its catalogue in the
+    /// app search results. The gateway is queried only for source matching.
+    pub async fn with_youtube_music_and_tidal_gateway(tidal_base_url: &str) -> Result<Self> {
+        let tidal: Arc<dyn Provider> = Arc::new(crate::TidalHifiProvider::new(tidal_base_url)?);
+        Self::with_youtube_music_and_sources([tidal]).await
+    }
+
+    /// Build the app registry with YouTube Music as its only visible catalogue
+    /// and explicitly supplied adapters for internal source matching.
+    pub async fn with_youtube_music_and_sources(
+        source_providers: impl IntoIterator<Item = Arc<dyn Provider>>,
+    ) -> Result<Self> {
         let mut registry = Self::with_public_streams()?;
+        for provider in source_providers {
+            if provider.id() != ProviderId::YouTubeMusic {
+                registry.register(provider);
+            }
+        }
         registry.register(Arc::new(YouTubeMusicProvider::new().await?));
         Ok(registry)
     }
@@ -153,7 +188,11 @@ impl ProviderRegistry {
                 },
                 None => ProviderInfo {
                     id: *id,
-                    status: ProviderStatus::Disabled,
+                    status: if *id == ProviderId::Spotify {
+                        ProviderStatus::RequiresLocalProcess
+                    } else {
+                        ProviderStatus::Disabled
+                    },
                     capabilities: None,
                 },
             })
@@ -226,10 +265,19 @@ impl ProviderRegistry {
         std::iter::once(original)
             .chain(candidates)
             .filter_map(move |track| {
-                if track != original && !crate::same_recording(original, track) {
-                    return None;
-                }
                 let provider = self.providers.get(&track.provider)?;
+                if track != original {
+                    let directly_mapped = provider
+                        .source_for_catalog_track(original)
+                        .as_ref()
+                        .is_some_and(|mapped| {
+                            mapped == track
+                                && crate::matching::direct_mapping_matches(original, mapped)
+                        });
+                    if !directly_mapped && !crate::same_recording(original, track) {
+                        return None;
+                    }
+                }
                 (provider.capabilities().streaming
                     && seen.insert((track.provider, track.id.as_str())))
                 .then_some((track, provider))
@@ -250,108 +298,97 @@ impl ProviderRegistry {
         result
     }
 
+    /// Search the app's visible catalogue. This deliberately queries only
+    /// YouTube Music; other providers are queried internally by
+    /// `search_youtube_music_with_sources` and never mixed into these results.
     pub async fn search(&self, query: &SearchQuery) -> SearchReport {
-        let limit = self.provider_timeout;
-        let mut outcomes = stream::iter(
-            self.providers
-                .values()
-                .filter(|p| p.capabilities().search)
-                .cloned(),
-        )
-        .map(|provider| {
-            let query = query.clone();
-            async move {
-                let id = provider.id();
-                (id, timeout(limit, provider.search(&query)).await)
-            }
-        })
-        .buffer_unordered(self.concurrency)
-        .collect::<Vec<_>>()
-        .await;
-        outcomes.sort_by_key(|(id, _)| *id);
         let mut report = SearchReport::default();
-        for (id, outcome) in outcomes {
-            match outcome {
-                Ok(Ok(mut results)) => {
-                    report.results.tracks.append(&mut results.tracks);
-                    report.results.albums.append(&mut results.albums);
-                    report.results.artists.append(&mut results.artists);
-                }
-                Ok(Err(error)) => report.failures.push(ProviderFailure {
-                    provider: id,
-                    message: error.to_string(),
-                }),
-                Err(_) => report.failures.push(ProviderFailure {
-                    provider: id,
-                    message: "provider timed out".into(),
-                }),
-            }
-        }
-        report
-    }
-
-    /// Search the visible catalogue in YouTube Music, then search only
-    /// stream-capable providers and attach exact recording matches. Users send
-    /// text; provider-specific IDs are retained internally in the returned
-    /// tracks for subsequent playback calls.
-    pub async fn search_youtube_music_with_sources(
-        &self,
-        query: &SearchQuery,
-    ) -> YouTubeMusicSearchReport {
-        let mut report = YouTubeMusicSearchReport::default();
-        let Some(catalog_provider) = self.providers.get(&ProviderId::YouTubeMusic) else {
+        let Some(provider) = self.providers.get(&ProviderId::YouTubeMusic) else {
             report.failures.push(ProviderFailure {
                 provider: ProviderId::YouTubeMusic,
                 message: "YouTube Music catalogue is not registered".into(),
             });
             return report;
         };
-        let catalog = match timeout(self.provider_timeout, catalog_provider.search(query)).await {
-            Ok(Ok(catalog)) => catalog,
-            Ok(Err(error)) => {
-                report.failures.push(ProviderFailure {
-                    provider: ProviderId::YouTubeMusic,
-                    message: error.to_string(),
-                });
-                return report;
-            }
-            Err(_) => {
-                report.failures.push(ProviderFailure {
-                    provider: ProviderId::YouTubeMusic,
-                    message: "provider timed out".into(),
-                });
-                return report;
-            }
-        };
-        report.catalog = catalog;
+        match timeout(self.provider_timeout, provider.search(query)).await {
+            Ok(Ok(results)) => report.results = results,
+            Ok(Err(error)) => report.failures.push(ProviderFailure {
+                provider: ProviderId::YouTubeMusic,
+                message: error.to_string(),
+            }),
+            Err(_) => report.failures.push(ProviderFailure {
+                provider: ProviderId::YouTubeMusic,
+                message: "provider timed out".into(),
+            }),
+        }
+        report
+    }
 
-        let limit = self.provider_timeout;
-        let mut outcomes = stream::iter(
-            self.providers
-                .values()
-                .filter(|provider| {
-                    provider.id() != ProviderId::YouTubeMusic
-                        && provider.capabilities().search
-                        && provider.capabilities().streaming
-                })
-                .cloned(),
-        )
-        .map(|provider| {
-            let query = query.clone();
-            async move {
-                let id = provider.id();
-                (id, timeout(limit, provider.search(&query)).await)
+    /// Look up equivalent playback sources after the user selects a YouTube
+    /// Music catalogue track. Provider search text is built from the selected
+    /// track's metadata; provider IDs are kept internal to playback.
+    pub async fn sources_for(&self, catalog_track: &crate::Track) -> SourceLookupReport {
+        let mut report = SourceLookupReport::default();
+        if catalog_track.provider != ProviderId::YouTubeMusic {
+            report.failures.push(ProviderFailure {
+                provider: catalog_track.provider,
+                message: "source lookup requires a YouTube Music catalogue track".into(),
+            });
+            return report;
+        }
+
+        let mut direct = Vec::new();
+        let mut searchable = Vec::new();
+        let source_query = source_query(catalog_track);
+        for provider in self.providers.values() {
+            if provider.id() == ProviderId::YouTubeMusic || !provider.capabilities().streaming {
+                continue;
             }
-        })
-        .buffer_unordered(self.concurrency)
-        .collect::<Vec<_>>()
-        .await;
+            if let Some(track) = provider.source_for_catalog_track(catalog_track)
+                && track.provider == provider.id()
+                && !track.id.trim().is_empty()
+                && crate::matching::direct_mapping_matches(catalog_track, &track)
+            {
+                direct.push(track);
+            }
+            if provider.capabilities().search && !source_query.text.is_empty() {
+                searchable.push(Arc::clone(provider));
+            }
+        }
+
+        let mut outcomes = stream::iter(searchable)
+            .map(|provider| {
+                let query = source_query.clone();
+                async move {
+                    let id = provider.id();
+                    (
+                        id,
+                        timeout(self.provider_timeout, provider.search(&query)).await,
+                    )
+                }
+            })
+            .buffer_unordered(self.concurrency)
+            .collect::<Vec<_>>()
+            .await;
         outcomes.sort_by_key(|(id, _)| *id);
 
-        let mut candidates = Vec::new();
+        let mut seen = std::collections::BTreeSet::new();
+        for track in direct {
+            if seen.insert((track.provider, track.id.clone())) {
+                report.sources.push(track);
+            }
+        }
         for (id, outcome) in outcomes {
             match outcome {
-                Ok(Ok(mut results)) => candidates.append(&mut results.tracks),
+                Ok(Ok(results)) => {
+                    report
+                        .sources
+                        .extend(results.tracks.into_iter().filter(|candidate| {
+                            candidate.provider == id
+                                && crate::same_recording(catalog_track, candidate)
+                                && seen.insert((candidate.provider, candidate.id.clone()))
+                        }));
+                }
                 Ok(Err(error)) => report.failures.push(ProviderFailure {
                     provider: id,
                     message: error.to_string(),
@@ -362,30 +399,80 @@ impl ProviderRegistry {
                 }),
             }
         }
-
-        report.tracks = report
-            .catalog
-            .tracks
-            .iter()
-            .cloned()
-            .map(|catalog_track| {
-                let mut seen = std::collections::BTreeSet::new();
-                let sources = candidates
-                    .iter()
-                    .filter(|candidate| {
-                        candidate.provider != catalog_track.provider
-                            && crate::same_recording(&catalog_track, candidate)
-                            && seen.insert((candidate.provider, candidate.id.as_str()))
-                    })
-                    .cloned()
-                    .collect();
-                TrackSources {
-                    catalog_track,
-                    sources,
-                }
-            })
-            .collect();
         report
+            .sources
+            .sort_by_key(|track| source_priority(track.provider));
+        report
+    }
+
+    /// Convenience operation for preloading matches for every visible result.
+    /// The app's search screen should normally call `search()` first and invoke
+    /// `sources_for()` only after a track is selected.
+    pub async fn search_youtube_music_with_sources(
+        &self,
+        query: &SearchQuery,
+    ) -> YouTubeMusicSearchReport {
+        let mut report = YouTubeMusicSearchReport::default();
+        let catalog_report = self.search(query).await;
+        if !catalog_report.failures.is_empty() {
+            report.failures = catalog_report.failures;
+            return report;
+        }
+        report.catalog = catalog_report.results;
+
+        let catalog_tracks = report.catalog.tracks.clone();
+        let mut lookups = stream::iter(catalog_tracks.into_iter().enumerate())
+            .map(|(index, catalog_track)| async move {
+                let lookup = self.sources_for(&catalog_track).await;
+                (index, catalog_track, lookup)
+            })
+            .buffer_unordered(2)
+            .collect::<Vec<_>>()
+            .await;
+        lookups.sort_by_key(|(index, _, _)| *index);
+        for (_, catalog_track, lookup) in lookups {
+            report.failures.extend(lookup.failures);
+            report.tracks.push(TrackSources {
+                catalog_track,
+                sources: lookup.sources,
+            });
+        }
+        report
+    }
+}
+
+fn source_query(track: &crate::Track) -> SearchQuery {
+    let mut parts = track.artists.clone();
+    parts.push(track.title.clone());
+    SearchQuery {
+        text: parts
+            .into_iter()
+            .map(|part| part.trim().to_owned())
+            .filter(|part| !part.is_empty())
+            .collect::<Vec<_>>()
+            .join(" "),
+        limit: 10,
+    }
+}
+
+fn source_priority(provider: ProviderId) -> u8 {
+    match provider {
+        ProviderId::Tidal => 0,
+        ProviderId::Qobuz => 1,
+        ProviderId::AmazonMusic => 2,
+        ProviderId::AppleMusic => 3,
+        ProviderId::Deezer => 4,
+        ProviderId::NetEase => 5,
+        ProviderId::QqMusic => 6,
+        ProviderId::KuGou => 7,
+        ProviderId::Kuwo => 8,
+        ProviderId::Migu => 9,
+        ProviderId::Joox => 10,
+        ProviderId::Bilibili => 11,
+        ProviderId::InternetArchive => 12,
+        ProviderId::MuzoData => 99,
+        ProviderId::Spotify => 100,
+        ProviderId::YouTubeMusic => 101,
     }
 }
 
@@ -469,6 +556,45 @@ mod tests {
         }
     }
 
+    struct DirectSourceProvider {
+        id: ProviderId,
+    }
+
+    #[async_trait::async_trait]
+    impl Provider for DirectSourceProvider {
+        fn id(&self) -> ProviderId {
+            self.id
+        }
+
+        fn capabilities(&self) -> crate::ProviderCapabilities {
+            crate::ProviderCapabilities {
+                search: false,
+                streaming: true,
+                requires_authentication: false,
+                requires_subscription: false,
+                experimental: true,
+            }
+        }
+
+        async fn search(&self, _: &SearchQuery) -> Result<SearchResults> {
+            Ok(SearchResults::default())
+        }
+
+        fn source_for_catalog_track(&self, catalog_track: &crate::Track) -> Option<crate::Track> {
+            let mut source = catalog_track.clone();
+            source.provider = self.id;
+            Some(source)
+        }
+
+        async fn resolve(
+            &self,
+            _: &crate::Track,
+            _: crate::AudioQuality,
+        ) -> Result<crate::StreamDescriptor> {
+            Err(crate::BackendError::Unavailable("test source".into()))
+        }
+    }
+
     fn catalog_track(provider: ProviderId, id: &str, title: &str) -> crate::Track {
         crate::Track {
             provider,
@@ -526,6 +652,119 @@ mod tests {
         assert_eq!(report.tracks[0].sources.len(), 1);
         assert_eq!(report.tracks[0].sources[0].provider, ProviderId::NetEase);
         assert_eq!(report.tracks[0].sources[0].id, "public-track-id");
+    }
+
+    #[tokio::test]
+    async fn visible_search_queries_only_youtube_music() {
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(SearchProvider {
+            id: ProviderId::YouTubeMusic,
+            results: SearchResults {
+                tracks: vec![catalog_track(
+                    ProviderId::YouTubeMusic,
+                    "visible-id",
+                    "Song",
+                )],
+                ..Default::default()
+            },
+            streaming: false,
+        }));
+        registry.register(Arc::new(SearchProvider {
+            id: ProviderId::NetEase,
+            results: SearchResults {
+                tracks: vec![catalog_track(ProviderId::NetEase, "internal-id", "Song")],
+                ..Default::default()
+            },
+            streaming: true,
+        }));
+
+        let report = registry.search(&SearchQuery::new("Artist Song")).await;
+        assert!(report.failures.is_empty());
+        assert_eq!(report.results.tracks.len(), 1);
+        assert_eq!(report.results.tracks[0].provider, ProviderId::YouTubeMusic);
+        assert_eq!(report.results.tracks[0].id, "visible-id");
+    }
+
+    #[tokio::test]
+    async fn selected_track_lookup_searches_by_metadata_and_orders_rippers_last() {
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(SearchProvider {
+            id: ProviderId::NetEase,
+            results: SearchResults {
+                tracks: vec![catalog_track(ProviderId::NetEase, "netease-id", "Song")],
+                ..Default::default()
+            },
+            streaming: true,
+        }));
+        registry.register(Arc::new(DirectSourceProvider {
+            id: ProviderId::MuzoData,
+        }));
+        registry.register(Arc::new(DirectSourceProvider {
+            id: ProviderId::Tidal,
+        }));
+
+        let report = registry
+            .sources_for(&catalog_track(
+                ProviderId::YouTubeMusic,
+                "youtube-id",
+                "Song",
+            ))
+            .await;
+        assert!(report.failures.is_empty());
+        assert_eq!(
+            report
+                .sources
+                .iter()
+                .map(|source| source.provider)
+                .collect::<Vec<_>>(),
+            [ProviderId::Tidal, ProviderId::NetEase, ProviderId::MuzoData]
+        );
+        assert_eq!(report.sources[1].id, "netease-id");
+    }
+
+    #[tokio::test]
+    async fn source_lookup_rejects_non_youtube_catalog_tracks() {
+        let registry = ProviderRegistry::new();
+        let report = registry
+            .sources_for(&catalog_track(ProviderId::NetEase, "id", "Song"))
+            .await;
+        assert!(report.sources.is_empty());
+        assert_eq!(report.failures.len(), 1);
+    }
+
+    #[test]
+    fn direct_catalog_mapping_is_accepted_for_playback_without_full_metadata() {
+        let mut registry = ProviderRegistry::new();
+        let provider = Arc::new(DirectSourceProvider {
+            id: ProviderId::MuzoData,
+        });
+        let catalog = crate::Track {
+            provider: ProviderId::YouTubeMusic,
+            id: "youtube-id".into(),
+            title: "Song".into(),
+            artists: vec!["Artist".into()],
+            album: None,
+            isrc: None,
+            duration: None,
+            format: None,
+            license_url: None,
+        };
+        let source = provider.source_for_catalog_track(&catalog).unwrap();
+        registry.register(provider);
+        let playable = registry
+            .playable_sources(&catalog, std::slice::from_ref(&source))
+            .map(|(track, _)| track.provider)
+            .collect::<Vec<_>>();
+        assert_eq!(playable, [ProviderId::MuzoData]);
+
+        let mut unrelated = source;
+        unrelated.title = "A different recording".into();
+        assert!(
+            registry
+                .playable_sources(&catalog, &[unrelated])
+                .next()
+                .is_none()
+        );
     }
 
     #[tokio::test]
@@ -635,6 +874,11 @@ mod tests {
         assert!(providers.iter().any(|provider| {
             provider.id == ProviderId::Tidal
                 && provider.status == ProviderStatus::Disabled
+                && provider.capabilities.is_none()
+        }));
+        assert!(providers.iter().any(|provider| {
+            provider.id == ProviderId::Spotify
+                && provider.status == ProviderStatus::RequiresLocalProcess
                 && provider.capabilities.is_none()
         }));
     }

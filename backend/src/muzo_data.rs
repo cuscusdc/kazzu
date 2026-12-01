@@ -1,7 +1,7 @@
-//! Opt-in adapter for the hosted Muzo Data API. The API catalog is not a
-//! rights registry: callers must supply the exact Muzo IDs they have licensed.
+//! Opt-in last-resort stream resolver for the hosted Muzo Data API.
+//! Catalogue search stays in YouTube Music; its video ID is passed internally.
 use futures_util::StreamExt;
-use std::{collections::HashSet, fmt, time::Duration};
+use std::{collections::VecDeque, fmt, time::Duration};
 
 use async_trait::async_trait;
 use serde_json::Value;
@@ -12,7 +12,7 @@ use crate::{
 };
 
 const API: &str = "https://data.kouzu.in";
-type AuthorizationPolicy = std::sync::Arc<dyn Fn(&Track) -> bool + Send + Sync>;
+const MAPPED_SOURCE_LIMIT: usize = 128;
 
 const CDN_HOSTS: [&str; 3] = [
     "broken-sunset-356a.veltrix620.workers.dev",
@@ -26,8 +26,7 @@ pub struct MuzoDataProvider {
     client: reqwest::Client,
     api_base: String,
     key: std::sync::Arc<Secret>,
-    authorized_ids: std::sync::Arc<HashSet<String>>,
-    authorizer: Option<AuthorizationPolicy>,
+    mapped_source_tracks: std::sync::Arc<std::sync::Mutex<VecDeque<Track>>>,
 }
 
 struct Secret(String);
@@ -38,12 +37,8 @@ impl fmt::Debug for Secret {
 }
 
 impl MuzoDataProvider {
-    /// Create an explicitly opted-in adapter. `authorized_video_ids` must be
-    /// populated by the integrator from its own licensing records.
-    pub fn new(
-        key: impl Into<String>,
-        authorized_video_ids: impl IntoIterator<Item = String>,
-    ) -> Result<Self> {
+    /// Create an opt-in source resolver with the user's Muzo API key.
+    pub fn new(key: impl Into<String>) -> Result<Self> {
         let key = key.into();
         if key.trim().is_empty() {
             return Err(BackendError::AuthenticationRequired(
@@ -59,24 +54,12 @@ impl MuzoDataProvider {
             client,
             api_base: API.into(),
             key: std::sync::Arc::new(Secret(key)),
-            authorized_ids: std::sync::Arc::new(authorized_video_ids.into_iter().collect()),
-            authorizer: None,
+            mapped_source_tracks: std::sync::Arc::new(std::sync::Mutex::new(VecDeque::new())),
         })
     }
 
-    /// Construct with an application-owned per-recording authorization check.
-    /// The callback should consult the integrator's rights and regional policy.
-    pub fn with_authorization_policy(
-        key: impl Into<String>,
-        policy: impl Fn(&Track) -> bool + Send + Sync + 'static,
-    ) -> Result<Self> {
-        let mut provider = Self::new(key, std::iter::empty())?;
-        provider.authorizer = Some(std::sync::Arc::new(policy));
-        Ok(provider)
-    }
-
     #[cfg(test)]
-    fn with_test_api(key: &str, ids: impl IntoIterator<Item = String>, base: String) -> Self {
+    fn with_test_api(key: &str, base: String) -> Self {
         Self {
             client: reqwest::Client::builder()
                 .redirect(reqwest::redirect::Policy::none())
@@ -84,8 +67,7 @@ impl MuzoDataProvider {
                 .unwrap(),
             api_base: base,
             key: std::sync::Arc::new(Secret(key.into())),
-            authorized_ids: std::sync::Arc::new(ids.into_iter().collect()),
-            authorizer: None,
+            mapped_source_tracks: std::sync::Arc::new(std::sync::Mutex::new(VecDeque::new())),
         }
     }
 
@@ -241,6 +223,26 @@ impl MuzoDataProvider {
             bitrate_kbps: None,
         })
     }
+
+    fn remember_source_track(&self, track: &Track) {
+        let mut tracks = self
+            .mapped_source_tracks
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        tracks.retain(|existing| existing.id != track.id);
+        tracks.push_back(track.clone());
+        while tracks.len() > MAPPED_SOURCE_LIMIT {
+            tracks.pop_front();
+        }
+    }
+
+    fn has_mapped_source_track(&self, track: &Track) -> bool {
+        self.mapped_source_tracks
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .iter()
+            .any(|mapped| mapped == track)
+    }
 }
 
 #[async_trait]
@@ -250,84 +252,44 @@ impl Provider for MuzoDataProvider {
     }
     fn capabilities(&self) -> ProviderCapabilities {
         ProviderCapabilities {
-            search: true,
-            streaming: !self.authorized_ids.is_empty() || self.authorizer.is_some(),
+            search: false,
+            streaming: true,
             requires_authentication: true,
             requires_subscription: false,
             experimental: true,
         }
     }
-    async fn search(&self, query: &SearchQuery) -> Result<SearchResults> {
-        let text = query.text.trim();
-        if text.is_empty() || query.limit == 0 {
-            return Ok(SearchResults::default());
+    async fn search(&self, _query: &SearchQuery) -> Result<SearchResults> {
+        Err(BackendError::Unavailable(
+            "Muzo Data is a playback source; catalogue search uses YouTube Music".into(),
+        ))
+    }
+
+    fn source_for_catalog_track(&self, catalog_track: &Track) -> Option<Track> {
+        if catalog_track.provider != ProviderId::YouTubeMusic
+            || !valid_video_id(&catalog_track.id)
+            || catalog_track.title.trim().is_empty()
+            || catalog_track.artists.is_empty()
+            || catalog_track
+                .artists
+                .iter()
+                .any(|artist| artist.trim().is_empty())
+        {
+            return None;
         }
-        let limit = query.limit.clamp(1, 50).to_string();
-        let value = self
-            .get_json(
-                "/api/v1/ytm/search",
-                &[("q", text), ("filter", "songs"), ("limit", &limit)],
-            )
-            .await?;
-        let items = value
-            .as_array()
-            .or_else(|| value.get("items").and_then(Value::as_array))
-            .or_else(|| value.get("results").and_then(Value::as_array))
-            .or_else(|| value.get("tracks").and_then(Value::as_array))
-            .or_else(|| {
-                value.get("data").and_then(|d| {
-                    d.as_array()
-                        .or_else(|| d.get("items").and_then(Value::as_array))
-                })
-            })
-            .cloned()
-            .ok_or_else(|| {
-                BackendError::Provider(
-                    "Muzo Data search response did not match the documented item list shape".into(),
-                )
-            })?;
-        let mut result = SearchResults::default();
-        for item in items {
-            if item
-                .get("type")
-                .and_then(Value::as_str)
-                .is_some_and(|kind| !kind.eq_ignore_ascii_case("song"))
-            {
-                continue;
-            }
-            let (Some(id), Some(title)) = (
-                item.get("id").and_then(Value::as_str),
-                item.get("title").and_then(Value::as_str),
-            ) else {
-                continue;
-            };
-            if !valid_video_id(id) {
-                continue;
-            }
-            let artists = item
-                .get("artists")
-                .and_then(Value::as_array)
-                .into_iter()
-                .flatten()
-                .filter_map(|a| a.as_str().or_else(|| a.get("name").and_then(Value::as_str)))
-                .map(str::to_owned)
-                .collect();
-            result.tracks.push(Track {
-                provider: ProviderId::MuzoData,
-                id: id.into(),
-                title: title.into(),
-                artists,
-                album: None,
-                isrc: None,
-                duration: None,
-                format: None,
-                license_url: None,
-            });
-            if result.tracks.len() >= query.limit.clamp(1, 50) {
-                break;
-            }
-        }
-        Ok(result)
+        let source = Track {
+            provider: self.id(),
+            id: catalog_track.id.clone(),
+            title: catalog_track.title.clone(),
+            artists: catalog_track.artists.clone(),
+            album: catalog_track.album.clone(),
+            isrc: catalog_track.isrc.clone(),
+            duration: catalog_track.duration,
+            format: catalog_track.format.clone(),
+            license_url: None,
+        };
+        self.remember_source_track(&source);
+        Some(source)
     }
     async fn resolve(&self, track: &Track, _quality: AudioQuality) -> Result<StreamDescriptor> {
         if track.provider != ProviderId::MuzoData {
@@ -340,11 +302,9 @@ impl Provider for MuzoDataProvider {
                 "invalid Muzo Data catalog identity".into(),
             ));
         }
-        if !self.authorized_ids.contains(&track.id)
-            && !self.authorizer.as_ref().is_some_and(|policy| policy(track))
-        {
-            return Err(BackendError::AuthenticationRequired(
-                "recording ID is not authorized by the integrator".into(),
+        if !self.has_mapped_source_track(track) {
+            return Err(BackendError::Provider(
+                "Muzo Data source must come from a selected YouTube Music track".into(),
             ));
         }
         let id = track.id.as_str();
@@ -372,7 +332,7 @@ impl Provider for MuzoDataProvider {
         let url = self.media_url(raw)?;
         if url.path().rsplit('/').next() != Some(id) {
             return Err(BackendError::InvalidUrl(
-                "Muzo Data CDN path does not match the authorized catalog identity".into(),
+                "Muzo Data CDN path does not match the selected catalog track".into(),
             ));
         }
         let format = self.probe_flac(&url).await?;
@@ -402,7 +362,6 @@ impl fmt::Debug for MuzoDataProvider {
         f.debug_struct("MuzoDataProvider")
             .field("api_base", &self.api_base)
             .field("key", &self.key)
-            .field("authorized_ids_count", &self.authorized_ids.len())
             .finish()
     }
 }
@@ -413,13 +372,13 @@ mod tests {
     use axum::{
         Router,
         body::Body,
-        extract::{Query, State},
+        extract::State,
         http::{HeaderMap, StatusCode},
         response::Response,
         routing::get,
     };
     use bytes::Bytes;
-    use std::collections::HashMap;
+    use std::sync::Arc;
 
     #[derive(Clone)]
     struct Fixture {
@@ -429,34 +388,48 @@ mod tests {
         base: String,
     }
 
-    async fn search(
-        State(state): State<Fixture>,
-        Query(params): Query<HashMap<String, String>>,
-        headers: HeaderMap,
-    ) -> Response {
+    struct CatalogFixture {
+        track: Track,
+    }
+
+    #[async_trait::async_trait]
+    impl Provider for CatalogFixture {
+        fn id(&self) -> ProviderId {
+            ProviderId::YouTubeMusic
+        }
+
+        fn capabilities(&self) -> ProviderCapabilities {
+            ProviderCapabilities {
+                search: true,
+                streaming: false,
+                requires_authentication: false,
+                requires_subscription: false,
+                experimental: true,
+            }
+        }
+
+        async fn search(&self, query: &SearchQuery) -> Result<SearchResults> {
+            assert_eq!(query.text, "synthetic test recording");
+            Ok(SearchResults {
+                tracks: vec![self.track.clone()],
+                ..SearchResults::default()
+            })
+        }
+
+        async fn resolve(&self, _: &Track, _: AudioQuality) -> Result<StreamDescriptor> {
+            Err(BackendError::Unavailable(
+                "YouTube Music is catalogue-only in this fixture".into(),
+            ))
+        }
+    }
+
+    async fn resolve(State(state): State<Fixture>, headers: HeaderMap) -> Response {
         if state.status != StatusCode::OK {
             return Response::builder()
                 .status(state.status)
                 .body(Body::empty())
                 .unwrap();
         }
-        if headers.get("x-api-key").and_then(|v| v.to_str().ok()) != Some(state.key.as_str()) {
-            return Response::builder()
-                .status(StatusCode::UNAUTHORIZED)
-                .body(Body::empty())
-                .unwrap();
-        }
-        if params.get("q").map(String::as_str) != Some("authorized fixture")
-            || params.get("filter").map(String::as_str) != Some("songs")
-        {
-            return Response::builder()
-                .status(StatusCode::BAD_REQUEST)
-                .body(Body::empty())
-                .unwrap();
-        }
-        Response::builder().header("content-type", "application/json").body(Body::from(r#"{"items":[{"type":"song","id":"R-hYM3BqTbA","title":"Authorized test recording","artists":[{"name":"Fixture Artist"}]},{"type":"album","id":"album_1","title":"Skip me"}]}"#)).unwrap()
-    }
-    async fn resolve(State(state): State<Fixture>, headers: HeaderMap) -> Response {
         if headers.get("x-api-key").and_then(|v| v.to_str().ok()) != Some(state.key.as_str()) {
             return Response::builder()
                 .status(StatusCode::UNAUTHORIZED)
@@ -521,7 +494,7 @@ mod tests {
         tokio::task::JoinHandle<()>,
         tokio::sync::oneshot::Sender<()>,
     ) {
-        let data = Bytes::from_static(include_bytes!("../tests/fixtures/muzo-authorized.flac"));
+        let data = Bytes::from_static(include_bytes!("../tests/fixtures/muzo-synthetic.flac"));
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let address = listener.local_addr().unwrap();
         let base = format!("http://{address}");
@@ -532,7 +505,6 @@ mod tests {
             base: base.clone(),
         };
         let app = Router::new()
-            .route("/api/v1/ytm/search", get(search))
             .route("/api/v1/stream/lossless", get(resolve))
             .route("/muzo/cdn/flac/lossless/{id}", get(media))
             .with_state(state);
@@ -545,36 +517,62 @@ mod tests {
                 .await
                 .unwrap();
         });
-        let provider =
-            MuzoDataProvider::with_test_api("local-secret-test", Vec::<String>::new(), base);
+        let provider = MuzoDataProvider::with_test_api("local-secret-test", base);
         (provider, server, shutdown)
     }
 
     #[tokio::test]
-    async fn textual_search_resolve_flac_samples_to_eof_and_redacts_secret() {
+    async fn youtube_search_source_match_and_flac_playback_work_end_to_end() {
         let (provider, server, shutdown) = fixture(StatusCode::OK).await;
-        let results = provider
-            .search(&SearchQuery::new("authorized fixture"))
-            .await
-            .unwrap();
-        assert_eq!(results.tracks.len(), 1);
-        assert_eq!(results.tracks[0].id, "R-hYM3BqTbA");
+        assert!(!provider.capabilities().search);
+        let catalog_track = Track {
+            provider: ProviderId::YouTubeMusic,
+            id: "R-hYM3BqTbA".into(),
+            title: "Synthetic test recording".into(),
+            artists: vec!["Fixture Artist".into()],
+            album: None,
+            isrc: None,
+            duration: None,
+            format: None,
+            license_url: None,
+        };
+        let mut registry = crate::ProviderRegistry::new();
+        registry.register(Arc::new(CatalogFixture {
+            track: catalog_track.clone(),
+        }));
+        registry.register(Arc::new(provider.clone()));
+        let report = registry
+            .search(&SearchQuery::new("synthetic test recording"))
+            .await;
+        assert!(report.failures.is_empty());
+        assert_eq!(
+            report.results.tracks.as_slice(),
+            std::slice::from_ref(&catalog_track)
+        );
+        assert!(
+            report
+                .results
+                .tracks
+                .iter()
+                .all(|track| track.provider == ProviderId::YouTubeMusic)
+        );
+        let matches = registry.sources_for(&catalog_track).await;
+        assert!(matches.failures.is_empty());
+        assert_eq!(matches.sources.len(), 1);
+        assert_eq!(matches.sources[0].provider, ProviderId::MuzoData);
+        assert_eq!(matches.sources[0].id, catalog_track.id);
+        let mut altered_source = matches.sources[0].clone();
+        altered_source.title = "Different title".into();
         assert!(
             provider
-                .resolve(&results.tracks[0], AudioQuality::Lossless)
+                .resolve(&altered_source, AudioQuality::Lossless)
                 .await
-                .is_err(),
-            "catalogue hit alone must not authorize playback"
+                .is_err()
         );
-        let authorized = MuzoDataProvider::with_test_api(
-            "local-secret-test",
-            ["R-hYM3BqTbA".to_owned()],
-            provider.api_base.clone(),
-        );
-        let descriptor = authorized
-            .resolve(&results.tracks[0], AudioQuality::Lossless)
-            .await;
-        let descriptor = descriptor.unwrap();
+        let descriptor = registry
+            .resolve_with_fallback(&catalog_track, &matches.sources, AudioQuality::Lossless)
+            .await
+            .unwrap();
         assert_eq!(descriptor.format.as_ref().unwrap().codec, "flac");
         assert_eq!(
             descriptor.format.as_ref().unwrap().sample_rate_hz,
@@ -602,8 +600,21 @@ mod tests {
             (StatusCode::TOO_MANY_REQUESTS, "429"),
         ] {
             let (provider, server, shutdown) = fixture(status).await;
+            let source = provider
+                .source_for_catalog_track(&Track {
+                    provider: ProviderId::YouTubeMusic,
+                    id: "R-hYM3BqTbA".into(),
+                    title: "Song".into(),
+                    artists: vec!["Artist".into()],
+                    album: None,
+                    isrc: None,
+                    duration: None,
+                    format: None,
+                    license_url: None,
+                })
+                .unwrap();
             let error = provider
-                .search(&SearchQuery::new("test"))
+                .resolve(&source, AudioQuality::Lossless)
                 .await
                 .unwrap_err()
                 .to_string();
@@ -612,11 +623,11 @@ mod tests {
             let _ = shutdown.send(());
             server.await.unwrap();
         }
-        let provider = MuzoDataProvider::new("a-secret-key", ["R-hYM3BqTbA".to_owned()]).unwrap();
+        let provider = MuzoDataProvider::new("a-secret-key").unwrap();
         assert!(provider.media_url("https://evil.example/audio").is_err());
         let track = Track {
             provider: ProviderId::MuzoData,
-            id: "dQw4w9WgXcQ".into(),
+            id: "bad-id".into(),
             title: "x".into(),
             artists: vec![],
             album: None,
@@ -631,13 +642,27 @@ mod tests {
                 .await
                 .unwrap_err()
                 .to_string()
-                .contains("not authorized")
+                .contains("invalid Muzo Data catalog identity")
+        );
+        let unlinked_track = Track {
+            id: "R-hYM3BqTbA".into(),
+            ..track
+        };
+        assert!(
+            provider
+                .resolve(&unlinked_track, AudioQuality::Lossless)
+                .await
+                .unwrap_err()
+                .to_string()
+                .contains("selected YouTube Music track")
         );
         let descriptor = StreamDescriptor {
             url: "https://example.test/audio?token=secret-query".into(),
             headers: vec![
                 ("Authorization".into(), "Bearer super-secret".into()),
                 ("X-API-Key".into(), "api-secret".into()),
+                ("X-Auth-Token".into(), "auth-token-secret".into()),
+                ("X-Access-Token".into(), "access-token-secret".into()),
             ],
             format: None,
             advertised_quality: None,
@@ -647,6 +672,8 @@ mod tests {
         assert!(
             !debug.contains("super-secret")
                 && !debug.contains("api-secret")
+                && !debug.contains("auth-token-secret")
+                && !debug.contains("access-token-secret")
                 && !debug.contains("secret-query")
         );
     }

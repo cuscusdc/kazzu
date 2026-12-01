@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 #[serde(rename_all = "snake_case")]
 pub enum ProviderId {
     InternetArchive,
+    Spotify,
     Tidal,
     Qobuz,
     Deezer,
@@ -24,8 +25,9 @@ pub enum ProviderId {
 
 impl ProviderId {
     /// Every provider slot currently tracked by the standalone backend.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::InternetArchive,
+        Self::Spotify,
         Self::Tidal,
         Self::Qobuz,
         Self::Deezer,

@@ -558,12 +558,10 @@ impl HttpRangeReader {
         if !matches!(url.scheme(), "http" | "https") {
             return Err(BackendError::InvalidUrl("only HTTP(S) is supported".into()));
         }
-        let credentialed = stream.headers.iter().any(|(name, _)| {
-            matches!(
-                name.to_ascii_lowercase().as_str(),
-                "authorization" | "proxy-authorization" | "cookie" | "set-cookie" | "x-api-key"
-            )
-        });
+        let credentialed = stream
+            .headers
+            .iter()
+            .any(|(name, _)| crate::provider::is_sensitive_header(name));
         let headers = stream
             .headers
             .iter()
@@ -572,7 +570,7 @@ impl HttpRangeReader {
                     .map_err(|error| BackendError::InvalidUrl(error.to_string()))?;
                 let mut value = reqwest::header::HeaderValue::from_str(value)
                     .map_err(|error| BackendError::InvalidUrl(error.to_string()))?;
-                if credentialed {
+                if crate::provider::is_sensitive_header(name.as_str()) {
                     value.set_sensitive(true);
                 }
                 Ok((name, value))
@@ -778,7 +776,7 @@ mod tests {
                 "/redirect",
                 get(|headers: HeaderMap| async move {
                     assert_eq!(
-                        headers.get("authorization").unwrap(),
+                        headers.get("x-auth-token").unwrap(),
                         "Bearer unit-test-only"
                     );
                     (StatusCode::FOUND, [("location", "./target")]).into_response()
@@ -799,7 +797,7 @@ mod tests {
         let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
         let descriptor = StreamDescriptor {
             url: format!("http://{address}/redirect"),
-            headers: vec![("Authorization".into(), "Bearer unit-test-only".into())],
+            headers: vec![("X-Auth-Token".into(), "Bearer unit-test-only".into())],
             format: None,
             advertised_quality: None,
             content_length_bytes: None,

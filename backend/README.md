@@ -1,125 +1,144 @@
 # Kazzu backend
 
-Biblioteca Rust para busca e reprodução de áudio no dispositivo. O pacote em
-`backend/` tem seu próprio workspace e lockfile. Ele pode ser usado por
-chamadas Rust no mesmo processo, sem servidor, sem interface gráfica e sem
-dependência do backend antigo do Kazzu.
+Biblioteca Rust para busca e reprodução local. O pacote em `backend/` tem
+workspace e lockfile próprios, não depende do frontend e não inicia servidor
+local para o app.
 
-## Experimentar a reprodução
+## Busca e reprodução
 
-Em uma máquina com saída de áudio, execute a partir da raiz do repositório:
+A busca de catálogo que o app apresenta é exclusivamente do YouTube Music:
+`ProviderRegistry::search()` consulta somente esse adaptador e seus resultados
+são os únicos que devem aparecer na tela. A busca recebe texto do usuário; IDs
+internos permanecem dentro do backend.
 
-```sh
-cargo run --manifest-path backend/Cargo.toml --release --example internet_archive_player -- --public-streams "独立音乐"
+Depois que uma faixa é selecionada, `ProviderRegistry::sources_for(&track)`
+consulta as fontes configuradas usando artista e título, confirma equivalência
+com metadados e retorna candidatos internos de reprodução. Algumas fontes fazem
+um mapeamento direto pelo ID interno da faixa do YouTube Music. O método
+`resolve_with_fallback()` tenta os candidatos nessa ordem e só aceita a mesma
+gravação. TIDAL vem primeiro quando configurado; fontes públicas vêm depois; o
+ripper Muzo Data fica por último.
+
+Exemplo de integração com busca do YouTube Music e Muzo Data como último
+fallback (o builder também registra Internet Archive e NetEase como fontes):
+
+```rust
+use std::sync::Arc;
+use kazzu_backend::{
+    AudioPlayer, AudioQuality, MuzoDataProvider, Provider, ProviderRegistry, SearchQuery,
+};
+
+let muzo: Arc<dyn Provider> = Arc::new(MuzoDataProvider::new(api_key)?);
+let registry = ProviderRegistry::with_youtube_music_and_sources([muzo]).await?;
+let report = registry.search(&SearchQuery::new("artista título")).await;
+let selected = &report.results.tracks[0];
+let matches = registry.sources_for(selected).await;
+let descriptor = registry
+    .resolve_with_fallback(selected, &matches.sources, AudioQuality::Lossless)
+    .await?;
+let player = AudioPlayer::open(&descriptor)?;
 ```
 
-O exemplo pesquisa NetEase e Internet Archive. Escolha a faixa **独立音乐** da
-NetEase quando estiver disponível na sua região. A busca também pode retornar
-faixas para as quais o provedor não concede áudio. O exemplo indica a falha e
-permite escolher outra faixa. Sem `--public-streams`, consulta apenas o
-Internet Archive. No Linux, a compilação requer bibliotecas de desenvolvimento ALSA.
+O app deve mostrar falhas parciais de `search()` e de `sources_for()` sem
+substituir o resultado do catálogo por faixas de outros provedores. Para evitar
+requisições desnecessárias, chame `sources_for()` depois da seleção da faixa.
+`search_youtube_music_with_sources()` existe como conveniência para pré-carregar
+fontes de todos os resultados, mas não é necessário para a tela de busca.
 
-Para tocar um áudio público do Bilibili, use seu ID numérico:
+## Estado dos provedores
 
-```sh
-cargo run --manifest-path backend/Cargo.toml --release --example internet_archive_player -- --bilibili 777180
-```
-
-## Provedores
-
-| Provedor | Disponível na biblioteca | Verificação e limite |
+| Provedor | Papel no backend | Estado e limites conhecidos |
 | --- | --- | --- |
-| NetEase Cloud Music | Busca de faixas, álbuns e artistas, metadados, capas, letras LRC e streaming anônimo de faixas que o serviço entrega como gratuitas. | Experimental. Uma faixa real de 128 s foi decodificada integralmente e reproduzida até o fim em saída ALSA virtual. O acesso varia por faixa e possivelmente por região. O teste confirmado é MP3. |
-| Internet Archive | Busca, metadados e streaming progressivo de arquivos originais com licença aberta declarada pelo uploader. | O serviço não confirma a declaração de licença do uploader. |
-| Deezer | Busca de faixas, álbuns e artistas, com capas. | Catálogo real verificado. A API pública avaliada não entrega faixas completas. |
-| YouTube Music | Busca por texto de faixas, álbuns e artistas, com metadados e capas. | Experimental. Usa `ytmapi-rs` sobre a API interna do cliente web. Os IDs ficam dentro dos modelos do backend e não são solicitados ao usuário. Não resolve nem reproduz áudio. |
-| QQ Music | Busca anônima de faixas. | Catálogo real verificado. O serviço recusou a resolução de áudio anônima nas faixas consultadas. |
-| Bilibili | Metadados por ID de áudio e resolução experimental de URLs de faixas completas. | Metadados e decodificação integral de uma faixa de 230 s verificados com o serviço real. A rota continua experimental e aceita apenas busca por ID. |
-| TIDAL | Desabilitado. | A [API oficial](https://developer.tidal.com/reference) exige credenciais da integração. Os [termos do desenvolvedor](https://developer.tidal.com/documentation/guidelines/guidelines-developer-terms-3_0) indicam reprodução pelo Player oficial. |
-| Qobuz | Busca autenticada de faixas, álbuns e artistas e consulta de metadados de faixa. | Experimental e opt-in; exige App ID emitido ao integrador. Não implementa reprodução. HTTP 429 é rate limit; 400 só é classificado como credencial quando o corpo aponta erro de App ID. |
-| Muzo Data | Busca textual no catálogo YouTube Music e resolução autorizada de FLAC com reprodução progressiva. | Experimental e opt-in; exige chave Muzo e autorização explícita do integrador por ID exato ou política própria. CDN/áudio real observado somente na demo 16-bit/44,1 kHz; DSP da origem não foi especificado. |
-| Amazon Music | Desabilitado. | A [API Amazon Music](https://developer.amazon.com/docs/music/landing_home) está em beta fechado. |
-| Apple Music | Desabilitado. | Reprodução pela integração oficial [MusicKit](https://developer.apple.com/musickit/), com autorização do usuário e SDK da plataforma. |
-| KuGou | Desabilitado. | A rota de busca examinada respondeu sem resultados. A referência de reprodução usa uma rota HTTP antiga. |
-| Kuwo, Migu e JOOX | Desabilitados. | Sem rota de reprodução completa validada neste trabalho. |
+| YouTube Music | Único catálogo visível: busca textual de faixas, álbuns, artistas e capas. | Experimental; usa `ytmapi-rs` sobre a API interna do cliente web. Não resolve áudio. |
+| TIDAL | Fonte de playback e busca interna para correspondência. | Experimental; requer gateway compatível configurado pelo app. Aceita somente FLAC completo, progressivo e não criptografado. Os endpoints públicos examinados não iniciaram reprodução com sucesso; nenhum é selecionado por padrão. |
+| NetEase Cloud Music | Busca interna, metadados, capas, letras LRC e fonte de playback. | Experimental; disponibilidade varia por faixa e região. Uma faixa real foi decodificada até o fim; o teste confirmado era MP3. |
+| Internet Archive | Busca interna e fonte de playback progressivo. | Fonte pública incluída no builder; disponibilidade e formato variam por item. |
+| Muzo Data | Fonte de playback FLAC ligada diretamente ao ID interno do YouTube Music. | Experimental, opt-in e último fallback. Requer chave API; probe real observado como 16-bit/44,1 kHz. O serviço não informa processamento anterior ao FLAC. |
+| Qobuz | Catálogo interno para busca e metadados. | Requer App ID configurado. Playback permanece indisponível no estado investigado; detalhes em [QOBUZ.md](QOBUZ.md). |
+| Deezer | Catálogo interno de faixas, álbuns e artistas. | Busca real verificada, sem fonte de áudio implementada. |
+| QQ Music | Catálogo interno de faixas. | Busca real verificada, sem resolução de áudio validada. |
+| Spotify Soloist | Controle do processo local, eventos, fila, metadados e comandos do player. | Não fornece um `StreamDescriptor`: o próprio Soloist toca o áudio fora do decoder do Kazzu e requer instalação/processo local. |
+| Bilibili | Consulta de metadados e resolução de áudio por ID interno. | Reprodução progressiva de uma faixa foi decodificada até o fim; sem busca por texto para correspondência no fluxo do app. |
+| Amazon Music, Apple Music, KuGou, Kuwo, Migu e JOOX | Slots reservados na interface comum. | Desabilitados até que exista integração de busca interna e reprodução verificável. |
 
-### Qobuz e Muzo Data (opt-in)
+### Fontes TIDAL
 
-Qobuz só fornece catálogo: obtenha um `QobuzProvider` com App ID fornecido ao
-integrador e registre-o explicitamente. O App ID segue como `X-App-Id` em header
-sensível. A busca textual retorna entidades em envelopes `.items`; a consulta
-`track/get` aceita o ID numérico interno. Consulte [QOBUZ.md](QOBUZ.md) para
-limites, evidências e validação live. O adapter não pede URL de reprodução nem
-implementa playback.
+Configure um gateway `binimum/hifi-api` compatível explicitamente; ele não é
+criado nem hospedado por esta biblioteca:
 
-Muzo Data exige chave própria e uma lista de IDs exatos autorizados pelo
-integrador, ou uma política de autorização do integrador. Um resultado do
-catálogo, sozinho, nunca autoriza reprodução. A busca e resolução usam as rotas
-documentadas `/api/v1/ytm/search` e `/api/v1/stream/lossless`; o cliente valida
-ID, FLAC/STREAMINFO, Range e somente `broken-sunset-356a.veltrix620.workers.dev`,
-`calm-bread-1e03.muzom4andlossless.workers.dev` e
-`odd-frog-5512.antig9469.workers.dev`. Não usa
-`/stream/add`, não tenta extrair mídia de fontes, e não transforma o campo
-`quality` na qualidade real: o formato é lido do cabeçalho FLAC. Muzo declara que
-passa os bytes sem transcodificar, mas não identifica o DSP anterior. A única
-medição externa desta integração foi uma demo de 16-bit/44,1 kHz com Range de 64
-bytes; a E2E local usa fixture sintética e decodifica até EOF, sem comprovar
-hardware físico nem áudio de outras faixas.
+```rust
+let registry = ProviderRegistry::with_youtube_music_and_tidal_gateway(gateway_url).await?;
+```
 
-Exemplo mínimo de busca e playback (apenas IDs previamente liberados pelo
-integrador):
+Esse gateway participa somente da correspondência e reprodução internas. A tela
+continua pesquisando exclusivamente YouTube Music. Probes recentes encontraram
+instâncias públicas que respondiam à busca, mas as rotas de reprodução
+retornaram erros ou indisponibilidade; portanto não há uma URL pública embutida
+no app. Sem um gateway funcional ou outra fonte TIDAL configurada, esse
+provedor não estará disponível para playback.
+
+### Rippers
+
+Muzo Data é integrado como fonte de último recurso, não como catálogo de busca.
+Compara pelo ID de vídeo da faixa selecionada no YouTube Music, pede um fluxo
+FLAC, valida o ID retornado, o host CDN, os primeiros 42 bytes do FLAC e o
+suporte a Range antes de entregar a URL ao streaming. A chave é mantida apenas
+em memória e não aparece em `Debug`. Configure `MUZO_DATA_API_KEY` no app e
+registre `MuzoDataProvider`; o exemplo abaixo demonstra a busca normal do
+YouTube Music seguida da resolução por fontes:
 
 ```sh
 MUZO_DATA_API_KEY='<sua chave>' \
-MUZO_DATA_AUTHORIZED_IDS='<ID autorizado>' \
 cargo run --manifest-path backend/Cargo.toml --release --example muzo_data_player -- 'artista título'
 ```
 
-Para validar uma faixa real autorizada, configure também `MUZO_DATA_QUERY` e
-rode `cargo test --manifest-path backend/Cargo.toml --test muzo_live -- --ignored --nocapture`. O teste live é ignorado por padrão; não habilite sem a chave e
-IDs licenciados. O fixture [sintético](tests/fixtures/README.md) é local e não
-contém áudio de serviço.
+Antra e Lucida também foram examinados. Os fluxos verificados preparavam
+arquivos para download e não demonstraram uma fonte incremental utilizável pelo
+player. Não são chamados no caminho de reprodução, que precisa começar antes de
+baixar a faixa completa. Se esses serviços oferecerem uma URL HTTP progressiva
+com Range, podem ser adicionados depois como adaptadores independentes.
 
-`ProviderRegistry::with_public_streams()` registra NetEase e Internet Archive.
-`ProviderRegistry::with_public_catalogs()` registra Deezer, QQ Music e Internet
-Archive. Para usar Bilibili, instancie `BilibiliProvider` e chame `audio_metadata`
-com o ID de uma página de áudio (`/audio/au<ID>`). É possível registrar os
-adaptadores individualmente com `ProviderRegistry::register`.
+### Outros adaptadores
 
-Para começar uma busca textual no YouTube Music e procurar equivalentes nos
-provedores que também pesquisam e transmitem, use
-`ProviderRegistry::with_youtube_music_and_public_streams().await?` e depois
-`search_youtube_music_with_sources(&query)`. O relatório contém os resultados de
-catálogo do YouTube Music e, para cada faixa, fontes que correspondem à mesma
-gravação. A comparação é conservadora; uma edição diferente ou dados
-insuficientes não são tratados como correspondência. YouTube Music fornece
-metadados nesta integração, não áudio. A API usada não é documentada para
-integrações externas e pode mudar; falhas do catálogo são retornadas no relatório.
+Qobuz só deve participar como busca interna se o integrador fornecer App ID:
+`QobuzProvider::new(app_id)`. A busca do registro visível continua sendo do
+YouTube Music. O método de reprodução do Qobuz retorna indisponibilidade; a
+implementação antiga retornou HTTP 410 e o fluxo atual observado usa segmentos
+criptografados não documentados o bastante para validar a decodificação. Veja
+[QOBUZ.md](QOBUZ.md).
 
-Referências de protocolo usadas nesta implementação: [Music-Api](https://github.com/MoTeam-cn/Music-Api)
-(Apache-2.0) para NetEase e QQ Music, e [bpi-rs](https://github.com/Yuelioi/bpi-rs/blob/main/src/audio/client.rs)
-e [documentação da resposta de áudio](https://github.com/Janson20/bilibili-api-collect-mirror/blob/master/docs/audio/musicstream_url.md)
-para Bilibili. Para NetEase, a rota de busca usada é `/api/search/get`: a variante
-`/web` examinada retornou uma resposta incompatível. Nenhum desses projetos é
-dependência de execução.
+Deezer, QQ Music, Qobuz, NetEase, Internet Archive e TIDAL não são misturados
+na resposta de catálogo mostrada ao usuário. Seus IDs só entram no estado interno
+de candidatos para fontes ou metadados.
+
+Spotify Soloist é um player local separado, não uma URL de áudio do Kazzu.
+Depois que o usuário iniciar e configurar o processo Soloist, use
+`SoloistConfig` e `SoloistConnection`; o WebSocket fica restrito ao loopback.
+Isso oferece controle e eventos do player, mas não encaminha áudio pelo decoder
+ou EQ do Kazzu.
+
+Referências técnicas: [Music-Api](https://github.com/MoTeam-cn/Music-Api)
+(Apache-2.0) para protocolos NetEase e QQ Music, [bpi-rs](https://github.com/Yuelioi/bpi-rs/blob/main/src/audio/client.rs)
+e [documentação da resposta de áudio Bilibili](https://github.com/Janson20/bilibili-api-collect-mirror/blob/master/docs/audio/musicstream_url.md).
+O adapter TIDAL segue o protocolo de [binimum/hifi-api](https://github.com/binimum/hifi-api).
+Esses projetos são referências de protocolo, não dependências de execução.
 
 ## Motor
 
-- Busca paralela limitada, timeouts por provedor e resultados parciais quando um
-  provedor falha. Cache opcional em memória com limite de entradas e validade.
-- Agrupamento de gravações equivalentes com base em ISRC ou metadados completos.
-  `resolve_with_fallback` tenta resolver fontes. `open_with_fallback` também
-  testa a chegada dos primeiros bytes antes de selecionar a fonte. A seleção
-  segue a ordem do chamador e não troca de fonte no meio da reprodução.
-- O fluxo HTTP entrega os bytes de forma incremental. O player usa um
-  buffer de 32.768 amostras e faz leituras e decodificação fora do callback de
-  áudio. Avançar ou voltar usa HTTP Range quando o servidor oferece suporte.
-  A posição se refere às amostras da faixa, mesmo durante pausas para buffering.
+- Cache de metadados opcional, limitado por número de entradas e validade.
+- Timeouts e concorrência limitados por provedor; falhas parciais em relatórios.
+- Correspondência conservadora por ISRC ou metadados completos, incluindo título,
+  artista, álbum, duração e edição da gravação.
+- `open_with_fallback()` pode verificar a chegada dos primeiros bytes antes de
+  selecionar uma fonte. Não troca de faixa no meio da reprodução.
+- O fluxo HTTP entrega bytes incrementalmente e aceita seeking via HTTP Range
+  quando a fonte oferece suporte. O player usa buffer limitado e decodifica fora
+  do callback de áudio.
 - Decodifica FLAC, MP3, AAC/MP4, ALAC, Vorbis/Ogg, WAV/PCM, AIFF e ADPCM. A
-  qualidade anunciada pelo provedor fica separada do áudio decodificado. O player
-  envia PCM em `f32` para o sistema, que determina a saída final.
-- Faltam Opus, modo bit-perfect, fila contínua, prefetch de faixa,
-  fallback durante a reprodução e integração com a interface do Kazzu.
+  qualidade anunciada pelo provedor fica separada do formato efetivamente lido.
+  O player envia PCM em `f32` para o sistema, que determina a saída final.
+- Ainda faltam Opus, modo bit-perfect, fila contínua, prefetch e fallback durante
+  a faixa; não são declarados como implementados.
 
 ## Verificação
 
@@ -131,24 +150,27 @@ cargo test --manifest-path backend/Cargo.toml --locked
 cargo build --manifest-path backend/Cargo.toml --release --locked
 ```
 
-Os testes remotos ficam fora da suíte padrão porque dependem da rede. Para
-verificar até o fim uma fonte real NetEase, com contagem de amostras e duração:
+Os testes remotos ficam ignorados por padrão. Para verificar uma faixa real do
+NetEase até o fim:
 
 ```sh
 cargo test --manifest-path backend/Cargo.toml --locked --test netease_live -- --ignored --nocapture
 ```
 
-O benchmark usa um WAV sintético estéreo de 30 s a 48 kHz servido por HTTP
-local. Mede a abertura do fluxo, chegada da primeira amostra e vazão de
-decodificação. Em Linux, use `/usr/bin/time -v` no executável produzido por
-`cargo bench --no-run` para medir CPU e pico de RAM do processo. Inclui o
-servidor de teste e a geração do WAV na medição de processo.
+O teste Muzo também é opt-in; requer `MUZO_DATA_API_KEY` e
+`MUZO_DATA_QUERY` e pode usar `--ignored --nocapture`. Os testes padrão usam
+serviços loopback e um fixture FLAC sintético.
+
+O benchmark gera WAV estéreo sintético de 30 s/48 kHz e mede abertura do fluxo,
+primeira amostra e vazão de decodificação. Para CPU e pico de RAM, execute com
+`/usr/bin/time -v` o binário produzido por `cargo bench --no-run`; essa medida
+inclui servidor local de fixture e geração do WAV.
 
 ```sh
 cargo bench --manifest-path backend/Cargo.toml --locked --bench stream_decode
 ```
 
-Uma medição local em release: cerca de 0,63 ms até a primeira amostra, 12,7 ms
-para decodificar 2.880.000 amostras, 31 ms de CPU e 12,2 MiB de pico de RAM.
-Esses números descrevem o cenário local com WAV, sem medir rede externa,
-FLAC ou saída física.
+Em execuções release nesta máquina, a primeira amostra chegou em 0,7–1,0 ms e
+2.880.000 amostras foram decodificadas em 14,8–16,3 ms (1.844–2.032× tempo
+real). Uma medição teve 29 ms de CPU de usuário e pico de RSS de 12,1 MiB. É
+um cenário WAV local e não mede rede externa, FLAC ou saída física.

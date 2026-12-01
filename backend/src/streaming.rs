@@ -47,7 +47,10 @@ impl StreamingClient {
         if !matches!(url.scheme(), "http" | "https") {
             return Err(BackendError::InvalidUrl("only HTTP(S) is supported".into()));
         }
-        let credentialed = stream.headers.iter().any(|(name, _)| is_sensitive(name));
+        let credentialed = stream
+            .headers
+            .iter()
+            .any(|(name, _)| crate::provider::is_sensitive_header(name));
         let client = if credentialed {
             &self.no_redirect_client
         } else {
@@ -59,7 +62,7 @@ impl StreamingClient {
                 .map_err(|e| BackendError::InvalidUrl(e.to_string()))?;
             let mut value = header::HeaderValue::from_str(value)
                 .map_err(|e| BackendError::InvalidUrl(e.to_string()))?;
-            if is_sensitive(name.as_str()) {
+            if crate::provider::is_sensitive_header(name.as_str()) {
                 value.set_sensitive(true);
             }
             request = request.header(name, value);
@@ -95,13 +98,6 @@ impl StreamingClient {
     }
 }
 
-fn is_sensitive(name: &str) -> bool {
-    matches!(
-        name.to_ascii_lowercase().as_str(),
-        "authorization" | "proxy-authorization" | "cookie" | "set-cookie" | "x-api-key"
-    )
-}
-
 fn body(response: Response, max_chunk_bytes: usize) -> AudioBody {
     Box::pin(futures_util::stream::unfold(
         (
@@ -130,4 +126,62 @@ fn body(response: Response, max_chunk_bytes: usize) -> AudioBody {
             }
         },
     ))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use axum::{
+        Router,
+        http::{HeaderMap, StatusCode},
+        response::IntoResponse,
+        routing::get,
+    };
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+
+    #[tokio::test]
+    async fn custom_token_header_disables_redirect_following() {
+        let target_hits = Arc::new(AtomicUsize::new(0));
+        let target = Arc::clone(&target_hits);
+        let app = Router::new()
+            .route(
+                "/redirect",
+                get(|headers: HeaderMap| async move {
+                    assert_eq!(headers.get("x-access-token").unwrap(), "secret");
+                    (StatusCode::FOUND, [("location", "/target")]).into_response()
+                }),
+            )
+            .route(
+                "/target",
+                get(move || {
+                    let target = Arc::clone(&target);
+                    async move {
+                        target.fetch_add(1, Ordering::SeqCst);
+                        "should not receive a credential"
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let descriptor = StreamDescriptor {
+            url: format!("http://{address}/redirect"),
+            headers: vec![("X-Access-Token".into(), "secret".into())],
+            format: None,
+            advertised_quality: None,
+            content_length_bytes: None,
+        };
+        let error = StreamingClient::new()
+            .unwrap()
+            .open(&descriptor, None)
+            .await
+            .err()
+            .expect("credentialed redirect must be refused");
+        assert!(error.to_string().contains("redirect refused"));
+        assert_eq!(target_hits.load(Ordering::SeqCst), 0);
+        server.abort();
+    }
 }

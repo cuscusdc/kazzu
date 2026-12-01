@@ -97,6 +97,64 @@ pub fn same_recording(a: &Track, b: &Track) -> bool {
     }
 }
 
+/// Verifies a provider-declared direct link from a YouTube Music item. Some
+/// source APIs use the same video ID, which is stronger than incomplete
+/// catalogue metadata but still must not contradict title, artists, edition,
+/// ISRC, or duration.
+pub(crate) fn direct_mapping_matches(catalog: &Track, source: &Track) -> bool {
+    if same_recording(catalog, source) {
+        return true;
+    }
+    if catalog.provider != crate::ProviderId::YouTubeMusic
+        || catalog.id != source.id
+        || normalized(&catalog.title).is_empty()
+        || normalized(&catalog.title) != normalized(&source.title)
+    {
+        return false;
+    }
+    if catalog.artists.is_empty() || catalog.artists.len() != source.artists.len() {
+        return false;
+    }
+    let mut left: Vec<_> = catalog
+        .artists
+        .iter()
+        .map(|name| normalized(name))
+        .collect();
+    let mut right: Vec<_> = source.artists.iter().map(|name| normalized(name)).collect();
+    if left.iter().any(String::is_empty) || right.iter().any(String::is_empty) {
+        return false;
+    }
+    left.sort_unstable();
+    right.sort_unstable();
+    if left != right {
+        return false;
+    }
+    if edition_suffix(&catalog.title) != edition_suffix(&source.title)
+        && (edition_suffix(&catalog.title).is_some() || edition_suffix(&source.title).is_some())
+    {
+        return false;
+    }
+    if let (Some(left), Some(right)) = (
+        catalog
+            .isrc
+            .as_deref()
+            .filter(|value| !value.trim().is_empty()),
+        source
+            .isrc
+            .as_deref()
+            .filter(|value| !value.trim().is_empty()),
+    ) && !left.eq_ignore_ascii_case(right)
+    {
+        return false;
+    }
+    if let (Some(left), Some(right)) = (catalog.duration, source.duration)
+        && left.abs_diff(right) > std::time::Duration::from_secs(2)
+    {
+        return false;
+    }
+    true
+}
+
 /// Group equivalent tracks without discarding their provider-specific identifiers.
 pub fn group_equivalent_tracks(tracks: Vec<Track>) -> Vec<Vec<Track>> {
     let mut groups: Vec<Vec<Track>> = Vec::new();
@@ -206,5 +264,26 @@ mod tests {
         let groups = group_equivalent_tracks(tracks);
         assert_eq!(groups.len(), 2);
         assert_eq!(groups[0].len(), 2);
+    }
+
+    #[test]
+    fn direct_video_id_mapping_still_rejects_metadata_conflicts() {
+        let mut catalog = track("Song");
+        catalog.provider = ProviderId::YouTubeMusic;
+        catalog.id = "video-id".into();
+        catalog.album = None;
+        catalog.duration = None;
+        let mut source = catalog.clone();
+        source.provider = ProviderId::MuzoData;
+        assert!(direct_mapping_matches(&catalog, &source));
+
+        source.title = "Song (Live)".into();
+        assert!(!direct_mapping_matches(&catalog, &source));
+        source.title = "Song".into();
+        source.artists = vec!["Another Artist".into()];
+        assert!(!direct_mapping_matches(&catalog, &source));
+        source.artists = catalog.artists.clone();
+        source.id = "different-id".into();
+        assert!(!direct_mapping_matches(&catalog, &source));
     }
 }

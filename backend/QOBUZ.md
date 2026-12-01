@@ -1,14 +1,24 @@
-# Qobuz catalogue provider
+# Qobuz adapter status
 
-`QobuzProvider` is an opt-in adapter for the official Qobuz catalogue API. The
-integrator must obtain an App ID from Qobuz's partner/advertiser program and
-supply it to `QobuzProvider::new(app_id)`. The adapter sends it as `X-App-Id`
-for each request. It does not have a built-in ID, place the ID in URLs, or
-implement Qobuz audio playback. It exposes text search for tracks, albums and
-artists, plus `track_metadata` lookup for a Qobuz track's numeric internal ID.
+`QobuzProvider` is an opt-in catalogue adapter. It exposes text search for
+tracks, albums and artists, plus `track_metadata` lookup for an internal Qobuz
+track ID. The UI should continue to search YouTube Music only; use this adapter
+internally after a YouTube Music result has been selected, and do not expose
+Qobuz identifiers as search results. The current `Provider` trait does not yet
+provide an internal source-matching call, so that integration belongs in the
+engine/source layer.
 
-The provider requires authentication and reports `streaming: false`. It is not
-registered in a default registry; callers explicitly construct and register it.
+The integrator must obtain the Qobuz-issued App ID and pass it to
+`QobuzProvider::new(app_id)`. The adapter sends it as `X-App-Id`; it has no
+built-in ID and never puts it in a URL. This is enough for the existing
+catalogue path, but it is not sufficient to resolve playback. The adapter does
+not accept or persist a user token or App Secret, and does not implement audio
+playback.
+
+The provider reports `streaming: false` and is not registered in a default
+registry; callers explicitly construct and register it. A playback-capable
+integration would also need explicit user authentication and Qobuz's current
+entitlement/session data. Do not infer that a catalogue result is playable.
 Qobuz album IDs are treated as opaque strings (including alphanumeric IDs and
 leading zeros); track and artist IDs are numeric. When Qobuz supplies a track
 version separately, the adapter includes it in the returned title so live,
@@ -31,7 +41,38 @@ of invalid IDs. To run the live contract check after receiving a valid ID, use:
 QOBUZ_APP_ID='<issued App ID>' cargo test --manifest-path backend/Cargo.toml --test qobuz_live -- --ignored
 ```
 
-No successful authenticated live check has been performed yet. A simulated App ID previously returned a credential error, so live validation
-remains pending an App ID issued to Kazzu.
+No successful authenticated live check has been performed yet. A simulated App
+ID previously returned a credential error, so live validation remains pending
+an App ID issued to Kazzu.
 
-References: [Qobuz partner and advertiser information](https://www.qobuz.com/gb-en/page/annonceurs-partenariats) and the [LMS Community Qobuz API consumer](https://github.com/LMS-Community/plugin-Qobuz/blob/master/API.pm), whose HTTP client sends `X-App-Id` and whose catalogue calls use `catalog/search` with `query` and `type` parameters.
+## Playback contract is not implemented
+
+The older `track/getFileUrl` flow is described by community clients and by the
+provided `Anattana-Labs/qobuz-api` reference, but that reference is a separate
+server wrapper and is not proof that the upstream endpoint remains current.
+Recent reports say Qobuz returns HTTP 410 for that endpoint. The reported
+current player flow uses `/file/url` together with `/session/start` and yields
+segmented, encrypted `qbz-1` CMAF data. The available public materials do not
+provide a current official contract for its signing inputs, session lifecycle,
+segment URL construction, key derivation, or per-frame decryption. Implementing
+only URL resolution would therefore not produce playable audio and could
+misrepresent the source quality.
+
+Playback stays disabled until those protocol details can be verified against
+current Qobuz integration documentation or a legitimately provisioned client
+and authorized test fixtures. The exact missing implementation contract is:
+
+1. Qobuz-issued App ID/App Secret pair and a user token obtained through a
+   supported sign-in flow, kept in the user's secure credential store.
+2. Current, supported stream URL and session request/response schemas,
+   including signatures and expiration behavior.
+3. Authorized fixtures or reference vectors for segment addressing,
+   `qbz-1` key derivation/decryption, seeking, and cancellation.
+4. A verified rule mapping requested quality to Qobuz format and reporting
+   actual codec, bit depth, sample rate, and channel count.
+
+The existing `resolve` mock test asserts that this adapter advertises no
+streaming capability and refuses to claim it can play a track. No live playback
+test is possible until the contract and credentials above are available.
+
+References: [Qobuz partner and advertiser information](https://www.qobuz.com/gb-en/page/annonceurs-partenariats), [Qobuz App Guidelines](https://static.qobuz.com/apps/api/Qobuz-AppsGuidelines-V1.0.pdf) (2014; points developers to API integration documentation on GitHub), and [Qobuz API Terms](https://static.qobuz.com/apps/api/QobuzAPI-TermsofUse.pdf) (require Qobuz-issued application ID and secret). The referenced [LMS Community API consumer](https://github.com/LMS-Community/plugin-Qobuz/blob/master/API.pm) sends `X-App-Id` and uses `catalog/search`; it is third-party implementation evidence, not current official documentation. The [Anattana-Labs qobuz-api reference](https://github.com/Anattana-Labs/qobuz-api) describes a wrapper using the legacy URL resolver. Current migration evidence: [cliamp issue #386](https://github.com/bjarneo/cliamp/issues/386), which reports HTTP 410 from `track/getFileUrl` and the observed `/file/url` + `/session/start` encrypted segmented flow. This issue is a community report, not an official Qobuz specification.

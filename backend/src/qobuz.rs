@@ -375,7 +375,8 @@ impl Provider for QobuzProvider {
 
     async fn resolve(&self, _track: &Track, _quality: AudioQuality) -> Result<StreamDescriptor> {
         Err(BackendError::Unavailable(
-            "Qobuz adapter provides official catalogue metadata only".into(),
+            "Qobuz playback is disabled: the current segmented stream protocol is not implemented"
+                .into(),
         ))
     }
 }
@@ -405,7 +406,7 @@ mod tests {
     use super::*;
     use axum::{Json, Router, extract::Query, http::HeaderMap, routing::get};
     use serde_json::json;
-    use std::{collections::HashMap, sync::Arc};
+    use std::collections::HashMap;
 
     fn catalog() -> Router {
         Router::new().route(
@@ -434,47 +435,42 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn qobuz_catalog_works_through_registry_and_supports_id_lookup() {
+    async fn qobuz_catalog_supports_internal_search_and_id_lookup() {
         let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
         let endpoint = format!("http://{}/api.json/0.2", listener.local_addr().unwrap());
         let server = tokio::spawn(async move { axum::serve(listener, catalog()).await.unwrap() });
         let provider = QobuzProvider::with_endpoint("integrator-app-id", endpoint).unwrap();
-        let mut registry = crate::ProviderRegistry::new();
-        registry.register(Arc::new(provider));
-        let report = registry
+        let results = provider
             .search(&SearchQuery {
                 text: "Björk & strings".into(),
                 limit: 1,
             })
-            .await;
-        assert!(report.failures.is_empty(), "{:?}", report.failures);
-        assert_eq!(report.results.tracks.len(), 1);
-        assert_eq!(report.results.tracks[0].title, "Song (Live)");
-        assert_eq!(report.results.albums[0].id, "UPC-00022");
+            .await
+            .unwrap();
+        assert_eq!(results.tracks.len(), 1);
+        assert_eq!(results.tracks[0].title, "Song (Live)");
+        assert_eq!(results.albums[0].id, "UPC-00022");
         assert_eq!(
-            report.results.albums[0].artwork_url.as_deref(),
+            results.albums[0].artwork_url.as_deref(),
             Some("https://img.test/large.jpg")
         );
         assert_eq!(
-            report.results.artists[0].artwork_url.as_deref(),
+            results.artists[0].artwork_url.as_deref(),
             Some("https://img.test/artist.jpg")
         );
-        let provider = registry.provider(ProviderId::Qobuz).unwrap();
-        let metadata = provider
-            .track_metadata(&report.results.tracks[0])
-            .await
-            .unwrap();
+        let metadata = provider.track_metadata(&results.tracks[0]).await.unwrap();
         assert_eq!(
             metadata.artwork_url.as_deref(),
             Some("https://img.test/cover.jpg")
         );
         assert!(!provider.capabilities().streaming);
-        assert!(
+        assert!(matches!(
             provider
                 .resolve(&metadata.track, AudioQuality::Lossless)
-                .await
-                .is_err()
-        );
+                .await,
+            Err(BackendError::Unavailable(message))
+                if message.contains("current segmented stream protocol is not implemented")
+        ));
         server.abort();
     }
 

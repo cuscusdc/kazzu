@@ -6,8 +6,8 @@ use std::{
 };
 
 use kazzu_backend::{
-    AudioPlayer, AudioQuality, BilibiliProvider, PlaybackStatus, Provider, ProviderRegistry,
-    SearchQuery, StreamDescriptor,
+    AudioPlayer, AudioQuality, BilibiliProvider, PlaybackStatus, Provider, ProviderId,
+    ProviderRegistry, SearchQuery, SearchResults, StreamDescriptor,
 };
 use tokio::runtime::Builder;
 
@@ -43,16 +43,26 @@ fn main() -> Result<(), Box<dyn Error>> {
     } else {
         ProviderRegistry::with_internet_archive()?
     };
-    let report = runtime.block_on(registry.search(&SearchQuery::new(query)));
-    for failure in report.failures {
-        eprintln!("{:?}: {}", failure.provider, failure.message);
+    let query = SearchQuery::new(query);
+    let source_ids: &[ProviderId] = if multi_provider {
+        &[ProviderId::InternetArchive, ProviderId::NetEase]
+    } else {
+        &[ProviderId::InternetArchive]
+    };
+    let mut results = SearchResults::default();
+    for id in source_ids {
+        let provider = registry.provider(*id).ok_or("source was not registered")?;
+        match runtime.block_on(provider.search(&query)) {
+            Ok(mut found) => results.tracks.append(&mut found.tracks),
+            Err(error) => eprintln!("{id:?}: {error}"),
+        }
     }
-    if report.results.tracks.is_empty() {
+    if results.tracks.is_empty() {
         return Err("no track results were found".into());
     }
 
     println!("Select a recording:");
-    for (index, track) in report.results.tracks.iter().enumerate() {
+    for (index, track) in results.tracks.iter().enumerate() {
         let artists = if track.artists.is_empty() {
             "Unknown artist".to_owned()
         } else {
@@ -81,7 +91,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             eprintln!("Enter a number from the list.");
             continue;
         };
-        let Some(track) = report.results.tracks.get(index) else {
+        let Some(track) = results.tracks.get(index) else {
             eprintln!("That number is outside the result list.");
             continue;
         };

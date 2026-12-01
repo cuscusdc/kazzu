@@ -22,6 +22,23 @@ pub struct StreamDescriptor {
     pub content_length_bytes: Option<u64>,
 }
 
+pub(crate) fn is_sensitive_header(name: &str) -> bool {
+    let lowercase = name.to_ascii_lowercase();
+    [
+        "authorization",
+        "proxy-authorization",
+        "cookie",
+        "set-cookie",
+        "token",
+        "key",
+        "secret",
+        "credential",
+        "signature",
+    ]
+    .iter()
+    .any(|marker| lowercase.contains(marker))
+}
+
 impl fmt::Debug for StreamDescriptor {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         let url = reqwest::Url::parse(&self.url)
@@ -38,10 +55,7 @@ impl fmt::Debug for StreamDescriptor {
             .headers
             .iter()
             .map(|(name, value)| {
-                let sensitive = matches!(
-                    name.to_ascii_lowercase().as_str(),
-                    "authorization" | "proxy-authorization" | "cookie" | "set-cookie" | "x-api-key"
-                );
+                let sensitive = is_sensitive_header(name);
                 (
                     name,
                     if sensitive {
@@ -73,6 +87,11 @@ pub trait Provider: Send + Sync {
     fn id(&self) -> ProviderId;
     fn capabilities(&self) -> ProviderCapabilities;
     async fn search(&self, query: &SearchQuery) -> Result<SearchResults>;
+    /// Return a source track only when this provider can map the visible
+    /// catalogue item directly to the same recording, without text matching.
+    fn source_for_catalog_track(&self, _catalog_track: &Track) -> Option<Track> {
+        None
+    }
     async fn track_metadata(&self, _track: &Track) -> Result<TrackMetadata> {
         Err(crate::BackendError::Unavailable(
             "track metadata lookup is not supported".into(),
