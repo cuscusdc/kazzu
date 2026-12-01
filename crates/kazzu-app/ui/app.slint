@@ -195,8 +195,8 @@ export component AppWindow inherits Window {
                 full := Rectangle {
                     width: root.rail; height: parent.height;
                     VerticalLayout {
-                        padding: 14px; alignment: center; spacing: 12px;
-                        if root.rail > 110px : Brand { }
+                        padding: 12px; alignment: start; spacing: 8px;
+                        Brand { }
                         Control {
                             width: 44px; height: 44px; circle: true; glyph-size: 20px;
                             icon-only: true; tooltip: ""; tooltip-right: false;
@@ -211,7 +211,7 @@ export component AppWindow inherits Window {
                             accent-rail: Session.page == d.page;
                             clicked => { Session.go(d.page); }
                         }
-                        Label { height: 31px; text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
+                        Label { text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
                         ScrollView {
                             vertical-stretch: 1;
                             width: parent.width;
@@ -221,7 +221,7 @@ export component AppWindow inherits Window {
                             content-height: pins.preferred-height;
                             pins := VerticalLayout {
                                 width: parent.width;
-                                spacing: 5px;
+                                spacing: 8px;
                                 for p[i] in Catalog.all-playlists : EntryRow {
                                     stagger-index: i;
                                     title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone;
