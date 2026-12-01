@@ -480,7 +480,7 @@ mod tests {
         let provider =
             QobuzProvider::with_endpoint("integrator-app-id", "http://localhost").unwrap();
         let mut track = Track {
-            provider: ProviderId::Deezer,
+            provider: ProviderId::Tidal,
             id: "17".into(),
             title: "Song".into(),
             artists: vec![],

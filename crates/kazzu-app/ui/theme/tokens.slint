@@ -30,21 +30,21 @@ export global Theme {
     out property <color> focus: dark ? #ff855c : #cc2c05;   // anel de foco, 2 px
     out property <color> error: dark ? #f97770 : #b7191c;   // erro, sempre com ícone e texto
     out property <color> success: dark ? #68ca80 : #146d34;   // confirmação pontual
-    out property <color> bubble: dark ? #595b5f : #fcfdfe;   // bolha opaca do item ativo dentro do vidro (aba, segmento)
+    out property <color> bubble: dark ? #ffffff2b : #ffffffd9;   // bolha opaca do item ativo dentro do vidro (aba, segmento)
     out property <color> primary: dark ? #f2f3f6 : #0f1217;   // botão principal preenchido (= ink)
     out property <color> primary-ink: dark ? #0a0b0e : #fbfcfd;   // texto do botão principal
 
-    // ---- vidro ----
-    out property <color> glass-tint: dark ? #343539bd : #fbfcfd8a;   // cromo: barra, busca, mini-player, cabeçalho recolhido, botões sobre capa
-    out property <color> glass-tint-sheet: dark ? #313336c2 : #f9fafb9e;   // folhas (menu, playlists)
+    // ---- vidro líquido (Liquid Glass) ----
+    out property <color> glass-tint: dark ? #1d20266e : #ffffff6b;   // cromo translúcido cristalino
+    out property <color> glass-tint-sheet: dark ? #1b1e248a : #f9fafb8c;   // folhas (menu, playlists)
     out property <color> glass-solid: dark ? #16171a : #fcfdfe;   // Reduzir transparência e renderer sem desfoque
-    out property <color> glass-edge-hi: dark ? #ffffff75 : #ffffffe6;   // fio de luz, topo
-    out property <color> glass-edge-lo: dark ? #ffffff1a : #0f121714;   // fio de luz, base
-    out property <color> glass-sheen: dark ? #ffffff24 : #ffffff8c;   // brilho no terço superior (some no meio)
-    out property <color> glass-shadow: dark ? #00000180 : #0f121729;   // sombra do painel
-    out property <length> glass-blur: 32px;
-    out property <length> glass-blur-sheet: 40px;
-    out property <length> glass-blur-console: 24px;
+    out property <color> glass-edge-hi: dark ? #ffffffad : #ffffffff;   // fio de luz especular, topo
+    out property <color> glass-edge-lo: dark ? #ffffff24 : #0f12171a;   // fio de luz, meio/base
+    out property <color> glass-sheen: dark ? #ffffff3d : #ffffffbd;   // brilho líquido superior
+    out property <color> glass-shadow: dark ? #00000199 : #0f12172e;   // sombra difusa do painel
+    out property <length> glass-blur: 44px;
+    out property <length> glass-blur-sheet: 56px;
+    out property <length> glass-blur-console: 36px;
 
     // ---- sobre capas e no player (igual nos dois temas) ----
     out property <color> media-ink: #f9fafc;

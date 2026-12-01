@@ -22,6 +22,8 @@ kazzu-core = { path = "../kazzu-core" }
 kazzu-audio = { path = "../kazzu-audio" }
 kazzu-library = { path = "../kazzu-library" }
 kazzu-ytm = { path = "../kazzu-ytm" }
+kazzu-backend = { path = "../../backend" }
+tokio = { version = "1", features = ["rt-multi-thread"] }
 
 crossbeam-channel = "0.5"
 directories = "6"

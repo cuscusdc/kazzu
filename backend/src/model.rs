@@ -9,11 +9,9 @@ pub enum ProviderId {
     Spotify,
     Tidal,
     Qobuz,
-    Deezer,
     AmazonMusic,
     AppleMusic,
     NetEase,
-    QqMusic,
     KuGou,
     Kuwo,
     Migu,
@@ -26,16 +24,14 @@ pub enum ProviderId {
 
 impl ProviderId {
     /// Every provider slot currently tracked by the standalone backend.
-    pub const ALL: [Self; 17] = [
+    pub const ALL: [Self; 15] = [
         Self::InternetArchive,
         Self::Spotify,
         Self::Tidal,
         Self::Qobuz,
-        Self::Deezer,
         Self::AmazonMusic,
         Self::AppleMusic,
         Self::NetEase,
-        Self::QqMusic,
         Self::KuGou,
         Self::Kuwo,
         Self::Migu,

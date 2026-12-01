@@ -179,7 +179,7 @@ mod tests {
     use std::time::Duration;
     fn track(title: &str) -> Track {
         Track {
-            provider: ProviderId::Deezer,
+            provider: ProviderId::NetEase,
             id: "1".into(),
             title: title.into(),
             artists: vec!["Artist".into()],

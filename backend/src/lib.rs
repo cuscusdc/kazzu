@@ -3,7 +3,6 @@
 
 mod bilibili;
 mod cache;
-mod deezer;
 mod error;
 mod flac;
 mod internet_archive;
@@ -16,7 +15,6 @@ mod playback;
 mod provider;
 mod qobuz;
 mod qobuz_mirror;
-mod qq_music;
 mod registry;
 mod spotify_soloist;
 mod streaming;
@@ -25,7 +23,6 @@ mod ytmusic;
 
 pub use bilibili::BilibiliProvider;
 pub use cache::MetadataCache;
-pub use deezer::DeezerProvider;
 pub use error::{BackendError, Result};
 pub use internet_archive::InternetArchiveProvider;
 pub use matching::{group_equivalent_tracks, same_recording};
@@ -39,7 +36,6 @@ pub use playback::{AudioPlayer, PlaybackStatus, decode_stream};
 pub use provider::{Provider, ProviderCapabilities, StreamDescriptor, TrackMetadata};
 pub use qobuz::QobuzProvider;
 pub use qobuz_mirror::QobuzMirrorProvider;
-pub use qq_music::QqMusicProvider;
 pub use registry::{
     OpenedStream, ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport,
     SourceLookupReport, TrackSources, YouTubeMusicSearchReport,

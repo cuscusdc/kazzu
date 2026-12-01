@@ -40,14 +40,19 @@ export component Glass inherits Rectangle {
     background: !Theme.glass-on ? Theme.glass-solid : sheet ? Theme.glass-tint-sheet : Theme.glass-tint;
     backdrop-blur: !Theme.glass-on ? 0px : sheet ? Theme.glass-blur-sheet : Theme.glass-blur;
     border-width: 1px;
-    border-color: Theme.glass-on ? @linear-gradient(180deg, Theme.glass-edge-hi 0%, Theme.glass-edge-lo 42%, Theme.glass-edge-lo 100%) : @linear-gradient(180deg, Theme.rule 0%, Theme.rule 100%);
-    drop-shadow-blur: shadow ? 32px : 0px;
-    drop-shadow-offset-y: 12px;
+    border-color: Theme.glass-on ? @linear-gradient(180deg, Theme.glass-edge-hi 0%, Theme.glass-edge-lo 34%, Theme.glass-edge-lo 84%, Theme.glass-edge-hi.with-alpha(0.32) 100%) : @linear-gradient(180deg, Theme.rule 0%, Theme.rule 100%);
+    drop-shadow-blur: shadow ? 36px : 0px;
+    drop-shadow-offset-y: 14px;
     drop-shadow-color: Theme.glass-shadow;
     if Theme.glass-on : Rectangle {
         y: 0;
-        height: min(parent.height * 0.46, 120px);
-        background: @linear-gradient(180deg, Theme.glass-sheen 0%, Theme.glass-sheen.with-alpha(0) 100%);
+        height: min(parent.height * 0.44, 110px);
+        background: @linear-gradient(180deg, Theme.glass-sheen 0%, Theme.glass-sheen.with-alpha(0.18) 38%, Theme.glass-sheen.with-alpha(0) 100%);
+    }
+    if Theme.glass-on : Rectangle {
+        y: parent.height - min(parent.height * 0.18, 28px);
+        height: min(parent.height * 0.18, 28px);
+        background: @linear-gradient(180deg, Theme.glass-sheen.with-alpha(0) 0%, Theme.glass-sheen.with-alpha(0.22) 100%);
     }
     @children
 }
@@ -60,7 +65,12 @@ export component MediaGlass inherits Rectangle {
     background: Theme.glass-on ? Theme.media-plate : Theme.media-console;
     backdrop-blur: Theme.glass-on ? Theme.glass-blur : 0px;
     border-width: 1px;
-    border-color: @linear-gradient(180deg, Theme.media-edge-hi 0%, Theme.media-edge-lo 50%, Theme.media-edge-lo 100%);
+    border-color: @linear-gradient(180deg, Theme.media-edge-hi 0%, Theme.media-edge-lo 40%, Theme.media-edge-lo 85%, Theme.media-edge-hi.with-alpha(0.35) 100%);
+    if Theme.glass-on : Rectangle {
+        y: 0;
+        height: parent.height * 0.45;
+        background: @linear-gradient(180deg, #ffffff28 0%, #ffffff00 100%);
+    }
     @children
 }
 

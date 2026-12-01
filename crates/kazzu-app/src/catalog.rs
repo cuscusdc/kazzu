@@ -99,14 +99,160 @@ impl Providers {
 // YouTube Music
 // ---------------------------------------------------------------------------------------------
 
+struct BackendResolver {
+    rt: tokio::runtime::Runtime,
+    registry: kazzu_backend::ProviderRegistry,
+}
+
+impl BackendResolver {
+    fn open() -> std::result::Result<Self, String> {
+        let rt = tokio::runtime::Builder::new_multi_thread()
+            .worker_threads(2)
+            .enable_all()
+            .build()
+            .map_err(|e| format!("falha ao iniciar runtime do backend: {e}"))?;
+        let registry = rt
+            .block_on(async {
+                let mut registry = kazzu_backend::ProviderRegistry::with_public_streams()?;
+                if let Ok(url) = std::env::var("KAZZU_TIDAL_GATEWAY_URL")
+                    && !url.trim().is_empty()
+                {
+                    registry.register_tidal_hifi_gateway(&url)?;
+                }
+                if let Ok(key) = std::env::var("MUZO_DATA_API_KEY")
+                    && !key.trim().is_empty()
+                {
+                    registry.register(Arc::new(kazzu_backend::MuzoDataProvider::new(key)?));
+                }
+                if let (Ok(base), Ok(key)) = (
+                    std::env::var("KAZZU_QOBUZ_MIRROR_URL"),
+                    std::env::var("KAZZU_QOBUZ_MIRROR_KEY"),
+                ) && !base.trim().is_empty()
+                    && !key.trim().is_empty()
+                {
+                    registry.register(Arc::new(kazzu_backend::QobuzMirrorProvider::new(base, key)?));
+                }
+                Ok::<_, kazzu_backend::BackendError>(registry)
+            })
+            .map_err(|e| e.to_string())?;
+        Ok(Self { rt, registry })
+    }
+
+    fn resolve(&self, track: &Track, video_id: &str, quality: StreamQuality) -> CatResult<Resolved> {
+        let backend_track = kazzu_backend::Track {
+            provider: kazzu_backend::ProviderId::YouTubeMusic,
+            id: video_id.to_owned(),
+            title: track.title.clone(),
+            artists: track.artists.iter().map(|a| a.name.clone()).collect(),
+            album: track.album.as_ref().map(|a| a.title.clone()),
+            isrc: None,
+            duration: track.duration,
+            format: None,
+            license_url: None,
+        };
+        let backend_quality = match quality {
+            StreamQuality::Original => kazzu_backend::AudioQuality::Original,
+            StreamQuality::Lossless => kazzu_backend::AudioQuality::Lossless,
+            StreamQuality::High => kazzu_backend::AudioQuality::High,
+            StreamQuality::Low => kazzu_backend::AudioQuality::Low,
+        };
+        let (source_track, descriptor) = self.rt.block_on(async {
+            let lookup = self.registry.sources_for(&backend_track).await;
+            if lookup.sources.is_empty() {
+                let detail = lookup
+                    .failures
+                    .into_iter()
+                    .map(|f| format!("{:?}: {}", f.provider, f.message))
+                    .collect::<Vec<_>>()
+                    .join("; ");
+                return Err(if detail.is_empty() {
+                    YtmError::NotFound(
+                        "nenhuma fonte equivalente encontrada nos provedores do backend".into(),
+                    )
+                } else {
+                    YtmError::NotFound(format!(
+                        "nenhuma fonte equivalente encontrada ({detail})"
+                    ))
+                });
+            }
+            let mut last_err = None;
+            for candidate in &lookup.sources {
+                match self
+                    .registry
+                    .resolve_with_fallback(
+                        &backend_track,
+                        std::slice::from_ref(candidate),
+                        backend_quality.clone(),
+                    )
+                    .await
+                {
+                    Ok(desc) => return Ok((candidate.clone(), desc)),
+                    Err(err) => last_err = Some(err),
+                }
+            }
+            Err(YtmError::NotFound(
+                last_err
+                    .map(|e| e.to_string())
+                    .unwrap_or_else(|| "nenhuma fonte equivalente pôde ser resolvida".into()),
+            ))
+        })?;
+
+        let format = descriptor.format.as_ref().map(map_audio_format);
+        let mut out_track = track.clone();
+        if let Some(fmt) = format.clone() {
+            out_track.format = Some(fmt);
+        }
+        let quality_label = format
+            .as_ref()
+            .map(crate::format::quality_label)
+            .or_else(|| descriptor.advertised_quality.clone())
+            .unwrap_or_else(|| format!("{:?}", source_track.provider));
+
+        Ok(Resolved {
+            source: StreamSource::Url {
+                url: descriptor.url,
+                headers: descriptor.headers,
+                format,
+            },
+            track: out_track,
+            quality_label,
+        })
+    }
+}
+
+fn map_audio_format(fmt: &kazzu_backend::AudioFormat) -> kazzu_core::AudioFormat {
+    let codec = match fmt.codec.to_ascii_lowercase().as_str() {
+        "flac" => kazzu_core::Codec::Flac,
+        "alac" => kazzu_core::Codec::Alac,
+        "pcm" | "wav" | "aiff" => kazzu_core::Codec::Pcm,
+        "mp3" => kazzu_core::Codec::Mp3,
+        "aac" | "m4a" | "mp4" => kazzu_core::Codec::Aac,
+        "vorbis" | "ogg" => kazzu_core::Codec::Vorbis,
+        "opus" => kazzu_core::Codec::Opus,
+        other => kazzu_core::Codec::Other(other.to_owned()),
+    };
+    kazzu_core::AudioFormat {
+        codec,
+        sample_rate: fmt.sample_rate_hz,
+        bit_depth: fmt.bit_depth,
+        channels: fmt.channels,
+        bitrate_kbps: fmt.bitrate_kbps,
+    }
+}
+
 pub struct YtmCatalog {
     yt: YtMusic,
+    backend: BackendResolver,
 }
 
 impl YtmCatalog {
     /// Cache de metadados e biblioteca (curtidas) ficam em `data_dir`; o idioma vem do sistema.
     pub fn open(data_dir: &Path) -> CatResult<Self> {
-        Ok(Self { yt: YtMusic::new(Config::with_data_dir(data_dir))? })
+        let backend = BackendResolver::open().map_err(YtmError::NotFound)?;
+        Ok(Self {
+            yt: YtMusic::new(Config::with_data_dir(data_dir))?,
+            backend,
+        })
     }
 }
 
@@ -172,10 +318,7 @@ impl Catalog for YtmCatalog {
 
     fn resolve(&self, track: &Track, quality: StreamQuality) -> CatResult<Resolved> {
         let id = kazzu_ytm::video_id_of(track).map_err(|e| YtmError::NotFound(e.to_string()))?;
-        let stream = self.yt.client().resolve(id, quality)?;
-        let mut track = track.clone();
-        stream.fill_track(&mut track);
-        Ok(Resolved { source: stream.to_stream_source(), quality_label: crate::format::quality_label(&stream.format), track })
+        self.backend.resolve(track, id, quality)
     }
 
     fn invalidate(&self, track: &Track) {

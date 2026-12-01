@@ -98,7 +98,7 @@ mod tests {
         let c = MetadataCache::new(1, Duration::from_secs(1));
         let mut report = SearchReport::default();
         report.failures.push(crate::ProviderFailure {
-            provider: crate::ProviderId::Deezer,
+            provider: crate::ProviderId::NetEase,
             message: "offline".into(),
         });
         c.insert(1, q.clone(), report);

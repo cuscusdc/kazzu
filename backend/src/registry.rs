@@ -16,8 +16,8 @@ use futures_util::stream::{self, StreamExt};
 use tokio::time::timeout;
 
 use crate::{
-    DeezerProvider, InternetArchiveProvider, NetEaseProvider, Provider, ProviderId,
-    QqMusicProvider, Result, SearchQuery, SearchResults, YouTubeMusicProvider,
+    InternetArchiveProvider, NetEaseProvider, Provider, ProviderId, Result, SearchQuery,
+    SearchResults, YouTubeMusicProvider,
 };
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,12 +107,9 @@ impl ProviderRegistry {
         Ok(registry)
     }
 
-    /// Includes experimental catalogue searches for Deezer and QQ Music.
+    /// Creates a registry with the verified public Internet Archive catalogue.
     pub fn with_public_catalogs() -> Result<Self> {
-        let mut registry = Self::with_internet_archive()?;
-        registry.register(Arc::new(DeezerProvider::new()?));
-        registry.register(Arc::new(QqMusicProvider::new()?));
-        Ok(registry)
+        Self::with_internet_archive()
     }
 
     /// Internet Archive and experimental public source adapters for publicly
@@ -476,9 +473,7 @@ fn source_priority(provider: ProviderId) -> u8 {
         ProviderId::Qobuz => 1,
         ProviderId::AmazonMusic => 2,
         ProviderId::AppleMusic => 3,
-        ProviderId::Deezer => 4,
         ProviderId::NetEase => 5,
-        ProviderId::QqMusic => 6,
         ProviderId::KuGou => 7,
         ProviderId::Kuwo => 8,
         ProviderId::Migu => 9,
@@ -652,9 +647,9 @@ mod tests {
             streaming: true,
         }));
         registry.register(Arc::new(SearchProvider {
-            id: ProviderId::Deezer,
+            id: ProviderId::Qobuz,
             results: SearchResults {
-                tracks: vec![catalog_track(ProviderId::Deezer, "catalog-only-id", "Song")],
+                tracks: vec![catalog_track(ProviderId::Qobuz, "catalog-only-id", "Song")],
                 ..Default::default()
             },
             streaming: false,
@@ -880,7 +875,7 @@ mod tests {
     async fn fallback_only_accepts_matching_recordings() {
         let mut registry = ProviderRegistry::new();
         registry.register(Arc::new(FakeProvider {
-            id: ProviderId::Deezer,
+            id: ProviderId::Qobuz,
             url: None,
         }));
         registry.register(Arc::new(FakeProvider {
@@ -888,7 +883,7 @@ mod tests {
             url: Some("https://example.org/audio".into()),
         }));
         let original = crate::Track {
-            provider: ProviderId::Deezer,
+            provider: ProviderId::Qobuz,
             id: "1".into(),
             title: "Song".into(),
             artists: vec!["Artist".into()],

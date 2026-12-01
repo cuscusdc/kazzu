@@ -68,8 +68,6 @@ fontes de todos os resultados, mas não é necessário para a tela de busca.
 | Internet Archive | Busca interna e fonte de playback progressivo. | Fonte pública incluída no builder; disponibilidade e formato variam por item. |
 | Muzo Data | Fonte de playback FLAC ligada diretamente ao ID interno do YouTube Music. | Experimental, opt-in e último fallback. Requer chave API; probe real observado como 16-bit/44,1 kHz. O serviço não informa processamento anterior ao FLAC. |
 | Qobuz | O adaptador de mirror procura a gravação selecionada e resolve FLAC. O adaptador de catálogo usa um App ID separado. | Experimental. A reprodução requer a URL HTTPS de um mirror compatível e uma chave para usá-lo. [Configuração e testes](QOBUZ.md). |
-| Deezer | Catálogo interno de faixas, álbuns e artistas. | Busca real verificada, sem fonte de áudio implementada. |
-| QQ Music | Catálogo interno de faixas. | Busca real verificada, sem resolução de áudio validada. |
 | Spotify Soloist | Controle do processo local, eventos, fila, metadados e comandos do player. | Não fornece um `StreamDescriptor`: o próprio Soloist toca o áudio fora do decoder do Kazzu e requer instalação/processo local. |
 | Bilibili | Consulta de metadados e resolução de áudio por ID interno. | Reprodução progressiva de uma faixa foi decodificada até o fim; sem busca por texto para correspondência no fluxo do app. |
 | Amazon Music, Apple Music, KuGou, Kuwo, Migu e JOOX | Slots reservados na interface comum. | Desabilitados até que exista integração de busca interna e reprodução verificável. |
@@ -153,7 +151,7 @@ O adaptador de catálogo Qobuz e o adaptador de reprodução por mirror ocupam
 o mesmo identificador no registro. Para reproduzir, registre o mirror.
 O catálogo visível do app continua no YouTube Music.
 
-Deezer, QQ Music, Qobuz, NetEase, Internet Archive e TIDAL não são misturados
+Qobuz, NetEase, Internet Archive e TIDAL não são misturados
 na resposta de catálogo mostrada ao usuário. Seus IDs só entram no estado interno
 de candidatos para fontes ou metadados.
 
