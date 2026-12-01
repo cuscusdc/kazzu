@@ -262,37 +262,22 @@ export component AppWindow inherits Window {
                     width: 20px; height: 20px;
                     source: @image-url("assets/mark.svg"); colorize: Theme.text;
                 }
+                Control {
+                    x: (parent.width - 38px) / 2; y: 48px; width: 38px; height: 38px;
+                    icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
+                    accent-active-icon: true;
+                    label: "Expandir menu"; icon: @image-url("assets/chev.svg");
+                    clicked => { Session.collapsed = false; }
+                }
                 for d[i] in root.destinations : Control {
                     visible: d.page != Page.explore || Session.show-explore;
                     x: (parent.width - 38px) / 2;
-                    y: 72px + (d.page == Page.library && !Session.show-explore ? 1 : i) * 46px;
+                    y: 106px + (d.page == Page.library && !Session.show-explore ? 1 : i) * 46px;
                     width: 38px; height: 38px;
                     icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
                     accent-active-icon: true;
                     label: d.title; icon: d.icon; active: Session.page == d.page;
                     clicked => { Session.go(d.page); }
-                }
-                Control {
-                    x: (parent.width - 38px) / 2; y: parent.height - 150px; width: 38px; height: 38px;
-                    icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
-                    accent-active-icon: true;
-                    label: "Configurações"; icon: @image-url("assets/settings.svg");
-                    active: Session.page == Page.settings;
-                    clicked => { Session.go(Page.settings); }
-                }
-                Control {
-                    x: (parent.width - 38px) / 2; y: parent.height - 96px; width: 38px; height: 38px;
-                    icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
-                    accent-active-icon: true;
-                    label: "Perfil"; icon: @image-url("assets/user.svg");
-                    clicked => { Session.sheet = Sheet.profile; }
-                }
-                Control {
-                    x: (parent.width - 38px) / 2; y: parent.height - 44px; width: 38px; height: 38px;
-                    icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
-                    accent-active-icon: true;
-                    label: "Expandir menu"; icon: @image-url("assets/chev.svg");
-                    clicked => { Session.collapsed = false; }
                 }
             }
         }
