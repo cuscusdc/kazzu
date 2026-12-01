@@ -195,10 +195,10 @@ export component AppWindow inherits Window {
                 full := Rectangle {
                     width: root.rail; height: parent.height;
                     VerticalLayout {
-                        padding: 12px; alignment: start; spacing: 8px;
+                        padding: 10px; alignment: start; spacing: 6px;
                         Brand { }
                         Control {
-                            width: 44px; height: 44px; circle: true; glyph-size: 20px;
+                            width: 40px; height: 40px; circle: true; glyph-size: 18px;
                             icon-only: true; tooltip: ""; tooltip-right: false;
                             label: "Recolher menu"; icon: @image-url("assets/chev.svg");
                             active: false; accent-active-icon: true;
@@ -206,25 +206,38 @@ export component AppWindow inherits Window {
                         }
                         for d[i] in root.destinations : Control {
                             visible: d.page != Page.explore || Session.show-explore;
-                            height: 44px; leading: true; label: d.title; icon: d.icon;
+                            height: 40px; leading: true; label: d.title; icon: d.icon;
                             active: Session.page == d.page; icon-only: false;
+                            mark-active: false;
                             accent-rail: Session.page == d.page;
                             clicked => { Session.go(d.page); }
                         }
-                        Label { text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
                         ScrollView {
                             vertical-stretch: 1;
                             width: parent.width;
                             vertical-scrollbar-policy: always-off;
                             horizontal-scrollbar-policy: always-off;
                             content-width: self.width;
-                            content-height: pins.preferred-height;
-                            pins := VerticalLayout {
+                            content-height: playlist-content.preferred-height;
+                            playlist-content := VerticalLayout {
                                 width: parent.width;
-                                spacing: 8px;
+                                spacing: 10px;
+                                Label { text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; }
+                                for p[i] in Catalog.playlists : EntryRow {
+                                    stagger-index: i;
+                                    title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone; flat: true;
+                                    clicked => { Session.open-playlist(p.title); }
+                                }
+                                Label { text: "SUAS PLAYLISTS"; color: Theme.text-3; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Control { width: 32px; height: 32px; circle: true; icon-only: true; icon: @image-url("assets/plus.svg"); label: "Criar playlist"; clicked => { } }
+                                    Control { width: 32px; height: 32px; circle: true; icon-only: true; icon: @image-url("assets/search.svg"); label: "Pesquisar"; clicked => { } }
+                                    Control { width: 32px; height: 32px; circle: true; icon-only: true; icon: @image-url("assets/chev.svg"); label: "Ordenar"; clicked => { } }
+                                }
                                 for p[i] in Catalog.all-playlists : EntryRow {
                                     stagger-index: i;
-                                    title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone;
+                                    title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone; flat: true;
                                     clicked => { Session.open-playlist(p.title); }
                                 }
                             }
