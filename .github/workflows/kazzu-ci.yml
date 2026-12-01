@@ -18,6 +18,7 @@ jobs:
         with:
           toolchain: stable
           components: rustfmt, clippy
+          rustflags: ""
 
       - name: Instalar dependências do sistema (Slint)
         run: |
