@@ -1,6 +1,9 @@
 name: standalone-release
 
 on:
+  push:
+    tags:
+      - "v*-standalone"
   workflow_dispatch:
     inputs:
       release_tag:
@@ -13,7 +16,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: standalone-release-${{ inputs.release_tag }}
+  group: standalone-release-${{ github.ref }}
   cancel-in-progress: false
 
 env:
@@ -26,8 +29,6 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: feat/standalone-backend
 
       - uses: dtolnay/rust-toolchain@stable
 
@@ -42,7 +43,7 @@ jobs:
       - name: Package Linux binary
         shell: bash
         env:
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           mkdir -p dist
           name="kazzu-${RELEASE_TAG}-linux-x86_64"
@@ -54,7 +55,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          RELEASE_TAG: ${{ inputs.release_tag }}
+          RELEASE_TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release upload "$RELEASE_TAG" dist/* --clobber
