@@ -75,6 +75,7 @@ export component Control inherits HoverLift {
     in property <bool> tooltip-right;
     in property <bool> accent-active-icon;
     in property <bool> light-icons;
+    in property <angle> icon-rotation: 0deg;
     in property <color> circle-active-fill: Theme.accent.with-alpha(0.18);
     callback clicked();
     min-height: 36px;
@@ -100,7 +101,9 @@ export component Control inherits HoverLift {
     accessible-action-default => { if root.enabled { root.clicked(); } }
     if root.icon-only : Image {
         transform-scale: Theme.motion-enabled && tap.pressed ? 0.89 : 1;
+        transform-rotation: root.icon-rotation;
         animate transform-scale { duration: tap.pressed ? Theme.motion-fast : Theme.motion-medium; easing: MotionCurve.spring; }
+        animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
         x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
         width: root.glyph-size; height: root.glyph-size;
         source: root.icon; colorize: root.filled ? Theme.on-accent : root.light-icons ? #ffffff : root.active && (root.tint-only || root.accent-active-icon) ? Theme.accent : Theme.text;
@@ -113,7 +116,12 @@ export component Control inherits HoverLift {
         spacing: 8px;
         if !root.icon-only && root.icon.width > 0 : Rectangle {
             width: root.glyph-size;
-            Image { source: root.icon; width: root.glyph-size; height: root.glyph-size; colorize: root.filled ? Theme.on-accent : Theme.text; }
+            Image {
+                source: root.icon; width: root.glyph-size; height: root.glyph-size;
+                colorize: root.filled ? Theme.on-accent : Theme.text;
+                transform-rotation: root.icon-rotation;
+                animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
+            }
         }
         if !root.icon-only : Label {
             text: root.label;

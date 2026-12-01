@@ -133,6 +133,7 @@ export component Sidebar inherits Rectangle {
         tooltip-right: !root.expanded;
         label: Session.collapsed ? "Expandir menu" : "Recolher menu";
         icon: @image-url("assets/chev.svg");
+        icon-rotation: root.expanded ? 180deg : 0deg;
         active: false; accent-active-icon: true;
         clicked => { Session.collapsed = !Session.collapsed; }
     }
