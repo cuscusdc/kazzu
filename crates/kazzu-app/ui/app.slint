@@ -89,9 +89,9 @@ export component AppWindow inherits Window {
     animate player-reveal { duration: Theme.motion-slow; easing: Session.expanded ? MotionCurve.enter : MotionCurve.response; }
     animate message-reveal { duration: Theme.motion-medium; easing: MotionCurve.response; }
     private property <float> collapse: !self.wide ? 0 : (Session.collapsed || root.preview-collapsed) ? 1 : 0;
-    animate collapse { duration: root.preview-collapsed ? 0ms : Theme.motion-slow; easing: MotionCurve.enter; }
-    private property <length> rail: !self.wide ? 0px : Theme.rail-w - (Theme.rail-w - 88px) * root.collapse;
-    private property <length> capsule-w: Theme.rail-w - (Theme.rail-w - 64px) * root.collapse;
+    animate collapse { duration: root.preview-collapsed ? 0ms : 250ms; easing: MotionCurve.enter; }
+    private property <length> rail: !self.wide ? 0px : Theme.rail-w - (Theme.rail-w - 56px) * root.collapse;
+    private property <length> capsule-w: 56px;
     private property <length> top: self.safe-area-insets.top;
     private property <length> bottom: self.safe-area-insets.bottom;
     private property <length> left: self.safe-area-insets.left;
@@ -178,11 +178,14 @@ export component AppWindow inherits Window {
         }
         if root.wide : Glass {
             x: root.left + 12px * root.collapse; y: root.top + 12px * root.collapse;
-            width: root.capsule-w; height: parent.height - root.top - root.bottom - 24px * root.collapse;
+            width: root.rail; height: parent.height - root.top - root.bottom - 24px * root.collapse;
             border-radius: 30px * root.collapse;
             border-width: 1px * root.collapse;
             border-color: Theme.line.with-alpha(0.3);
             background: Theme.card.with-alpha(0.86 - 0.24 * root.collapse);
+            drop-shadow-blur: root.collapse > 0 ? 0px : 16px;
+            drop-shadow-offset-y: root.collapse > 0 ? 0px : 6px;
+            drop-shadow-color: root.collapse > 0 ? transparent : #00000038;
             if root.collapse < 0.999 : Rectangle {
                 x: 0px; y: 0px;
                 width: parent.width; height: parent.height;
@@ -235,51 +238,64 @@ export component AppWindow inherits Window {
                     }
                 }
             }
-            if root.collapse > 0.001 : Rectangle {
-                x: 0px; y: 0px;
-                width: parent.width; height: parent.height;
-                opacity: root.collapse;
-                Image {
-                    x: (parent.width - 28px) / 2; y: 16px;
-                    width: 28px; height: 28px;
-                    source: @image-url("assets/mark.svg"); colorize: Theme.accent;
-                }
-                Control {
-                    x: (parent.width - 40px) / 2; y: 52px; width: 40px; height: 40px;
-                    icon-only: true; circle: true; tooltip-right: true;
-                    label: "Expandir menu"; icon: @image-url("assets/chev.svg");
-                    clicked => { Session.collapsed = false; }
-                }
-                Rectangle {
-                    x: (parent.width - 24px) / 2; y: 102px;
-                    width: 24px; height: 1px; background: Theme.line.with-alpha(0.5);
-                }
-                for d[i] in root.destinations : Control {
-                    visible: d.page != Page.explore || Session.show-explore;
-                    x: (parent.width - 44px) / 2;
-                    y: 118px + (d.page == Page.library && !Session.show-explore ? 1 : i) * 50px;
-                    width: 44px; height: 44px;
-                    icon-only: true; circle: true; tooltip-right: true; accent-active-icon: true;
-                    label: d.title; icon: d.icon; active: Session.page == d.page;
-                    clicked => { Session.go(d.page); }
-                }
-                Rectangle {
-                    x: (parent.width - 24px) / 2; y: parent.height - 118px;
-                    width: 24px; height: 1px; background: Theme.line.with-alpha(0.5);
-                }
-                Control {
-                    x: (parent.width - 44px) / 2; y: parent.height - 106px; width: 44px; height: 44px;
-                    icon-only: true; circle: true; tooltip-right: true; accent-active-icon: true;
-                    label: "Configurações"; icon: @image-url("assets/settings.svg");
-                    active: Session.page == Page.settings;
-                    clicked => { Session.go(Page.settings); }
-                }
-                Control {
-                    x: (parent.width - 44px) / 2; y: parent.height - 56px; width: 44px; height: 44px;
-                    filled: true; circle: true; tooltip: "Perfil"; tooltip-right: true;
-                    label: "C";
-                    clicked => { Session.sheet = Sheet.profile; }
-                }
+        }
+        if root.wide && root.collapse > 0.001 : Rectangle {
+            x: 0px; y: 0px; width: parent.width; height: parent.height;
+            background: #000000; opacity: root.collapse; z: -102;
+        }
+        if root.wide && root.collapse > 0.001 : Rectangle {
+            x: root.left + root.rail; y: root.top;
+            width: max(0px, parent.width - self.x - root.right);
+            height: max(0px, parent.height - root.top - root.bottom);
+            border-top-left-radius: 24px * root.collapse;
+            border-bottom-left-radius: 24px * root.collapse;
+            background: Theme.bg;
+            opacity: root.collapse;
+            z: -101;
+        }
+        if root.wide && root.collapse > 0.001 : Rectangle {
+            x: root.left; y: root.top;
+            width: root.capsule-w; height: parent.height - root.top - root.bottom;
+            border-top-left-radius: 24px;
+            border-bottom-left-radius: 24px;
+            background: #000000;
+            opacity: root.collapse;
+            Image {
+                x: (parent.width - 20px) / 2; y: 18px;
+                width: 20px; height: 20px;
+                source: @image-url("assets/mark.svg"); colorize: #ffffff;
+            }
+            for d[i] in root.destinations : Control {
+                visible: d.page != Page.explore || Session.show-explore;
+                x: (parent.width - 38px) / 2;
+                y: 72px + (d.page == Page.library && !Session.show-explore ? 1 : i) * 46px;
+                width: 38px; height: 38px;
+                icon-only: true; circle: true; glyph-size: 20px; light-icons: true; tooltip-right: true;
+                circle-active-fill: #2a2a2a;
+                label: d.title; icon: d.icon; active: Session.page == d.page;
+                clicked => { Session.go(d.page); }
+            }
+            Control {
+                x: (parent.width - 38px) / 2; y: parent.height - 150px; width: 38px; height: 38px;
+                icon-only: true; circle: true; glyph-size: 20px; light-icons: true; tooltip-right: true;
+                circle-active-fill: #2a2a2a;
+                label: "Configurações"; icon: @image-url("assets/settings.svg");
+                active: Session.page == Page.settings;
+                clicked => { Session.go(Page.settings); }
+            }
+            Control {
+                x: (parent.width - 38px) / 2; y: parent.height - 96px; width: 38px; height: 38px;
+                icon-only: true; circle: true; glyph-size: 20px; light-icons: true; tooltip-right: true;
+                circle-active-fill: #2a2a2a;
+                label: "Perfil"; icon: @image-url("assets/user.svg");
+                clicked => { Session.sheet = Sheet.profile; }
+            }
+            Control {
+                x: (parent.width - 38px) / 2; y: parent.height - 44px; width: 38px; height: 38px;
+                icon-only: true; circle: true; glyph-size: 20px; light-icons: true; tooltip-right: true;
+                circle-active-fill: #2a2a2a;
+                label: "Expandir menu"; icon: @image-url("assets/chev.svg");
+                clicked => { Session.collapsed = false; }
             }
         }
         Rectangle {
