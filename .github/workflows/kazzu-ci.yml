@@ -22,7 +22,7 @@ jobs:
       - name: Instalar dependências do sistema (Slint)
         run: |
           sudo apt-get update -y
-          sudo apt-get install -y libasound2-dev libopus-dev libssl-dev pkg-config
+          sudo apt-get install -y libasound2-dev libopus-dev libssl-dev pkg-config libfontconfig1-dev libfreetype6-dev libxkbcommon-dev libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev libxcb-xinerama0-dev libxcb-randr0-dev libxcb-composite0-dev
 
       - name: Cache do cargo
         uses: actions/cache@v4
