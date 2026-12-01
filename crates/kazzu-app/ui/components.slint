@@ -7,8 +7,27 @@ export component Label inherits Text {
     overflow: elide;
 }
 
+export component SkeletonLine inherits Rectangle {
+    in property <length> line-width: 160px;
+    private property <bool> bright;
+    width: root.line-width; height: 12px;
+    border-radius: 6px;
+    background: Theme.text.with-alpha(root.bright ? 0.19 : 0.09);
+    animate background { duration: Theme.motion-slow; easing: MotionCurve.response; }
+    Timer { running: Theme.motion-enabled; interval: 900ms; triggered => { root.bright = !root.bright; } }
+}
+
 export component Glass inherits Rectangle {
     in property <float> reflection;
+    in property <bool> cursor-reflection;
+    glass-pointer := TouchArea { }
+    if root.cursor-reflection && Theme.motion-enabled : Rectangle {
+        x: min(root.width - 110px, max(0px, glass-pointer.mouse-x - 55px));
+        y: 1px; width: 110px; height: 2px; border-radius: 1px;
+        background: Theme.text.with-alpha(0.4);
+        opacity: glass-pointer.has-hover ? 0.65 : 0;
+        animate opacity { duration: Theme.motion-medium; easing: MotionCurve.response; }
+    }
     if root.reflection > 0 : Rectangle {
         border-radius: root.border-radius;
         background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), transparent 55%);
@@ -47,6 +66,7 @@ export component Control inherits Rectangle {
     in property <length> glyph-size: 20px;
     in property <bool> icon-only;
     in property <bool> enabled: true;
+    in property <string> tooltip: root.icon-only ? root.label : "";
     callback clicked();
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
@@ -96,6 +116,13 @@ export component Control inherits Rectangle {
         x: 0px; y: (parent.height - 18px) / 2;
         width: 2px; height: 18px; border-radius: 1px;
         background: Theme.accent;
+    }
+    if !root.tooltip.is-empty && tap.has-hover && !tap.pressed : Rectangle {
+        x: (root.width - self.width) / 2; y: -31px;
+        width: tip.preferred-width + 18px; height: 26px;
+        border-radius: 8px; background: Theme.card; border-width: 1px; border-color: Theme.line.with-alpha(0.4);
+        opacity: 1;
+        tip := Label { x: 9px; text: root.tooltip; font-size: 11px; }
     }
     tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     keyboard := FocusScope {
@@ -149,6 +176,7 @@ export component Cover inherits Rectangle {
         triggered => { root.fading = true; root.swap-pending = false; }
     }
     background: root.tone;
+    animate background { duration: Theme.motion-slow; easing: MotionCurve.response; }
     border-radius: Theme.radius-tile;
     clip: true;
     if root.art.width > 0 : Image { width: parent.width; height: parent.height; source: root.art; image-fit: cover; }
@@ -172,10 +200,26 @@ export component EntryRow inherits Rectangle {
     in property <string> glyph;
     in property <bool> fade-art;
     in property <bool> flat;
+    in property <int> stagger-index;
+    private property <bool> revealed: !Theme.motion-enabled || root.stagger-index == 0;
     callback clicked();
     height: 56px;
     border-radius: 10px;
     backdrop-blur: root.flat ? 0px : 5px;
+    drop-shadow-blur: tap.has-hover && Theme.motion-enabled ? 12px : 0px;
+    drop-shadow-offset-y: tap.has-hover && Theme.motion-enabled ? 4px : 0px;
+    drop-shadow-color: #00000045;
+    transform-scale: tap.has-hover && Theme.motion-enabled ? 1.012 : 1;
+    opacity: root.revealed ? 1 : 0;
+    animate opacity { duration: Theme.motion-medium; easing: MotionCurve.enter; }
+    Timer {
+        running: Theme.motion-enabled && !root.revealed;
+        interval: 20ms + min(8, root.stagger-index) * 28ms;
+        triggered => { root.revealed = true; }
+    }
+    animate transform-scale, drop-shadow-blur, drop-shadow-offset-y {
+        duration: Theme.motion-medium; easing: MotionCurve.spring;
+    }
     background: tap.has-hover ? Theme.card-hover : Theme.glass;
     animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
     border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);

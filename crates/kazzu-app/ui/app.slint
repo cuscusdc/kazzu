@@ -6,8 +6,15 @@ import { Home, Explore, Library, Search, PlaylistPage } from "browse.slint";
 import { MiniPlayer, Player, PlayerSheet, ProfileMenu } from "player.slint";
 import { Together, Replay, ReplayStory, Settings } from "pages.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
+import { AppState, Tab, RepeatMode, SearchState, ThemeMode, DetailKind, LoadState, Track, Album, Highlight, Artist, Playlist, Collection, FolderChoice, ProviderRow, LyricsState, LyricsLine, OptionalServices, OutputDevice } from "theme/app-contract.slint";
 
-export { Session, Page, Sheet, Theme }
+export global Metrics {
+    in-out property <float> scroll-home;
+    in-out property <float> scroll-detail;
+    in-out property <float> detail-target;
+    in-out property <int> detail-revision;
+    out property <length> dock-reserve: AppState.safe-bottom + 138px;
+}
 
 struct Destination { title: string, icon: image, page: Page }
 
@@ -26,9 +33,17 @@ export component AppWindow inherits Window {
     min-height: 480px;
     default-font-family: "Roboto Flex";
     background: Theme.bg;
+    animate background { duration: Theme.motion-slow; easing: MotionCurve.response; }
     in property <string> preview;
     in property <bool> preview-desktop;
     callback qa-state(string);
+    public function go-back() -> bool {
+        if AppState.queue-open { AppState.queue-open = false; return true; }
+        if AppState.player-open { AppState.player-open = false; Session.expanded = false; return true; }
+        if AppState.tab != Tab.home { AppState.tab = Tab.home; Session.go(Page.home); return true; }
+        if Session.sheet != Sheet.none || Session.expanded || Session.history.length > 0 { Session.back(); return true; }
+        return false;
+    }
     private property <string> qa-snapshot: "page=\{Session.page == Page.home ? "home" : Session.page == Page.explore ? "explore" : Session.page == Page.library ? "library" : Session.page == Page.search ? "search" : Session.page == Page.settings ? "settings" : Session.page == Page.replay ? "replay" : Session.page == Page.playlist ? "playlist" : "together"};sheet=\{Session.sheet == Sheet.none ? "none" : Session.sheet == Sheet.profile ? "profile" : Session.sheet == Sheet.queue ? "queue" : Session.sheet == Sheet.timer ? "timer" : Session.sheet == Sheet.output ? "output" : Session.sheet == Sheet.playlist ? "playlist" : "other"};expanded=\{Session.expanded ? 1 : 0};playing=\{Session.playing ? 1 : 0};track=\{Session.current};liked=\{Session.favorited ? 1 : 0};volume=\{round(Session.volume * 100)};lyrics=\{Session.lyrics ? 1 : 0};filter=\{Session.home-filter}";
     changed qa-snapshot => { root.qa-state(root.qa-snapshot); }
     changed preview => {
@@ -44,6 +59,7 @@ export component AppWindow inherits Window {
         if self.preview == "liked" { Session.like(); }
         if self.preview == "playlist" { Session.open-playlist("vocaloids"); }
         if self.preview == "settings" { Session.go(Page.settings); }
+        if self.preview == "loading" { Session.loading = true; Session.go(Page.search); }
     }
     private property <bool> wide: self.width >= Theme.wide-breakpoint;
     private property <Sheet> visible-sheet: Sheet.none;
@@ -64,6 +80,7 @@ export component AppWindow inherits Window {
     animate player-reveal { duration: Theme.motion-slow; easing: Session.expanded ? MotionCurve.enter : MotionCurve.response; }
     animate message-reveal { duration: Theme.motion-medium; easing: MotionCurve.response; }
     private property <length> rail: !self.wide ? 0px : Session.collapsed ? 78px : Theme.rail-w;
+    animate rail { duration: Theme.motion-slow; easing: MotionCurve.enter; }
     private property <length> top: self.safe-area-insets.top;
     private property <length> bottom: self.safe-area-insets.bottom;
     private property <length> left: self.safe-area-insets.left;
@@ -83,7 +100,7 @@ export component AppWindow inherits Window {
     changed system-dark => { root.apply-theme(); }
     changed theme-mode => { root.apply-theme(); }
     changed scheme-index => { Theme.track-index = root.scheme-index; }
-    function apply-theme() {
+    public function apply-theme() {
         Theme.amoled = root.theme-mode == 2;
         Theme.dark = root.theme-mode == 1 || root.theme-mode == 2 || (root.theme-mode == 3 && root.system-dark);
     }

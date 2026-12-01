@@ -96,9 +96,9 @@ export global AppState {
     in property <string> now-origin: "";
     in property <string> now-source: "";
     in property <string> quality-label: "";
-    in property  now-art;
-    in property  backdrop;
-    in property  backdrop-wide;
+    in property <image> now-art;
+    in property <image> backdrop;
+    in property <image> backdrop-wide;
     in property <float> player-dim: 0.64;
     in property <float> mini-dim: 0.7;
     in property <string> now-source-line: "";
@@ -192,7 +192,7 @@ export global AppState {
     in property <[Highlight]> detail-related;
     in property <string> detail-title: "";
     in property <string> detail-subtitle: "";
-    in property  detail-cover;
+    in property <image> detail-cover;
     in property <string> detail-source: "";
     in property <string> detail-empty-text: "";
     in property <string> detail-error-text: "";

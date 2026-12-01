@@ -12,10 +12,13 @@ export global Theme {
     in-out property <int> track-index;
     in-out property <bool> dark: true;
     in-out property <bool> amoled;
+    out property <bool> oled: root.amoled;
     in-out property <int> accent-choice;
     in-out property <bool> expressive-shapes;
     in-out property <bool> animations: true;
     in-out property <bool> reduce-motion: false;
+    in-out property <bool> blur-supported: true;
+    in-out property <bool> reduce-transparency: false;
     out property <bool> motion-enabled: root.animations && !root.reduce-motion;
     out property <duration> motion-fast: root.motion-enabled ? 160ms : 0ms;
     out property <duration> motion-medium: root.motion-enabled ? 240ms : 0ms;
@@ -28,6 +31,7 @@ export global Theme {
     in-out property <color> text-2: root.scheme.muted;
     in-out property <color> text-3: root.scheme.outline;
     in-out property <color> accent: root.accent-choice == 1 ? (root.dark ? #d0bcff : #6750a4) : root.accent-choice == 2 ? (root.dark ? #9dd6c3 : #2e7d6b) : root.accent-choice == 3 ? (root.dark ? #ffb4a8 : #b5563a) : root.accent-choice == 4 ? (root.dark ? #b4c5ff : #3b6fb6) : root.accent-choice == 5 ? (root.dark ? #e5b8eb : #8a5a9e) : root.scheme.accent;
+    out property <color> accent-primary: root.accent;
     in-out property <color> on-accent: root.accent-choice == 1 ? (root.dark ? #381e72 : #ffffff) : root.accent-choice == 2 ? (root.dark ? #00382c : #ffffff) : root.accent-choice == 3 ? (root.dark ? #561f13 : #ffffff) : root.accent-choice == 4 ? (root.dark ? #102e60 : #ffffff) : root.accent-choice == 5 ? (root.dark ? #3e2846 : #ffffff) : root.scheme.on-accent;
     in-out property <color> accent-container: root.accent-choice == 1 ? (root.dark ? #4f378b : #eaddff) : root.accent-choice == 2 ? (root.dark ? #00513f : #d1f0e5) : root.accent-choice == 3 ? (root.dark ? #733629 : #ffdad2) : root.accent-choice == 4 ? (root.dark ? #29477a : #dce2ff) : root.accent-choice == 5 ? (root.dark ? #583f61 : #f3dafa) : root.scheme.selected;
     in-out property <color> line: root.scheme.outline;
@@ -35,6 +39,7 @@ export global Theme {
     in-out property <length> radius-card: root.expressive-shapes ? 24px : 16px;
     in-out property <length> radius-tile: root.expressive-shapes ? 16px : 10px;
     in-out property <length> island-h: 64px;
+    out property <length> island-height: root.island-h;
     in-out property <length> rail-w: 232px;        // largura da barra lateral (desktop)
     in-out property <length> pad: 16px;
     in-out property <length> wide-breakpoint: 900px; // largura a partir da qual vale o layout desktop

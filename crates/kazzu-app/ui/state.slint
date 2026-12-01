@@ -17,6 +17,7 @@ export global Session {
     in-out property <Sheet> sheet;
     in-out property <bool> expanded;
     in-out property <bool> playing;
+    in-out property <bool> loading;
     in-out property <bool> shuffle;
     in-out property <bool> repeat;
     in-out property <bool> lyrics;
@@ -28,6 +29,7 @@ export global Session {
     in-out property <[bool]> liked: Catalog.initial-likes;
     in-out property <[bool]> offline: Catalog.initial-offline;
     in-out property <[int]> queue: [];
+    in-out property <int> queue-drag-target: -1;
     in-out property <[int]> replay-tracks: [];
     in-out property <int> replay-cursor;
     in-out property <string> query;
@@ -125,6 +127,14 @@ export global Session {
         if root.recent-searches.length == 6 { root.recent-searches.remove(5); }
         root.recent-searches.insert(0, index);
         root.play(index);
+    }
+    public function move-queue(from: int, to: int) {
+        if from >= 0 && from < root.queue.length && to >= 0 && to < root.queue.length && from != to {
+            let item = root.queue[from];
+            root.queue.remove(from);
+            root.queue.insert(to, item);
+        }
+        root.queue-drag-target = -1;
     }
     public function add-to-playlist(name: string) {
         root.playlist-tracks.push({ playlist: name, track: root.current });

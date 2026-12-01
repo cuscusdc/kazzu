@@ -1,7 +1,7 @@
-import { Theme } from "theme.slint";
+import { Theme, MotionCurve } from "theme.slint";
 import { Catalog, Entry } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
-import { Label, Cover, Section, Control, EntryRow, Glass, SearchField } from "components.slint";
+import { Label, Cover, Section, Control, EntryRow, Glass, SearchField, SkeletonLine } from "components.slint";
 
 export component Chips inherits Flickable {
     in property <[string]> labels;
@@ -36,16 +36,25 @@ component SongGrid inherits Rectangle {
 
     for slot in root.count + (root.random ? 1 : 0) : tile := Rectangle {
         property <bool> is-random: slot == root.count;
+        property <bool> context-open;
+        property <float> context-reveal: self.context-open ? 1 : 0;
+        animate context-reveal { duration: Theme.motion-medium; easing: MotionCurve.enter; }
         property <int> index: self.is-random ? 0 : root.albums-only ? Catalog.albums[root.start + slot] : root.start + slot;
         property <string> title: self.is-random ? "Aleatório" : root.album ? Catalog.songs[self.index].album : Catalog.songs[self.index].title;
         x: mod(slot, root.cols) * (root.tile-w + 10px);
         y: (slot - mod(slot, root.cols)) / root.cols * (root.row-h + 10px);
         width: root.tile-w; height: root.row-h;
+        transform-scale: Theme.motion-enabled && tile-touch.has-hover ? 1.025 : 1;
+        animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
         accessible-role: button;
         accessible-label: self.title;
         accessible-action-default => { if self.is-random { Session.random(); } else { Session.play(self.index); } }
         Cover {
             y: 0; height: self.width; border-radius: root.radius;
+            drop-shadow-blur: tile-touch.has-hover ? 16px : 0px;
+            drop-shadow-offset-y: tile-touch.has-hover ? 5px : 0px;
+            drop-shadow-color: #00000050;
+            animate drop-shadow-blur, drop-shadow-offset-y { duration: Theme.motion-medium; easing: MotionCurve.response; }
             art: parent.is-random ? @image-url("") : Catalog.songs[parent.index].cover;
             glyph: parent.is-random ? "⇄" : "";
         }
@@ -59,7 +68,28 @@ component SongGrid inherits Rectangle {
             border-radius: 8px; background: #000000a0;
             Label { x: 4px; width: parent.width - 8px; text: tile.title; font-size: 12px; horizontal-alignment: left; font-weight: 750; color: white; }
         }
-        TouchArea { clicked => { if parent.is-random { Session.random(); } else { Session.play(parent.index); } } }
+        tile-touch := TouchArea {
+            clicked => { tile.context-open = false; if parent.is-random { Session.random(); } else { Session.play(parent.index); } }
+            pointer-event(event) => {
+                if event.button == PointerEventButton.right && event.kind == PointerEventKind.down {
+                    tile.context-open = !tile.context-open;
+                }
+            }
+        }
+        if tile.context-reveal > 0 && !tile.is-random : Rectangle {
+            x: max(0px, parent.width - 158px); y: 8px;
+            width: 156px; height: 88px; z: 20;
+            border-radius: 12px; border-width: 1px; border-color: Theme.text.with-alpha(0.25);
+            background: Theme.card.with-alpha(0.94); backdrop-blur: 16px;
+            drop-shadow-blur: 16px; drop-shadow-offset-y: 5px; drop-shadow-color: #00000060;
+            opacity: tile.context-reveal;
+            transform-scale: 0.96 + 0.04 * tile.context-reveal;
+            VerticalLayout {
+                padding: 5px; spacing: 2px;
+                Control { height: 36px; leading: true; label: "Reproduzir"; clicked => { tile.context-open = false; Session.play(tile.index); } }
+                Control { height: 36px; leading: true; label: "Adicionar à fila"; clicked => { tile.context-open = false; Session.queue.push(tile.index); Session.message = "Adicionada à fila"; } }
+            }
+        }
     }
 }
 
@@ -156,8 +186,18 @@ export component SongList inherits VerticalLayout {
     in property <bool> favorites;
     in property <bool> search;
     in property <bool> offline;
-    for index in root.entries : VerticalLayout {
-        if (!root.offline || Session.offline[index]) && (!root.favorites || Session.liked[index]) && (Session.match(Catalog.songs[index].title, root.query) || Session.match(Catalog.songs[index].album, root.query) || Session.match(Catalog.songs[index].artist, root.query)) : EntryRow {
+    if Session.loading : VerticalLayout {
+        spacing: 10px;
+        for i in 3 : Rectangle {
+            height: 58px; border-radius: 10px; background: Theme.glass;
+            Rectangle { x: 7px; y: 7px; width: 44px; height: 44px; border-radius: 6px; background: Theme.text.with-alpha(0.09); }
+            SkeletonLine { x: 62px; y: 11px; line-width: min(170px, parent.width - 76px); }
+            SkeletonLine { x: 62px; y: 32px; line-width: min(110px, parent.width - 76px); }
+        }
+    }
+    for index[i] in root.entries : VerticalLayout {
+        if !Session.loading && (!root.offline || Session.offline[index]) && (!root.favorites || Session.liked[index]) && (Session.match(Catalog.songs[index].title, root.query) || Session.match(Catalog.songs[index].album, root.query) || Session.match(Catalog.songs[index].artist, root.query)) : EntryRow {
+            stagger-index: i;
             height: 58px;
             title: root.albums ? Catalog.songs[index].album : Catalog.songs[index].title;
             subtitle: Catalog.songs[index].artist + (root.albums ? "" : " · " + Catalog.songs[index].album);

@@ -8,14 +8,45 @@ import { Chips, SongList } from "browse.slint";
 component PlayButton inherits Control {
     icon-only: true;
     label: Session.playing ? "Pausar" : "Reproduzir";
-    icon: Session.playing ? @image-url("assets/pause.svg") : @image-url("assets/play.svg");
+    icon: @image-url("");
+    transform-scale: Theme.motion-enabled && Session.playing ? 1.05 : 1;
+    animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
+    Image {
+        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+        source: @image-url("assets/play.svg"); colorize: Theme.text;
+        opacity: Session.playing ? 0 : 1;
+        transform-scale: Session.playing ? 0.76 : 1;
+        animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    }
+    Image {
+        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+        source: @image-url("assets/pause.svg"); colorize: Theme.text;
+        opacity: Session.playing ? 1 : 0;
+        transform-scale: Session.playing ? 1 : 0.76;
+        animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    }
     clicked => { Session.playing = !Session.playing; }
 }
 
 component LikeButton inherits Control {
     label: Session.favorited ? "Remover dos favoritos" : "Curtir";
-    icon: Session.favorited ? @image-url("assets/heart-filled.svg") : @image-url("assets/heart.svg");
+    icon: @image-url("");
     icon-only: true; active: Session.favorited; tint-only: true;
+    transform-scale: Theme.motion-enabled && Session.favorited ? 1.08 : 1;
+    animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
+    Image {
+        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+        source: @image-url("assets/heart.svg"); colorize: Theme.text;
+        opacity: Session.favorited ? 0 : 1;
+        animate opacity { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    }
+    Image {
+        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+        source: @image-url("assets/heart-filled.svg"); colorize: Theme.accent;
+        opacity: Session.favorited ? 1 : 0;
+        transform-scale: Session.favorited ? 1 : 0.72;
+        animate opacity, transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
+    }
     clicked => { Session.like(); }
 }
 
@@ -48,6 +79,7 @@ component Volume inherits HorizontalLayout {
 }
 
 export component MiniPlayer inherits Glass {
+    cursor-reflection: true;
     in property <bool> wide;
     property <length> side-width: min(300px, max(240px, (self.width - 120px) / 2));
     height: root.wide ? 96px : 56px;
@@ -328,9 +360,30 @@ export component PlayerSheet inherits Rectangle {
                                 clicked => { Session.play(self.following); }
                             }
                         }
-                        for item[i] in Session.queue : EntryRow {
-                            title: Catalog.songs[item].title; subtitle: Catalog.songs[item].artist; art: Catalog.songs[item].cover;
-                            clicked => { Session.play(item); Session.queue.remove(i); }
+                        for item[i] in Session.queue : Rectangle {
+                            height: 56px;
+                            border-width: Session.queue-drag-target == i ? 1px : 0px;
+                            border-color: Theme.accent;
+                            EntryRow {
+                                title: Catalog.songs[item].title; subtitle: Catalog.songs[item].artist; art: Catalog.songs[item].cover;
+                                clicked => { Session.play(item); Session.queue.remove(i); }
+                            }
+                            Rectangle {
+                                x: parent.width - 36px; y: 10px; width: 30px; height: 36px;
+                                border-radius: 8px;
+                                background: drag-handle.pressed ? Theme.accent-container : Theme.text.with-alpha(0.07);
+                                animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+                                Label { text: "≡"; horizontal-alignment: center; color: Theme.text-2; }
+                                drag-handle := TouchArea {
+                                    mouse-cursor: grab;
+                                    moved => { Session.queue-drag-target = clamp(i + round((self.mouse-y - self.pressed-y) / 63px), 0, Session.queue.length - 1); }
+                                    pointer-event(event) => {
+                                        if event.kind == PointerEventKind.up && Session.queue-drag-target >= 0 {
+                                            Session.move-queue(i, Session.queue-drag-target);
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                     if root.kind == Sheet.more : VerticalLayout {
