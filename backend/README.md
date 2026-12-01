@@ -35,11 +35,49 @@ cargo run --manifest-path backend/Cargo.toml --release --example internet_archiv
 | QQ Music | Busca anônima de faixas. | Catálogo real verificado. O serviço recusou a resolução de áudio anônima nas faixas consultadas. |
 | Bilibili | Metadados por ID de áudio e resolução experimental de URLs de faixas completas. | Metadados e decodificação integral de uma faixa de 230 s verificados com o serviço real. A rota continua experimental e aceita apenas busca por ID. |
 | TIDAL | Desabilitado. | A [API oficial](https://developer.tidal.com/reference) exige credenciais da integração. Os [termos do desenvolvedor](https://developer.tidal.com/documentation/guidelines/guidelines-developer-terms-3_0) indicam reprodução pelo Player oficial. |
-| Qobuz | Desabilitado. | A [API Qobuz](https://static.qobuz.com/apps/api/QobuzAPI-TermsofUse.pdf) exige chave de aplicação emitida pelo provedor. |
+| Qobuz | Busca autenticada de faixas, álbuns e artistas e consulta de metadados de faixa. | Experimental e opt-in; exige App ID emitido ao integrador. Não implementa reprodução. HTTP 429 é rate limit; 400 só é classificado como credencial quando o corpo aponta erro de App ID. |
+| Muzo Data | Busca textual no catálogo YouTube Music e resolução autorizada de FLAC com reprodução progressiva. | Experimental e opt-in; exige chave Muzo e autorização explícita do integrador por ID exato ou política própria. CDN/áudio real observado somente na demo 16-bit/44,1 kHz; DSP da origem não foi especificado. |
 | Amazon Music | Desabilitado. | A [API Amazon Music](https://developer.amazon.com/docs/music/landing_home) está em beta fechado. |
 | Apple Music | Desabilitado. | Reprodução pela integração oficial [MusicKit](https://developer.apple.com/musickit/), com autorização do usuário e SDK da plataforma. |
 | KuGou | Desabilitado. | A rota de busca examinada respondeu sem resultados. A referência de reprodução usa uma rota HTTP antiga. |
 | Kuwo, Migu e JOOX | Desabilitados. | Sem rota de reprodução completa validada neste trabalho. |
+
+### Qobuz e Muzo Data (opt-in)
+
+Qobuz só fornece catálogo: obtenha um `QobuzProvider` com App ID fornecido ao
+integrador e registre-o explicitamente. O App ID segue como `X-App-Id` em header
+sensível. A busca textual retorna entidades em envelopes `.items`; a consulta
+`track/get` aceita o ID numérico interno. Consulte [QOBUZ.md](QOBUZ.md) para
+limites, evidências e validação live. O adapter não pede URL de reprodução nem
+implementa playback.
+
+Muzo Data exige chave própria e uma lista de IDs exatos autorizados pelo
+integrador, ou uma política de autorização do integrador. Um resultado do
+catálogo, sozinho, nunca autoriza reprodução. A busca e resolução usam as rotas
+documentadas `/api/v1/ytm/search` e `/api/v1/stream/lossless`; o cliente valida
+ID, FLAC/STREAMINFO, Range e somente `broken-sunset-356a.veltrix620.workers.dev`,
+`calm-bread-1e03.muzom4andlossless.workers.dev` e
+`odd-frog-5512.antig9469.workers.dev`. Não usa
+`/stream/add`, não tenta extrair mídia de fontes, e não transforma o campo
+`quality` na qualidade real: o formato é lido do cabeçalho FLAC. Muzo declara que
+passa os bytes sem transcodificar, mas não identifica o DSP anterior. A única
+medição externa desta integração foi uma demo de 16-bit/44,1 kHz com Range de 64
+bytes; a E2E local usa fixture sintética e decodifica até EOF, sem comprovar
+hardware físico nem áudio de outras faixas.
+
+Exemplo mínimo de busca e playback (apenas IDs previamente liberados pelo
+integrador):
+
+```sh
+MUZO_DATA_API_KEY='<sua chave>' \
+MUZO_DATA_AUTHORIZED_IDS='<ID autorizado>' \
+cargo run --manifest-path backend/Cargo.toml --release --example muzo_data_player -- 'artista título'
+```
+
+Para validar uma faixa real autorizada, configure também `MUZO_DATA_QUERY` e
+rode `cargo test --manifest-path backend/Cargo.toml --test muzo_live -- --ignored --nocapture`. O teste live é ignorado por padrão; não habilite sem a chave e
+IDs licenciados. O fixture [sintético](tests/fixtures/README.md) é local e não
+contém áudio de serviço.
 
 `ProviderRegistry::with_public_streams()` registra NetEase e Internet Archive.
 `ProviderRegistry::with_public_catalogs()` registra Deezer, QQ Music e Internet

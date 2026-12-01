@@ -10,6 +10,8 @@ pub enum BackendError {
     Provider(String),
     #[error("authentication required: {0}")]
     AuthenticationRequired(String),
+    #[error("provider rate limit reached: {0}")]
+    RateLimited(String),
     #[error("network request failed: {0}")]
     Network(#[from] reqwest::Error),
     #[error("invalid stream URL: {0}")]
