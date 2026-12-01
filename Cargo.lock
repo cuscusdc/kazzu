@@ -1707,8 +1707,6 @@ dependencies = [
 [[package]]
 name = "femtovg"
 version = "0.28.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "bdd6dfbb6f827356c8a284b9b7ab83828d6d630fe5457aa59f56092ee49f407a"
 dependencies = [
  "bitflags 2.13.2",
  "bytemuck",
@@ -3232,7 +3230,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-app"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "android_logger",
  "crossbeam-channel",
@@ -3252,6 +3250,7 @@ dependencies = [
  "pollster",
  "rfd",
  "serde",
+ "serde_json",
  "slint",
  "slint-build",
  "symphonia-adapter-libopus",
@@ -3265,7 +3264,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-audio"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "cpal",
  "crossbeam-channel",
@@ -3301,7 +3300,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-core"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "async-trait",
  "serde",
@@ -3311,7 +3310,7 @@ dependencies = [
 
 [[package]]
 name = "kazzu-library"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "directories",
  "hound",
@@ -3328,8 +3327,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "kazzu-ui-gallery"
+name = "kazzu-spotify"
 version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "blocking",
+ "directories",
+ "kazzu-core",
+ "log",
+ "serde",
+ "serde_json",
+ "sha2",
+ "thiserror 2.0.21",
+ "ureq",
+ "url",
+]
+
+[[package]]
+name = "kazzu-ui-gallery"
+version = "0.6.0"
 dependencies = [
  "i-slint-backend-testing",
  "image",
@@ -3338,8 +3355,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "kazzu-universal-demo"
+version = "0.6.0"
+dependencies = [
+ "android_logger",
+ "femtovg",
+ "jni 0.21.1",
+ "log",
+ "slint",
+ "slint-build",
+]
+
+[[package]]
 name = "kazzu-ytm"
-version = "0.1.0"
+version = "0.6.0"
 dependencies = [
  "async-trait",
  "blocking",
@@ -5596,6 +5625,17 @@ dependencies = [
  "cfg-if",
  "cpufeatures 0.3.1",
  "digest 0.11.3",
+]
+
+[[package]]
+name = "sha2"
+version = "0.10.9"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a7507d819769d01a365ab707794a4084392c824f54a7a6a7862f8c3d0892b283"
+dependencies = [
+ "cfg-if",
+ "cpufeatures 0.2.17",
+ "digest 0.10.7",
 ]
 
 [[package]]

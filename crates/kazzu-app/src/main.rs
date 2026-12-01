@@ -1,5 +1,8 @@
 //! Binário `kazzu`: app desktop.
 
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+mod desktop {
+
 use std::path::PathBuf;
 use std::process::ExitCode;
 
@@ -17,7 +20,7 @@ Uso: kazzu [opções]
   --add-folder <dir>     indexa também esta pasta de músicas (pode repetir)
   --no-youtube           só arquivos locais: não usa o YouTube Music (nenhuma chamada de rede)
   --null-audio           saída de áudio simulada (sem placa de som)
-  --renderer <nome>      femtovg (padrão, com vidro desfocado) ou software (sem blur)
+  --renderer <nome>      skia (padrão), femtovg ou software (sem blur)
   --snapshot <dir>       gera capturas de tela de todas as telas em <dir> e sai
   --size <LxA>           tamanho inicial da janela, ex.: 1280x800
   -h, --help             esta ajuda
@@ -61,7 +64,7 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Cli, String> {
 
 /// Escolhe o backend/renderer. Devolve `true` se o renderer é o de software (sem `backdrop-blur`).
 fn select_renderer(wanted: Option<&str>) -> bool {
-    let name = wanted.unwrap_or("femtovg");
+    let name = wanted.unwrap_or(if cfg!(feature = "skia") { "skia" } else { "femtovg" });
     let selected = slint::BackendSelector::new().backend_name("winit".into()).renderer_name(name.into()).select();
     match selected {
         Ok(()) => name == "software",
@@ -107,12 +110,15 @@ fn run() -> Result<(), AppError> {
         opts.config_path = Some(cfg);
     }
 
-    // renderer padrão (FemtoVG): `App::build` o testa antes de subir motor, worker e banco
+    // Testa o renderer padrão antes de subir motor, worker e banco.
     opts.probe_renderer = !opts.software_renderer && cli.renderer.is_none();
     let app = App::build(&opts)?;
     if let Some((w, h)) = cli.size {
         app.window.window().set_size(slint::LogicalSize::new(w, h));
     }
+    // Garante que a janela fique visível: com o renderer de software (fallback quando o FemtoVG
+    // não está disponível) o probe não chama show(), e o loop rodaria sem janela.
+    app.window.window().show()?;
     match cli.snapshot {
         Some(dir) => kazzu_app::snapshot::run(app, dir, opts.software_renderer),
         None => app.run(),
@@ -138,7 +144,7 @@ fn relaunch_software() -> ExitCode {
     }
 }
 
-fn main() -> ExitCode {
+pub(super) fn main() -> ExitCode {
     env_logger::Builder::from_env(env_logger::Env::default().default_filter_or("warn,lofty=error")).init();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
@@ -148,4 +154,16 @@ fn main() -> ExitCode {
             ExitCode::FAILURE
         }
     }
+}
+}
+
+#[cfg(not(any(target_os = "android", target_os = "ios")))]
+fn main() -> std::process::ExitCode {
+    desktop::main()
+}
+
+#[cfg(any(target_os = "android", target_os = "ios"))]
+fn main() {
+    #[cfg(target_os = "ios")]
+    kazzu_app::kazzu_ios_main();
 }

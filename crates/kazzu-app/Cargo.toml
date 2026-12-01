@@ -10,12 +10,19 @@ build = "build.rs"
 name = "kazzu"
 path = "src/main.rs"
 
+[lib]
+name = "kazzu_app"
+crate-type = ["cdylib", "rlib"]
+path = "src/lib.rs"
+
 [features]
-default = ["demo"]
+default = ["demo", "skia"]
 # Gera uma biblioteca de demonstração (WAV/FLAC fictícios com tags e capa) para `--demo-library`.
 demo = ["dep:hound", "dep:flacenc", "dep:lofty"]
-# Renderer Skia (opt-in; baixa binários do Skia no build). Útil para iOS/Android no futuro.
+# Renderer Skia para o desktop; pode baixar binários do Skia durante o build.
 skia = ["slint/renderer-skia"]
+# libopus estática (CI desktop Windows, sem libopus do sistema).
+opus-bundled = ["kazzu-audio/opus-bundled"]
 
 [dependencies]
 kazzu-core = { path = "../kazzu-core" }
@@ -28,6 +35,7 @@ tokio = { version = "1", features = ["rt-multi-thread"] }
 crossbeam-channel = "0.5"
 directories = "6"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
 toml = "0.9"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 thiserror = "2"
@@ -45,10 +53,11 @@ lofty = { version = "0.25", optional = true }
 slint-build = "1.19"
 
 # --- Desktop (Linux/Windows/macOS) ---
-[target.'cfg(not(target_os = "android"))'.dependencies]
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 slint = { version = "1.19", default-features = false, features = [
     "std",
     "backend-default",
+    "renderer-skia",
     "renderer-femtovg",
     "renderer-software",
     "accessibility",
@@ -57,13 +66,27 @@ slint = { version = "1.19", default-features = false, features = [
 pollster = "0.4"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 
+# --- iOS (ver docs/IOS.md) ---
+# Backend winit do Slint; o Xcode chama `kazzu_ios_main` e a janela roda na main thread.
+[target.'cfg(target_os = "ios")'.dependencies]
+slint = { version = "1.19", default-features = false, features = [
+    "std",
+    "backend-winit",
+    "renderer-skia",
+    "renderer-software",
+    "accessibility",
+    "compat-1-2",
+] }
+# libopus estática: no iOS não há libopus do sistema.
+symphonia-adapter-libopus = { version = "0.3", default-features = false, features = ["bundled"] }
+
 # --- Android (ver docs/ANDROID.md) ---
 # Backend `android-activity` do Slint (NativeActivity, sem Java/Gradle próprio). Sem `backend-default`: o winit não é usado.
 [target.'cfg(target_os = "android")'.dependencies]
 slint = { version = "1.19", default-features = false, features = [
     "std",
     "backend-android-activity-06",
-    "renderer-femtovg",
+    "renderer-skia",
     "renderer-software",
     "compat-1-2",
 ] }

@@ -1,0 +1,353 @@
+import { Theme } from "theme.slint";
+import { Catalog, Preference, ReplayData, ReplayEntry } from "catalog.slint";
+import { Session, Sheet, Page } from "state.slint";
+import { Label, Glass, Cover, Control, Section, EntryRow, SliderBar, SearchField } from "components.slint";
+import { Chips, SongList } from "browse.slint";
+import { LineEdit } from "std-widgets.slint";
+
+export component Together inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 12px;
+    Section {
+        title: "Ouça em sincronia com amigos";
+        action: Session.together ? "Ativado" : "Desativado";
+        clicked => { Session.together = !Session.together; }
+    }
+    Glass {
+        height: 220px;
+        VerticalLayout {
+            padding: 16px; spacing: 10px;
+            Section { title: "Sessão"; }
+            Text {
+                text: Session.together ? "Crie uma sala e compartilhe o código com seus amigos." : "Together está desativado. Ative para criar ou entrar em salas.";
+                color: Theme.text-2; wrap: word-wrap;
+            }
+            Control { label: "Criar sala"; filled: true; enabled: Session.together; clicked => { Session.message = "Requer backend"; Session.action("together-create"); } }
+            HorizontalLayout {
+                spacing: 8px;
+                code := LineEdit { placeholder-text: "Código da sala"; enabled: Session.together; }
+                Control { label: "Entrar"; enabled: Session.together && !code.text.is-empty; clicked => { Session.message = "Requer backend"; Session.action("together-join:" + code.text); } }
+            }
+        }
+    }
+    Glass {
+        height: 136px;
+        VerticalLayout {
+            padding: 16px; spacing: 8px;
+            Section { title: "Participantes"; }
+            Label { text: "Nenhuma sala ativa"; font-weight: 750; }
+            Label { text: "Quando alguém entrar, aparece aqui."; color: Theme.text-2; }
+        }
+    }
+    Section { title: "Configurações da sala"; }
+    Label { text: "Quem controla a fila"; font-weight: 700; }
+    Chips { labels: ["Todos", "Apenas anfitrião"]; selected: Session.together-control; changed(i) => { Session.together-control = i; } }
+    EntryRow { title: "Sincronizar posição"; subtitle: "Requer backend"; }
+    EntryRow { title: "Avisar entradas"; subtitle: "Requer backend"; }
+}
+
+component ReplayMetric inherits Glass {
+    in property <string> title;
+    in property <string> value;
+    height: 92px;
+    VerticalLayout {
+        padding: 12px;
+        Label { text: root.title; color: Theme.text-2; }
+        Label { text: root.value; font-size: 24px; font-weight: 800; }
+    }
+}
+
+component ReplayList inherits VerticalLayout {
+    in property <string> title;
+    in property <[ReplayEntry]> entries;
+    spacing: 6px;
+    Section { title: root.title; }
+    if root.entries.length == 0 : Label { text: "Nenhum resultado no período"; color: Theme.text-2; }
+    for entry in root.entries : EntryRow { title: entry.title; subtitle: entry.detail; }
+}
+
+export component Replay inherits VerticalLayout {
+    in property <bool> wide;
+    private property <[string]> periods: ["Diário", "Semanal", "Mensal", "Anual", "Personalizado", "Todo o tempo"];
+    private property <ReplayData> aggregate: Catalog.replay[Session.replay-period];
+    spacing: 12px;
+    Glass {
+        height: 205px;
+        background: @linear-gradient(130deg, Theme.accent-container, Theme.card-hover 90%);
+        VerticalLayout {
+            padding: 16px; spacing: 8px;
+            Label { text: "Sua retrospectiva · " + root.periods[Session.replay-period]; font-weight: 750; }
+            Text {
+                text: root.aggregate.minutes > 0 ? "Você ouviu " + root.aggregate.hours + " horas" : "Nenhuma reprodução neste período";
+                color: Theme.text; font-size: 31px; font-weight: 850; wrap: word-wrap;
+            }
+            Label { text: "\{root.aggregate.artist-count} artistas · \{root.aggregate.track-count} músicas diferentes"; color: Theme.text-2; }
+            Chips {
+                labels: ["Reproduzir Replay", "Compartilhar", "Modo retrospectiva"]; selected: -1;
+                changed(i) => {
+                    if i == 0 && root.aggregate.top.length > 0 {
+                        Session.play-replay(root.aggregate.top);
+                    } else if i == 1 {
+                        Session.action("share-replay"); Session.message = "Replay · \{root.aggregate.minutes} minutos ouvidos";
+                    } else if i == 2 { Session.replay-story = 0; }
+                }
+            }
+        }
+    }
+    Chips { labels: root.periods; selected: Session.replay-period; changed(i) => { Session.replay-period = i; } }
+    if Session.replay-period == 4 : Label { text: "Últimos 90 dias na demonstração"; color: Theme.text-2; }
+    HorizontalLayout {
+        spacing: 8px;
+        ReplayMetric { title: "Tempo ouvido"; value: root.aggregate.hours + " h"; }
+        ReplayMetric { title: "Reproduções"; value: "\{root.aggregate.plays}"; }
+        if root.wide : ReplayMetric { title: "Média diária"; value: "\{root.aggregate.average} min"; }
+        if root.wide : ReplayMetric { title: "Maior sequência"; value: "\{root.aggregate.longest} dias"; }
+        if root.wide : ReplayMetric { title: "Horário favorito"; value: "\{root.aggregate.favorite-hour} h"; }
+    }
+    Section { title: "Top 10 músicas"; }
+    SongList { entries: root.aggregate.top; }
+    ReplayList { title: "Top artistas"; entries: root.aggregate.artists; }
+    Section { title: "Atividade"; }
+    Glass {
+        height: 134px;
+        HorizontalLayout {
+            padding: 12px; spacing: 3px;
+            for fraction in root.aggregate.chart : Rectangle {
+                Rectangle { y: parent.height - self.height; width: parent.width; height: max(2px, parent.height * fraction); border-radius: 3px; background: Theme.accent; }
+            }
+        }
+    }
+    ReplayList { title: "Gêneros"; entries: root.aggregate.genres; }
+    ReplayList { title: "Top álbuns"; entries: root.aggregate.albums; }
+    ReplayList { title: "Descobertas"; entries: root.aggregate.discoveries; }
+    ReplayList { title: "Qualidade"; entries: root.aggregate.quality; }
+    ReplayList { title: "Dispositivos"; entries: root.aggregate.devices; }
+    ReplayList { title: "Formatos"; entries: root.aggregate.formats; }
+}
+
+export component ReplayStory inherits Rectangle {
+    background: Theme.player;
+    VerticalLayout {
+        padding: 24px; spacing: 12px; alignment: center;
+        Label { height: 32px; text: Catalog.stats[Session.replay-story].eyebrow; color: Theme.accent; horizontal-alignment: center; }
+        Text { text: Catalog.stats[Session.replay-story].big; color: Theme.text; font-size: 42px; font-weight: 900; wrap: word-wrap; horizontal-alignment: center; }
+        Label { height: 32px; text: Catalog.stats[Session.replay-story].caption; horizontal-alignment: center; font-weight: 800; }
+        Label { height: 28px; text: Catalog.stats[Session.replay-story].meta; horizontal-alignment: center; }
+        Chips {
+            labels: ["Anterior", "Próximo", "Fechar"]; selected: -1;
+            changed(i) => { if i == 2 { Session.replay-story = -1; } else { Session.replay-story = mod(Session.replay-story + (i == 0 ? 3 : 1), 4); } }
+        }
+    }
+}
+
+component PreferenceItem inherits Rectangle {
+    in property <Preference> item;
+    private property <float> value: Session.setting(root.item.index, root.item.initial);
+    min-height: 58px;
+    max-width: 620px;
+    border-radius: 16px;
+    border-width: 1px;
+    border-color: Theme.text.with-alpha(Theme.dark ? 0.18 : 0.24);
+    background: @linear-gradient(145deg, Theme.text.with-alpha(Theme.dark ? 0.09 : 0.06), Theme.glass, Theme.accent.with-alpha(Theme.dark ? 0.07 : 0.04));
+    backdrop-blur: 12px;
+    drop-shadow-blur: 14px;
+    drop-shadow-offset-y: 4px;
+    drop-shadow-color: #00000024;
+    VerticalLayout {
+      padding: 12px;
+      spacing: 5px;
+      HorizontalLayout {
+        spacing: 8px;
+        Label { text: root.item.title; horizontal-stretch: 1; font-weight: 750; }
+        if root.item.kind == "toggle" : Control {
+            label: root.value > 0 ? "Ativado" : "Desativado"; active: root.value > 0; filled: root.value > 0; strong-surface: true; enabled: !root.item.backend;
+            clicked => { Session.change-setting(root.item.index, root.item.key, root.value > 0 ? 0 : 1); }
+        }
+        if root.item.kind == "slider" : Label { text: "\{round(root.value)}\{root.item.unit}"; color: Theme.accent; }
+        if root.item.kind == "action" : Control {
+            label: "Abrir"; enabled: !root.item.backend;
+            clicked => { Session.action(root.item.key); Session.message = root.item.title; }
+        }
+      }
+      if !root.item.subtitle.is-empty : Text { text: root.item.subtitle; color: Theme.text-2; font-size: 12px; wrap: word-wrap; }
+      if root.item.backend : Label { text: "Requer backend"; color: Theme.text-3; font-size: 11px; }
+      if root.item.kind == "info" : Label { text: root.item.detail; color: Theme.text-2; }
+      if root.item.kind == "slider" && !root.item.backend : SliderBar {
+        label: root.item.title;
+        value: (root.value - root.item.minimum) / max(1, root.item.maximum - root.item.minimum);
+        moved(fraction) => { Session.change-setting(root.item.index, root.item.key, round(root.item.minimum + fraction * (root.item.maximum - root.item.minimum))); }
+      }
+      if root.item.kind == "swatch" : HorizontalLayout {
+        spacing: 8px;
+        for option[i] in root.item.options : Rectangle {
+            width: 46px;
+            height: 34px;
+            border-radius: 10px;
+            border-width: Session.setting(root.item.index, root.item.initial) == i ? 2px : 1px;
+            border-color: Session.setting(root.item.index, root.item.initial) == i ? Theme.accent : Theme.line.with-alpha(0.5);
+            background: i == 0 ? Theme.card-hover : i == 1 ? #6750a4 : i == 2 ? #2e7d6b : i == 3 ? #b5563a : i == 4 ? #3b6fb6 : #8a5a9e;
+            Label { text: i == 0 ? "Auto" : option == "Lavanda" ? "Lav." : option; color: i == 0 ? Theme.text : white; horizontal-alignment: center; font-size: 9px; }
+            TouchArea { clicked => { Session.change-setting(root.item.index, root.item.key, i); } }
+        }
+      }
+      if root.item.options.length > 0 && root.item.kind != "swatch" : Chips {
+        labels: root.item.options; selected: root.value;
+        changed(i) => { if !root.item.backend { Session.change-setting(root.item.index, root.item.key, i); } }
+      }
+    }
+}
+
+component PreferencePages inherits VerticalLayout {
+    in-out property <string> query;
+    spacing: 10px;
+    for p[i] in Catalog.settings : VerticalLayout {
+        if i == Session.settings-tab || !root.query.is-empty : VerticalLayout {
+            spacing: 12px;
+            for group in p.sections : VerticalLayout {
+                spacing: 9px;
+                if root.query.is-empty : Section { title: group.title; }
+                for item in group.items : VerticalLayout {
+                    if item.key != "vinylMode" && Session.match(item.title + " " + item.subtitle, root.query) : PreferenceItem { item: item; }
+                }
+            }
+        }
+    }
+}
+
+component MobilePreference inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <string> detail;
+    in property <image> icon;
+    in property <bool> toggle;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> divider;
+    callback clicked;
+    height: max(55px, row.preferred-height);
+    opacity: root.enabled ? 1 : 0.46;
+    background: tap.pressed ? Theme.card-hover : transparent;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+    row := HorizontalLayout {
+        padding: 12px; padding-left: 16px; padding-right: 16px; spacing: 12px;
+        if root.icon.width > 0 : Rectangle {
+            width: 24px;
+            Image { width: 23px; height: 23px; source: root.icon; colorize: Theme.text; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center; spacing: 2px;
+            Text { text: root.title; color: Theme.text; font-size: 15px; wrap: word-wrap; }
+            if !root.subtitle.is-empty : Text { text: root.subtitle; color: Theme.text-2; font-size: 13px; wrap: word-wrap; }
+        }
+        if !root.detail.is-empty : Label { text: root.detail; color: Theme.text-2; font-size: 13px; }
+        if !root.toggle : Rectangle {
+            width: 16px;
+            Image { width: 16px; height: 16px; source: @image-url("assets/chev.svg"); colorize: Theme.text-3; }
+        }
+        if root.toggle : Rectangle {
+            width: 65px; height: 28px; border-radius: 10px;
+            background: root.checked ? Theme.accent : Theme.text.with-alpha(0.19);
+            Rectangle { x: root.checked ? 24px : 2px; width: 39px; height: 24px; border-radius: 12px; background: root.checked ? Theme.on-accent : Theme.text; }
+        }
+    }
+    if root.divider : Rectangle {
+        x: 54px; y: 0px; width: parent.width - self.x; height: 1px;
+        background: Theme.text.with-alpha(0.07);
+    }
+    tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+component PreferenceCard inherits Rectangle {
+    background: Theme.dark ? #1c1c1e : Theme.card;
+    border-radius: 12px;
+    clip: true;
+    @children
+}
+
+component MobilePreferences inherits VerticalLayout {
+    in-out property <string> query;
+    private property <int> selected: Session.mobile-settings-section;
+    private property <[string]> qualities: ["Baixa", "Média", "Alta", "Sem perdas"];
+    spacing: 10px;
+    if root.selected == -1 : SearchField { hint: "Buscar nas configurações"; text <=> root.query; }
+    if root.selected == -1 && root.query.is-empty : VerticalLayout {
+        spacing: 24px;
+        PreferenceCard {
+            preferred-height: account.preferred-height;
+            account := VerticalLayout {
+                MobilePreference { title: "Conta e integrações"; icon: @image-url("assets/user.svg"); clicked => { Session.mobile-settings-section = 8; } }
+            }
+        }
+        VerticalLayout {
+            spacing: 7px;
+            Label { text: "QUALIDADE DE ÁUDIO"; font-size: 11px; color: Theme.text-2; }
+            PreferenceCard {
+                preferred-height: audio.preferred-height;
+                audio := VerticalLayout {
+                    MobilePreference { title: "Fontes"; subtitle: "De onde vem o áudio e a ordem usada"; icon: @image-url("assets/radio.svg"); clicked => { Session.mobile-settings-section = 4; } }
+                    MobilePreference { title: "Transmissão direta da fonte"; toggle: true; checked: Session.direct-stream; clicked => { Session.direct-stream = !Session.direct-stream; } }
+                    MobilePreference { title: "No Wi-Fi"; detail: root.qualities[Session.setting(41, 3)]; icon: @image-url("assets/wifi.svg"); divider: true; clicked => { Session.mobile-settings-section = 13; } }
+                    MobilePreference { title: "Nos dados móveis"; detail: root.qualities[Session.cellular-quality]; icon: @image-url("assets/signal.svg"); divider: true; clicked => { Session.mobile-settings-section = 14; } }
+                    MobilePreference { title: "Dolby Atmos"; subtitle: "Este dispositivo não suporta Atmos. As músicas tocarão na versão padrão."; icon: @image-url("assets/dolby.svg"); toggle: true; enabled: false; divider: true; }
+                }
+            }
+        }
+        PreferenceCard {
+            preferred-height: general.preferred-height;
+            general := VerticalLayout {
+                for index[i] in [6, 3, 1, 2, 5, 7, 0, 9, 10, 11, 12] : MobilePreference {
+                    title: index == 3 ? "Reprodução" : Catalog.settings[index].title;
+                    icon: Catalog.settings[index].icon; divider: i > 0;
+                    clicked => { Session.mobile-settings-section = index; }
+                }
+            }
+        }
+    }
+    if root.selected >= 0 && root.selected < Catalog.settings.length : VerticalLayout {
+        spacing: 8px;
+        Section { title: Catalog.settings[root.selected].title; }
+        for group in Catalog.settings[root.selected].sections : VerticalLayout {
+            spacing: 9px;
+            Section { title: group.title; }
+            for item in group.items : VerticalLayout {
+                if item.key != "vinylMode" : PreferenceItem { item: item; }
+            }
+        }
+    }
+    if root.selected >= Catalog.settings.length : VerticalLayout {
+        spacing: 8px;
+        Section { title: root.selected == 13 ? "Qualidade no Wi-Fi" : "Qualidade nos dados móveis"; }
+        Chips {
+            labels: root.qualities;
+            selected: root.selected == 13 ? Session.setting(41, 3) : Session.cellular-quality;
+            changed(i) => { if (root.selected == 13) { Session.change-setting(41, "streamQ", i); } else { Session.cellular-quality = i; } }
+        }
+    }
+    if root.selected == -1 && !root.query.is-empty : PreferencePages { query <=> root.query; }
+}
+
+export component Settings inherits VerticalLayout {
+    in property <bool> wide;
+    private property <string> query;
+    spacing: 10px;
+    if root.wide : HorizontalLayout {
+        spacing: 16px;
+        VerticalLayout {
+            width: 220px; spacing: 5px; alignment: start;
+            for p[i] in Catalog.settings : Control {
+                height: 42px; leading: true; label: p.title; icon: p.icon; surface: true;
+                active: Session.settings-tab == i && root.query.is-empty;
+                clicked => { Session.settings-tab = i; root.query = ""; }
+            }
+        }
+        VerticalLayout {
+            spacing: 12px;
+            SearchField { hint: "Pesquisar configurações"; text <=> root.query; }
+            PreferencePages { query <=> root.query; }
+        }
+    }
+    if !root.wide : MobilePreferences { query <=> root.query; }
+}

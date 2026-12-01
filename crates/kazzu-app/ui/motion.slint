@@ -1,0 +1,404 @@
+// Motion Design System - Kazzu
+// Animações compartilhadas, curvas naturais e tokens de movimento
+// Preserva identidade visual, granulado, layout e funcionalidades
+
+import { Theme } from "theme.slint";
+
+export global MotionCurve {
+    out property <easing> response: cubic-bezier(0.2, 0.8, 0.2, 1);
+    out property <easing> enter: cubic-bezier(0.16, 1, 0.3, 1);
+    out property <easing> spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+    out property <easing> spring-soft: cubic-bezier(0.4, 1.2, 0.5, 1);
+    out property <easing> spring-firm: cubic-bezier(0.25, 1.4, 0.5, 1);
+    out property <easing> elastic: cubic-bezier(0.5, 1.6, 0.5, 1);
+    out property <easing> morph: cubic-bezier(0.4, 0.0, 0.2, 1);
+    out property <easing> decel: cubic-bezier(0.0, 0.55, 0.45, 1);
+    out property <easing> accel: cubic-bezier(0.55, 0.0, 1, 0.45);
+    out property <easing> standard: cubic-bezier(0.2, 0.0, 0.38, 0.9);
+    out property <easing> emphasized: cubic-bezier(0.2, 0.0, 0.0, 1);
+}
+
+export global MotionTokens {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <float> speed: root.enabled ? 1.0 : 0.0;
+    
+    out property <duration> instant: 0ms;
+    out property <duration> micro: 80ms * root.speed;
+    out property <duration> fast: 160ms * root.speed;
+    out property <duration> medium: 240ms * root.speed;
+    out property <duration> slow: 360ms * root.speed;
+    out property <duration> xslow: 500ms * root.speed;
+    
+    out property <duration> stagger-base: 24ms * root.speed;
+    out property <duration> stagger-max: 200ms * root.speed;
+    out property <duration> hover: 120ms * root.speed;
+    out property <duration> press: 80ms * root.speed;
+    out property <duration> focus: 100ms * root.speed;
+    out property <duration> reveal: 300ms * root.speed;
+    out property <duration> morph: 400ms * root.speed;
+    out property <duration> page: 360ms * root.speed;
+    out property <duration> sheet: 400ms * root.speed;
+    out property <duration> collapse: 320ms * root.speed;
+    out property <duration> chromatic: 600ms * root.speed;
+}
+
+export component HoverLift inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <length> lift-distance: 4px;
+    in property <length> shadow-blur: 16px;
+    in property <length> shadow-offset: 6px;
+    in property <color> shadow-color: #00000050;
+    in property <float> scale-factor: 1.02;
+    
+    private property <bool> pressed;
+    
+    transform-scale: root.enabled && root.pressed ? 0.98 : root.enabled && tap.has-hover ? root.scale-factor : 1;
+    drop-shadow-blur: root.enabled && tap.has-hover ? root.shadow-blur : 0;
+    drop-shadow-offset-y: root.enabled && tap.has-hover ? root.shadow-offset : 0;
+    drop-shadow-color: root.shadow-color;
+    
+    animate transform-scale {
+        duration: root.pressed ? MotionTokens.press : tap.has-hover ? MotionTokens.hover : MotionTokens.fast;
+        easing: root.pressed ? MotionCurve.spring : MotionCurve.spring-soft;
+    }
+    animate drop-shadow-blur, drop-shadow-offset-y {
+        duration: MotionTokens.hover;
+        easing: MotionCurve.response;
+    }
+    
+    tap := TouchArea {
+        enabled: root.enabled;
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down { root.pressed = true; }
+            if event.kind == PointerEventKind.up { root.pressed = false; }
+        }
+    }
+}
+
+export component StaggerReveal inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <int> index: 0;
+    in property <int> max-index: 8;
+    in property <duration> base-delay: MotionTokens.stagger-base;
+    in property <duration> max-delay: MotionTokens.stagger-max;
+    in property <length> start-offset: 8px;
+    in property <easing> reveal-easing: MotionCurve.enter;
+    
+    private property <bool> revealed: !root.enabled || root.index == 0;
+    private property <duration> delay: root.enabled ? clamp(root.index * root.base-delay, 0ms, root.max-delay) : 0ms;
+    
+    opacity: root.revealed ? 1 : 0;
+    
+    animate opacity {
+        delay: root.delay;
+        duration: MotionTokens.reveal;
+        easing: root.reveal-easing;
+    }
+    
+    Timer {
+        running: root.enabled && !root.revealed;
+        interval: root.delay + MotionTokens.reveal;
+        triggered => { root.revealed = true; }
+    }
+}
+
+export component CoverZoom inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <image> art;
+    in property <color> tone: Theme.card-hover;
+    in property <float> zoom-factor: 1.06;
+    in property <duration> zoom-duration: MotionTokens.medium;
+    
+    clip: true;
+    border-radius: Theme.radius-tile;
+    
+    Image {
+        width: parent.width * (tap.has-hover && root.enabled ? root.zoom-factor : 1);
+        height: parent.height * (tap.has-hover && root.enabled ? root.zoom-factor : 1);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.art;
+        image-fit: cover;
+        animate width, height, x, y {
+            duration: root.zoom-duration;
+            easing: MotionCurve.spring-soft;
+        }
+    }
+    
+    tap := TouchArea { }
+}
+
+export component IconMorph inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <image> from-icon;
+    in property <image> to-icon;
+    in property <bool> morphed;
+    in property <duration> morph-duration: MotionTokens.morph;
+    in property <float> scale-from: 1.0;
+    in property <float> scale-to: 1.15;
+    callback clicked();
+
+    private property <float> progress: root.morphed ? 1 : 0;
+    private property <float> scale: root.enabled ? (root.scale-from + (root.scale-to - root.scale-from) * root.progress) : 1;
+    private property <angle> rotation: root.morphed ? 180deg : 0deg;
+
+    clip: true;
+    Image {
+        width: parent.width * root.scale;
+        height: parent.height * root.scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        source: root.progress < 0.5 ? root.from-icon : root.to-icon;
+        transform-rotation: root.rotation;
+        colorize: Theme.accent;
+        animate width, height, x, y {
+            duration: root.morph-duration;
+            easing: MotionCurve.morph;
+        }
+        animate transform-rotation {
+            duration: root.morph-duration;
+            easing: MotionCurve.spring;
+        }
+    }
+    tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+export component HeartPop inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <bool> favorited;
+    in property <length> glyph-size: 20px;
+    in property <image> outline-icon: @image-url("assets/heart.svg");
+    in property <image> filled-icon: @image-url("assets/heart-filled.svg");
+    callback clicked();
+
+    private property <float> pop-scale: root.favorited ? 1.25 : 1;
+
+    Image {
+        width: root.glyph-size * root.pop-scale;
+        height: root.glyph-size * root.pop-scale;
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        image-fit: contain;
+        source: root.favorited ? root.filled-icon : root.outline-icon;
+        colorize: root.favorited ? Theme.accent : Theme.text;
+        animate width, height, x, y, colorize {
+            duration: root.enabled ? 300ms : 0ms;
+            easing: root.favorited ? MotionCurve.elastic : MotionCurve.spring;
+        }
+    }
+    tap := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component ChromaticTransition inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <color> from-color;
+    in property <color> to-color;
+    in property <float> progress;
+    in property <duration> duration: MotionTokens.chromatic;
+    
+    background: @linear-gradient(135deg, root.from-color.mix(root.to-color, root.progress), root.to-color.mix(root.from-color, 1 - root.progress));
+}
+
+export component GlassReflection inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <bool> cursor-tracking: true;
+    in property <float> reflection-intensity: 0.4;
+    in property <length> reflection-width: 120px;
+    in property <length> reflection-height: 3px;
+    
+    glass-pointer := TouchArea { }
+    
+    if root.cursor-tracking && root.enabled : Rectangle {
+        x: min(root.width - root.reflection-width, max(0px, glass-pointer.mouse-x - root.reflection-width / 2));
+        y: 2px;
+        width: root.reflection-width;
+        height: root.reflection-height;
+        border-radius: root.reflection-height / 2;
+        background: @linear-gradient(90deg, transparent, Theme.text.with-alpha(root.reflection-intensity), transparent);
+        opacity: glass-pointer.has-hover ? 0.7 : 0;
+        animate opacity {
+            duration: MotionTokens.micro;
+            easing: MotionCurve.response;
+        }
+    }
+    
+    if root.enabled : Rectangle {
+        border-radius: root.border-radius;
+        background: @linear-gradient(145deg, Theme.text.with-alpha(0.12 * root.reflection-intensity), transparent 60%);
+        opacity: glass-pointer.has-hover ? 0.3 : 0;
+        animate opacity {
+            duration: MotionTokens.fast;
+            easing: MotionCurve.response;
+        }
+    }
+}
+
+export component SidebarAnimation inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <bool> collapsed;
+    in property <length> expanded-width;
+    in property <length> collapsed-width: 78px;
+    in property <duration> duration: MotionTokens.collapse;
+    
+    private property <length> current-width: root.collapsed ? root.collapsed-width : root.expanded-width;
+    
+    animate current-width {
+        duration: root.duration;
+        easing: MotionCurve.emphasized;
+    }
+    
+    changed collapsed => {
+        root.current-width = root.collapsed ? root.collapsed-width : root.expanded-width;
+    }
+}
+
+export component DragFeedback inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <bool> dragging;
+    in property <int> drag-index: -1;
+    in property <length> item-height: 56px;
+    in property <float> lift-scale: 1.04;
+    in property <color> drag-accent: Theme.accent;
+    
+    private property <float> feedback-opacity: root.dragging ? 0.15 : 0;
+    private property <length> indicator-y: root.drag-index >= 0 ? root.drag-index * root.item-height : -100px;
+    
+    animate feedback-opacity {
+        duration: MotionTokens.fast;
+        easing: MotionCurve.response;
+    }
+    animate indicator-y {
+        duration: MotionTokens.medium;
+        easing: MotionCurve.spring-soft;
+    }
+    
+    if root.dragging : Rectangle {
+        x: 0; y: root.indicator-y;
+        width: parent.width; height: root.item-height;
+        background: root.drag-accent.with-alpha(root.feedback-opacity);
+        border-width: 2px;
+        border-color: root.drag-accent;
+        border-radius: 8px;
+    }
+}
+
+export component SkeletonShimmer inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <length> line-width: 160px;
+    in property <duration> cycle: 1200ms;
+    
+    private property <float> shimmer: 0;
+    
+    background: @linear-gradient(
+        90deg,
+        Theme.text.with-alpha(0.06),
+        Theme.text.with-alpha(0.16),
+        Theme.text.with-alpha(0.06)
+    );
+    opacity: 1;
+    
+    Timer {
+        running: root.enabled;
+        interval: 16ms;
+        triggered => {
+            root.shimmer = Math.mod(root.shimmer + 16ms / root.cycle, 1);
+        }
+    }
+}
+
+export component AnimatedTooltip inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <string> text;
+    in property <bool> show: false;
+    in property <duration> duration: MotionTokens.micro;
+    
+    private property <float> tooltip-opacity: root.show && root.enabled ? 1 : 0;
+    private property <float> tooltip-scale: root.show && root.enabled ? 1 : 0.85;
+    private property <length> tooltip-offset: root.show ? 0px : 6px;
+    
+    opacity: root.tooltip-opacity;
+    transform-scale: root.tooltip-scale;
+    y: root.tooltip-offset;
+    
+    animate opacity, transform-scale, y {
+        duration: root.duration;
+        easing: MotionCurve.response;
+    }
+    
+    width: tip.preferred-width + 16px;
+    height: 28px;
+    border-radius: 8px;
+    background: Theme.card;
+    border-width: 1px;
+    border-color: Theme.line.with-alpha(0.3);
+    drop-shadow-blur: 8px;
+    drop-shadow-offset-y: 3px;
+    drop-shadow-color: #00000040;
+    
+    tip := Rectangle {
+        x: 8px;
+        width: parent.width - 16px;
+        Text { text: root.text; font-size: 12px; color: Theme.text; }
+    }
+}
+
+export component ContextMenu inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <bool> open;
+    in property <length> menu-max-width: 200px;
+    in property <duration> duration: MotionTokens.medium;
+    
+    private property <float> menu-opacity: root.open && root.enabled ? 1 : 0;
+    private property <float> menu-scale: root.open && root.enabled ? 1 : 0.92;
+    
+    opacity: root.menu-opacity;
+    transform-scale: root.menu-scale;
+    
+    animate opacity, transform-scale {
+        duration: root.duration;
+        easing: root.open ? MotionCurve.enter : MotionCurve.response;
+    }
+    
+    width: min(root.menu-max-width, content.preferred-width);
+    background: Theme.card;
+    border-radius: 12px;
+    border-width: 1px;
+    border-color: Theme.line.with-alpha(0.25);
+    backdrop-blur: 16px;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000055;
+    
+    content := VerticalLayout {
+        padding: 4px;
+        spacing: 2px;
+        @children
+    }
+}
+
+export component PageTransition inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <bool> ready;
+    in property <duration> duration: MotionTokens.page;
+    
+    opacity: root.ready || !root.enabled ? 1 : 0.65;
+    
+    animate opacity {
+        duration: root.ready ? root.duration : 0ms;
+        easing: MotionCurve.enter;
+    }
+}
+
+export component SheetTransition inherits Rectangle {
+    in property <bool> enabled: Theme.motion-enabled;
+    in property <float> reveal: 0;
+    in property <duration> duration: MotionTokens.sheet;
+    
+    opacity: root.reveal;
+    transform-scale: 0.95 + 0.05 * root.reveal;
+    
+    animate opacity, transform-scale {
+        duration: root.duration;
+        easing: root.reveal > 0.5 ? MotionCurve.enter : MotionCurve.response;
+    }
+}

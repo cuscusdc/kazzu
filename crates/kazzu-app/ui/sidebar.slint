@@ -1,0 +1,194 @@
+// Kazzu Desktop — sidebar compacta, inspirada na organização do BitChord.
+// Reutiliza os controles, modelos, tokens e ações existentes do Kazzu.
+import { Theme, MotionCurve } from "theme.slint";
+import { Session, Page } from "state.slint";
+import { Catalog } from "catalog.slint";
+import { Control, Glass, Label } from "components.slint";
+
+struct Destination { title: string, icon: image, page: Page }
+
+// Moldura atrás do conteúdo: preserve a integração do estado colapsado.
+export component SidebarFrame inherits Rectangle {
+    in property <float> collapse;
+    border-radius: 24px + 4px * root.collapse;
+    border-width: 1px;
+    border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
+    background: Theme.card.with-alpha(0.60);
+    backdrop-blur: 12px;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000038;
+    opacity: root.collapse;
+    animate border-radius { duration: Theme.motion-slow; easing: MotionCurve.response; }
+}
+
+// Linha compacta de playlist: ícone original à esquerda, nome à direita.
+// Fundo discreto no hover e destaque dinâmico quando a playlist está aberta.
+component PlaylistRow inherits Rectangle {
+    in property <string> title;
+    in property <color> tone;
+    in property <string> glyph;
+    in property <bool> selected;
+    callback clicked();
+    height: 40px;
+    border-radius: 8px;
+    background: root.selected ? Theme.accent.with-alpha(0.16) : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : transparent);
+    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    HorizontalLayout {
+        padding-left: 6px; padding-right: 8px; spacing: 10px;
+        // Ícone original: fundo no tom da playlist + glifo branco (coração, nota...).
+        Rectangle {
+            width: 28px; height: 28px; border-radius: 6px;
+            background: root.tone;
+            Image {
+                x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                width: 18px; height: 18px;
+                source: root.glyph == "♥" ? @image-url("assets/heart.svg") : @image-url("assets/queue.svg");
+                colorize: white;
+            }
+        }
+        Label {
+            horizontal-stretch: 1;
+            text: root.title; font-weight: 600; font-size: 13px;
+        }
+    }
+    if root.selected : Rectangle {
+        x: 0px; y: (parent.height - 16px) / 2;
+        width: 2px; height: 16px; border-radius: 1px;
+        background: Theme.accent;
+    }
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => { root.clicked(); }
+    tap := TouchArea { clicked => { root.clicked(); } }
+    keyboard := FocusScope {
+        enabled: true;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <float> collapse;
+    in property <length> rail: root.width;
+    in property <bool> show-explore;
+    in property <Page> page;
+
+    private property <[Destination]> destinations: [
+        { title: "Início", icon: @image-url("assets/home.svg"), page: Page.home },
+        { title: "Explorar", icon: @image-url("assets/compass.svg"), page: Page.explore },
+        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library }
+    ];
+
+    private property <bool> expanded: root.collapse < 0.5 && root.rail >= 160px;
+    private property <length> inset: 12px;
+    private property <length> nav-top: 92px;
+    private property <length> nav-height: 38px;
+    private property <length> nav-step: 42px;
+    private property <int> nav-count: root.show-explore ? 3 : 2;
+    private property <length> nav-end: root.nav-top + (root.nav-count - 1) * root.nav-step + root.nav-height;
+    private property <length> list-top: root.nav-end + 15px;
+    private property <length> row-height: 40px;
+    private property <length> row-step: 42px;
+    private property <length> header-height: 22px;
+    private property <length> list-content-height: root.header-height + Catalog.all-playlists.length * root.row-step + 8px;
+
+    background: transparent;
+    border-width: 0px;
+    clip: false;
+
+    // A superfície muda de largura com a janela; nenhum controle é duplicado.
+    Glass {
+        x: 0px; y: 0px; width: root.rail; height: root.height;
+        border-radius: 28px;
+        border-width: 1px;
+        border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
+        background: Theme.card.with-alpha(0.60);
+        backdrop-blur: 12px;
+        drop-shadow-blur: 0px;
+        drop-shadow-offset-y: 0px;
+        drop-shadow-color: transparent;
+        opacity: 1 - root.collapse;
+    }
+
+    // Marca fixa no mesmo eixo dos ícones; wordmark visível apenas quando cabe.
+    Image {
+        x: 22px; y: 18px; width: 20px; height: 20px;
+        source: @image-url("assets/mark.svg");
+        colorize: root.expanded ? Theme.accent : Theme.text;
+    }
+    if root.expanded : Image {
+        x: 53px; y: 12px; width: 97px; height: 32px;
+        source: @image-url("assets/word.svg"); colorize: Theme.text;
+        opacity: max(0, min(1, 1 - root.collapse * 2));
+    }
+
+    // A seta continua abaixo da marca nos dois estados.
+    Control {
+        x: 13px; y: 44px; width: 38px; height: 38px;
+        circle: true; glyph-size: 20px; icon-only: true;
+        tooltip-right: !root.expanded;
+        label: Session.collapsed ? "Expandir menu" : "Recolher menu";
+        icon: @image-url("assets/chev.svg");
+        icon-rotation: root.expanded ? 180deg : 0deg;
+        active: false; accent-active-icon: true;
+        clicked => { Session.collapsed = !Session.collapsed; }
+    }
+
+    for d[i] in root.destinations : Control {
+        visible: d.page != Page.explore || root.show-explore;
+        x: root.inset;
+        y: root.nav-top + (d.page == Page.library && !root.show-explore ? 1 : i) * root.nav-step;
+        width: root.expanded ? max(40px, root.rail - 2 * root.inset) : 40px;
+        height: root.nav-height;
+        leading: root.expanded;
+        circle: false;
+        glyph-size: 20px;
+        icon-only: !root.expanded;
+        tooltip-right: !root.expanded;
+        label: d.title; icon: d.icon;
+        active: root.page == d.page;
+        mark-active: false;
+        accent-rail: root.page == d.page;
+        accent-active-icon: true;
+        clicked => { Session.go(d.page); }
+    }
+
+    // Divisor discreto, sem bordas em torno de cada linha.
+    Rectangle {
+        x: root.inset; y: root.nav-end + 7px;
+        width: root.expanded ? max(0px, root.rail - 2 * root.inset) : 40px;
+        height: 1px;
+        background: Theme.line.with-alpha(0.32);
+    }
+
+    // Altura da área visível e altura do conteúdo calculadas separadamente.
+    // Seção única "Playlists" com todas as playlists (fixadas primeiro).
+    // Não há listas ou atalhos adicionais no modo colapsado.
+    if root.expanded && root.height > root.list-top + root.inset : playlists := Flickable {
+        x: root.inset; y: root.list-top;
+        width: max(0px, root.rail - 2 * root.inset);
+        height: max(0px, root.height - root.list-top - root.inset);
+        content-width: self.width;
+        content-height: max(self.height, root.list-content-height);
+        interactive: true;
+
+        Label {
+            x: 0px; y: 0px; width: playlists.width; height: 18px;
+            text: "PLAYLISTS"; color: Theme.text-3;
+            font-size: 10px; font-weight: 700; letter-spacing: 0.6px;
+        }
+        // Reutiliza o ícone original (glyph/tone) de cada playlist do catálogo.
+        for p[i] in Catalog.all-playlists : PlaylistRow {
+            x: 0px; y: root.header-height + i * root.row-step;
+            width: playlists.width; height: root.row-height;
+            title: p.title; tone: p.tone; glyph: p.glyph;
+            selected: Session.page == Page.playlist && Session.playlist-title == p.title;
+            clicked => { Session.open-playlist(p.title); }
+        }
+    }
+    // Rodapé vazio: sem perfil, ajustes ou novos atalhos.
+}

@@ -1,0 +1,316 @@
+import { Theme, MotionCurve } from "theme.slint";
+import { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, SheetTransition, DragFeedback } from "motion.slint";
+
+export { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, SheetTransition, DragFeedback }
+
+export component Label inherits Text {
+    color: Theme.text;
+    font-size: 14px;
+    vertical-alignment: center;
+    overflow: elide;
+}
+
+export component SkeletonLine inherits SkeletonShimmer {
+    private property <bool> bright;
+    width: root.line-width; height: 12px;
+    border-radius: 6px;
+    Timer { running: Theme.motion-enabled; interval: 900ms; triggered => { root.bright = !root.bright; } }
+}
+
+export component Glass inherits Rectangle {
+    in property <float> reflection;
+    in property <bool> cursor-reflection;
+    glass-pointer := TouchArea { }
+    if root.cursor-reflection && Theme.motion-enabled : Rectangle {
+        x: min(root.width - 110px, max(0px, glass-pointer.mouse-x - 55px));
+        y: 1px; width: 110px; height: 2px; border-radius: 1px;
+        background: Theme.text.with-alpha(0.4);
+        opacity: glass-pointer.has-hover ? 0.65 : 0;
+        animate opacity { duration: Theme.motion-medium; easing: MotionCurve.response; }
+    }
+    if root.reflection > 0 : Rectangle {
+        border-radius: root.border-radius;
+        background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), transparent 55%);
+        opacity: root.reflection;
+    }
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: @linear-gradient(165deg, #ffffffa8 0%, Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) 42%, #ffffff42 100%);
+    background: @linear-gradient(160deg, #ffffff2e 0%, Theme.glass 48%, Theme.accent.with-alpha(0.10) 100%);
+    backdrop-blur: 36px;
+    drop-shadow-blur: 28px;
+    drop-shadow-offset-y: 10px;
+    drop-shadow-color: #00000052;
+    Rectangle {
+        x: 1px; y: 1px;
+        width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
+        border-radius: max(0px, parent.border-radius - 1px);
+        border-width: 1px;
+        border-color: @linear-gradient(180deg, #ffffff38 0%, transparent 45%, #ffffff1c 100%);
+        background: @linear-gradient(180deg, #ffffff1f 0%, transparent 42%);
+    }
+    GlassReflection {
+        enabled: root.cursor-reflection;
+        cursor-tracking: root.cursor-reflection;
+        reflection-intensity: 0.4;
+    }
+}
+
+export component Control inherits HoverLift {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> active;
+    in property <bool> tint-only;
+    in property <bool> mark-active: true;
+    in property <bool> filled;
+    in property <bool> subtle;
+    in property <bool> surface;
+    in property <bool> strong-surface;
+    in property <bool> accent-rail;
+    in property <bool> leading;
+    in property <length> glyph-size: 20px;
+    in property <bool> icon-only;
+    in property <string> tooltip: root.icon-only ? root.label : "";
+    in property <bool> circle;
+    in property <bool> tooltip-right;
+    in property <bool> accent-active-icon;
+    in property <bool> light-icons;
+    in property <angle> icon-rotation: 0deg;
+    in property <color> circle-active-fill: Theme.accent.with-alpha(0.18);
+    callback clicked();
+    min-height: 36px;
+    min-width: root.icon-only ? 36px : line.preferred-width + 24px;
+    border-radius: root.circle ? self.height / 2 : min(self.height / 2, 10px);
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? root.circle-active-fill : Theme.accent-container) : root.light-icons && (tap.has-hover || keyboard.has-focus) ? #2a2a2a : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    border-width: root.strong-surface || root.surface ? 1px : 0px;
+    border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) : transparent;
+    backdrop-blur: root.surface ? 18px : 0px;
+    opacity: root.enabled ? 1 : 0.45;
+    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    animate border-color { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    animate opacity { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    // Feedback stays inside the existing hit area and retains the text contrast.
+    if root.surface || root.strong-surface || root.filled : Rectangle {
+        border-radius: root.border-radius;
+        background: @linear-gradient(145deg, Theme.text.with-alpha(0.15), transparent 72%);
+        opacity: tap.pressed ? 0.24 : tap.has-hover ? 0.65 : 0;
+        animate opacity { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    if root.icon-only : Image {
+        transform-scale: Theme.motion-enabled && tap.pressed ? 0.89 : 1;
+        transform-rotation: root.icon-rotation;
+        animate transform-scale { duration: tap.pressed ? Theme.motion-fast : Theme.motion-medium; easing: MotionCurve.spring; }
+        animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
+        x: (root.width - root.glyph-size) / 2; y: (root.height - root.glyph-size) / 2;
+        width: root.glyph-size; height: root.glyph-size;
+        source: root.icon; colorize: root.filled ? Theme.on-accent : root.light-icons ? #ffffff : root.active && (root.tint-only || root.accent-active-icon) ? Theme.accent : Theme.text;
+    }
+    line := HorizontalLayout {
+        transform-scale: Theme.motion-enabled && tap.pressed ? 0.96 : 1;
+        animate transform-scale { duration: tap.pressed ? Theme.motion-fast : Theme.motion-medium; easing: MotionCurve.spring; }
+        alignment: root.leading ? start : center;
+        padding-left: root.leading ? 12px : 0px;
+        spacing: 8px;
+        if !root.icon-only && root.icon.width > 0 : Rectangle {
+            width: root.glyph-size;
+            Image {
+                source: root.icon; width: root.glyph-size; height: root.glyph-size;
+                colorize: root.filled ? Theme.on-accent : Theme.text;
+                transform-rotation: root.icon-rotation;
+                animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
+            }
+        }
+        if !root.icon-only : Label {
+            text: root.label;
+            color: root.filled ? Theme.on-accent : Theme.text;
+            font-weight: 650;
+        }
+    }
+    if root.accent-rail : Rectangle {
+        x: 0px; y: (parent.height - 18px) / 2;
+        width: 2px; height: 18px; border-radius: 1px;
+        background: Theme.accent;
+    }
+    if !root.tooltip.is-empty && tap.has-hover && !tap.pressed : AnimatedTooltip {
+        text: root.tooltip;
+        visible: true;
+        y: root.tooltip-right ? (parent.height - self.height) / 2 : -32px;
+        x: root.tooltip-right ? parent.width + 10px : (parent.width - self.width) / 2;
+    }
+    tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    keyboard := FocusScope {
+        enabled: root.enabled;
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component Section inherits HorizontalLayout {
+    in property <string> title;
+    in property <string> action;
+    callback clicked();
+    Label { horizontal-stretch: 1; text: root.title; font-size: 22px; font-weight: 800; }
+    if !root.action.is-empty : Control { label: root.action; clicked => { root.clicked(); } }
+}
+
+export component Cover inherits CoverZoom {
+    in property <string> glyph;
+    in property <bool> crossfade;
+    private property <image> current-art;
+    init => { root.current-art = root.art; }
+    private property <image> previous-art;
+    private property <bool> fading;
+    private property <bool> swap-pending;
+    private property <float> previous-opacity: root.fading && Theme.motion-enabled ? 0 : 1;
+    animate previous-opacity {
+        duration: root.fading ? Theme.motion-medium : 0ms;
+        easing: MotionCurve.response;
+    }
+    changed art => {
+        if root.crossfade && Theme.motion-enabled && root.current-art.width > 0 {
+            root.previous-art = root.current-art;
+            root.fading = false;
+            root.swap-pending = true;
+        } else {
+            root.previous-art = @image-url("");
+            root.swap-pending = false;
+        }
+        root.current-art = root.art;
+    }
+    changed previous-opacity => { if root.previous-opacity <= 0 { root.previous-art = @image-url(""); } }
+    Timer {
+        running: root.swap-pending;
+        interval: 16ms;
+        triggered => { root.fading = true; root.swap-pending = false; }
+    }
+    background: root.tone;
+    animate background { duration: Theme.motion-slow; easing: MotionCurve.response; }
+    border-radius: Theme.radius-tile;
+    clip: true;
+    if root.art.width > 0 : Image { width: parent.width; height: parent.height; source: root.art; image-fit: cover; }
+    if root.crossfade && Theme.motion-enabled && root.previous-art.width > 0 && root.previous-opacity > 0 : Image {
+        width: parent.width; height: parent.height;
+        source: root.previous-art; image-fit: cover; opacity: root.previous-opacity;
+    }
+    if !root.glyph.is-empty : Image {
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        width: min(32px, parent.width * 0.48); height: self.width;
+        source: root.glyph == "♥" ? @image-url("assets/heart.svg") : @image-url("assets/queue.svg");
+        colorize: white;
+    }
+}
+
+export component EntryRow inherits StaggerReveal {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> art;
+    in property <color> tone: Theme.card-hover;
+    in property <string> glyph;
+    in property <bool> fade-art;
+    in property <bool> flat;
+    in property <int> stagger-index;
+    private property <bool> revealed: !Theme.motion-enabled || root.stagger-index == 0;
+    callback clicked();
+    height: 56px;
+    border-radius: 10px;
+    backdrop-blur: root.flat ? 0px : 18px;
+    drop-shadow-blur: tap.has-hover && Theme.motion-enabled ? 12px : 0px;
+    drop-shadow-offset-y: tap.has-hover && Theme.motion-enabled ? 4px : 0px;
+    drop-shadow-color: #00000045;
+    transform-scale: tap.has-hover && Theme.motion-enabled ? 1.012 : 1;
+    opacity: root.revealed ? 1 : 0;
+    animate opacity { duration: Theme.motion-medium; easing: MotionCurve.enter; }
+    Timer {
+        running: Theme.motion-enabled && !root.revealed;
+        interval: 20ms + min(8, root.stagger-index) * 28ms;
+        triggered => { root.revealed = true; }
+    }
+    animate transform-scale, drop-shadow-blur, drop-shadow-offset-y {
+        duration: Theme.motion-medium; easing: MotionCurve.spring;
+    }
+    background: tap.has-hover ? Theme.card-hover : Theme.glass;
+    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-action-default => { root.clicked(); }
+    HorizontalLayout {
+        padding: 6px;
+        spacing: 9px;
+        if root.art.width > 0 || !root.glyph.is-empty : Cover {
+            width: 44px; height: 44px; border-radius: 6px;
+            art: root.art; tone: root.tone; glyph: root.glyph; crossfade: root.fade-art;
+        }
+        VerticalLayout {
+            alignment: center;
+            Label { text: root.title; font-weight: 700; }
+            if !root.subtitle.is-empty : Label { text: root.subtitle; color: Theme.text-2; font-size: 12px; }
+        }
+    }
+    tap := TouchArea { clicked => { root.clicked(); } }
+}
+
+export component SliderBar inherits Rectangle {
+    in property <float> value;
+    in property <string> label;
+    callback moved(float);
+    min-height: 24px;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-value: "\{round(root.value * 100)}%";
+    accessible-action-increment => { root.moved(min(1, root.value + 0.05)); }
+    accessible-action-decrement => { root.moved(max(0, root.value - 0.05)); }
+    Rectangle {
+        x: 6px; y: (root.height - self.height) / 2; width: root.width - 12px;
+        height: slider-touch.pressed || slider-touch.has-hover ? 6px : 4px; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
+        animate height { duration: Theme.motion-fast; easing: MotionCurve.response; }
+        Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: Theme.accent; }
+    }
+    Rectangle {
+        x: 6px + clamp(root.value, 0, 1) * (root.width - 12px) - self.width / 2;
+        y: (root.height - self.height) / 2;
+        width: 12px; height: 12px; border-radius: 6px; background: Theme.text;
+        transform-scale: Theme.motion-enabled && slider-touch.pressed ? 1.2 : 1;
+        animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
+    }
+    slider-touch := TouchArea {
+        moved => { if self.pressed { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); } }
+        clicked => { root.moved(clamp((self.mouse-x - 6px) / max(1px, self.width - 12px), 0, 1)); }
+    }
+}
+
+export component SearchField inherits Glass {
+    in-out property <string> text;
+    in property <string> hint: "Buscar músicas, artistas ou álbuns";
+    in property <bool> shortcut;
+    callback accepted();
+    min-height: 42px;
+    border-color: Theme.line.with-alpha(0.7);
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; spacing: 9px;
+        Rectangle {
+            width: 22px;
+            Image { width: 20px; height: 20px; source: @image-url("assets/search.svg"); colorize: Theme.text-2; }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            Label { text: root.hint; horizontal-alignment: left; width: parent.width; color: Theme.text-2; visible: root.text.is-empty && !input.has-focus; }
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                text <=> root.text;
+                color: Theme.text;
+                font-size: 15px;
+                vertical-alignment: center;
+                accepted => { root.accepted(); }
+            }
+        }
+        if root.shortcut : Label { text: "Ctrl + K"; color: Theme.text-2; font-size: 11px; }
+    }
+}

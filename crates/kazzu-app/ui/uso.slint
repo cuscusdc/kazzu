@@ -1,0 +1,41 @@
+// Trechos para integrar no AppWindow existente, NÃO um AppWindow independente.
+// Copie sidebar.slint para crates/kazzu-app/ui/ e ajuste os pontos abaixo.
+
+import { Sidebar, SidebarFrame } from "sidebar.slint";
+
+// Preserve as propriedades e animações existentes do AppWindow (collapse, rail,
+// wide, top, bottom, left, right). Não declare essas propriedades duas vezes.
+// A largura rail continua variando entre Theme.rail-w e 64px.
+
+// 1. No corpo do AppWindow, substitua a moldura antiga do modo colapsado
+//    pelo trecho abaixo. Deve ser irmã da área principal, atrás do conteúdo
+//    e da camada de grão (z: -100 já existente no AppWindow).
+//
+// if root.wide && root.collapse > 0.001 : SidebarFrame {
+//     x: root.left; y: root.top;
+//     width: max(0px, parent.width - root.left - root.right);
+//     height: max(0px, parent.height - root.top - root.bottom);
+//     collapse: root.collapse;
+//     z: -101;
+// }
+//
+// 2. Substitua a antiga sidebar (ambos os estados) por esta instância,
+//    na camada de controles interativos, sem z negativo.
+//
+// if root.wide : Sidebar {
+//     x: root.left; y: root.top;
+//     width: root.rail;
+//     height: max(0px, parent.height - root.top - root.bottom);
+//     collapse: root.collapse;
+//     rail: root.rail;
+//     show-explore: Session.show-explore;
+//     page: Session.page;
+// }
+//
+// IMPORTANTE: não passar top/bottom/left/right para Sidebar. As margens
+// são aplicadas uma única vez aqui; internamente a trilha usa coordenadas locais.
+// Mantenha o posicionamento da área principal baseado em root.rail.
+// Não adicione uma segunda camada de granulado.
+//
+// Remova eventuais bindings de show-playlist-actions e callbacks de criação,
+// pesquisa e ordenação da versão anterior; não há esses botões nesta revisão.

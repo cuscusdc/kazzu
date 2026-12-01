@@ -365,7 +365,7 @@ fn first_run_scans_and_fills_home_library_and_settings() {
     let h = harness();
     let r = h.rec.borrow();
     assert_eq!(r.recents.len(), 4);
-    assert_eq!(r.collections.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["downloads", "liked", "albums", "playlists"]);
+    assert_eq!(r.collections.iter().map(|(id, _)| id.as_str()).collect::<Vec<_>>(), ["history", "liked", "albums", "playlists"]);
     assert_eq!(r.collections[2].1, "2 álbuns");
     assert_eq!(r.collections[1].1, "0 músicas");
     let (settings, providers) = r.settings.clone().unwrap();
@@ -373,7 +373,8 @@ fn first_run_scans_and_fills_home_library_and_settings() {
     assert!(settings.has_library);
     assert_eq!(providers.len(), 4);
     assert!(providers.iter().any(|p| p.id == "local" && p.connected), "a biblioteca local está ativa");
-    assert!(providers.iter().filter(|p| p.id != "local" && p.id != "ytmusic").all(|p| !p.available), "outros provedores: em breve");
+    assert!(providers.iter().any(|p| p.id == "spotify" && p.available && !p.connected), "a importação do Spotify está disponível sem sessão ativa");
+    assert!(providers.iter().any(|p| p.id == "tidal-qobuz" && !p.available));
     assert!(r.scan_seen > 0, "o scan reportou progresso");
     assert!(r.scan.is_none(), "o banner some quando o scan termina");
 }
@@ -381,19 +382,22 @@ fn first_run_scans_and_fills_home_library_and_settings() {
 #[test]
 fn clicking_a_track_loads_the_list_as_queue_and_plays() {
     let mut h = harness();
-    let id = track_id_by_title(&h, "Linha d'Água");
+    // Scan completion order is not an ordering contract; choose an item with successors from the actual view.
+    let selected = h.rec.borrow().recents[1].clone();
+    let id = track_id_by_title(&h, &selected);
     h.ctrl.play_track(&id);
-    h.pump_until("faixa tocando", |r| r.playback.playing && r.playback.now.as_ref().is_some_and(|t| t.title == "Linha d'Água"));
+    h.pump_until("faixa tocando", |r| r.playback.playing && r.playback.now.as_ref().is_some_and(|t| t.title == selected));
     let r = h.rec.borrow();
     let now = r.playback.now.as_ref().unwrap();
-    assert_eq!((now.artist.as_str(), now.album.as_str()), ("Aurora Vento", "Aurora"));
+    let expected = if selected == "Calor de Março" { ("Nina Sabiá", "Brasa") } else { ("Aurora Vento", "Aurora") };
+    assert_eq!((now.artist.as_str(), now.album.as_str()), expected);
     assert_eq!(r.playback.origin, "Recentes");
     assert!(now.playing);
     assert!(r.playing_marks.contains(&Some(id.clone())));
     assert_eq!(now.codec, "WAV");
     assert_eq!(now.detail, "16/44,1");
     drop(r);
-    // as demais faixas dos recentes viram "a seguir" (3 depois da atual, na ordem da lista)
+    // The successors in the displayed context become the upcoming queue.
     h.pump_until("fila", |r| !r.queue.is_empty());
     assert!(h.rec.borrow().queue_summary.starts_with("A seguir, "));
 }
@@ -406,6 +410,10 @@ fn progress_labels_follow_position_events_and_seek_works() {
     let (p, pos, rem) = h.rec.borrow().progress.clone();
     assert!(p > 0.0 && p <= 1.0);
     assert!(pos.starts_with("0:") && rem.starts_with('−'), "{pos} / {rem}");
+    // O relógio de teste acelera faixas curtas. Pause para a próxima faixa
+    // não substituir a posição entre o seek e a entrega dos eventos.
+    h.ctrl.toggle_play();
+    h.pump_until("pausado", |r| r.playback.has_now && !r.playback.playing);
     h.ctrl.seek(0.9);
     h.pump_until("pulou", |r| r.progress.0 >= 0.88);
 }
@@ -650,11 +658,12 @@ fn loading_a_new_list_while_playing_replaces_the_queue() {
     let mut h = harness();
     h.ctrl.play_track(&h.first_recent_id());
     h.pump_until("fila", |r| r.queue.len() >= 3);
-    let id = track_id_by_title(&h, "Horizonte");
+    let selected = h.rec.borrow().recents[1].clone();
+    let id = track_id_by_title(&h, &selected);
     h.ctrl.play_track(&id);
-    h.pump_until("trocou de faixa", |r| r.playback.now.as_ref().is_some_and(|t| t.title == "Horizonte"));
+    h.pump_until("trocou de faixa", |r| r.playback.now.as_ref().is_some_and(|t| t.title == selected));
     h.settle(300);
-    // "Horizonte" está no meio da lista dos recentes: o que vem depois dela continua na fila
+    // The selected item has successors in the actual recent list.
     assert!(!h.rec.borrow().queue.is_empty(), "fila vazia após recarregar: {:?}", h.rec.borrow().queue);
     h.ctrl.play_track(&h.first_recent_id());
     h.settle(400);
@@ -977,9 +986,9 @@ fn nothing_touches_the_network_until_the_remote_provider_is_enabled_and_asked() 
     h.settle(200);
     assert!(cat.calls().is_empty());
     assert!(h.rec.borrow().home.as_ref().is_some_and(|x| x.state == LoadStateVm::Ready), "sem rede, o Início fica pronto só com o local");
-    // ligado: só o Início (cache + feed) é pedido na abertura; nada de busca, rádio ou resolução
+    // Home and discovery load at startup; search, radio and stream resolution wait for user intent.
     let (h2, cat2) = remote_harness();
-    assert_eq!(cat2.calls(), ["peek_home", "discover"]);
+    assert_eq!(cat2.calls(), ["peek_home", "discover", "explore"]);
     drop(h2);
 }
 
@@ -1099,7 +1108,8 @@ fn unavailable_tracks_are_skipped_with_a_calm_message_and_network_failures_wait_
     assert_eq!(cat.calls().iter().filter(|c| *c == "resolve:al1").count(), before, "sem martelar");
     cat.0.lock().unwrap().fail_resolve.clear();
     h.ctrl.toast_action();
-    h.pump_until("retomou", |r| r.queue_titles.iter().any(|t| t == "Álbum faixa 1"));
+    // A retry may already have become the current item if the preceding short fixture ended.
+    h.pump_until("retomou", |r| r.queue_titles.iter().any(|t| t == "Álbum faixa 1") || (r.playback.playing && r.playback.now.as_ref().is_some_and(|t| t.title == "Álbum faixa 1")));
 }
 
 #[test]
@@ -1382,4 +1392,77 @@ fn the_player_does_not_call_a_youtube_stream_original() {
     let (mut h, _cat) = remote_harness();
     h.ctrl.play_track("yt:v3");
     h.pump_until("nota de qualidade", |r| r.playback.output_note == "Qualidade do YouTube Music, sem equalizador");
+}
+
+#[test]
+fn library_layout_is_saved_and_clamps_values_from_the_ui() {
+    let mut h = harness();
+    h.ctrl.set_library_layout(1, 2);
+    let saved = Config::load(&h._dir.path().join("config.toml")).unwrap();
+    assert_eq!((saved.library_view, saved.library_density), (1, 2));
+    h.ctrl.set_library_layout(-1, 9);
+    assert_eq!((h.ctrl.config().library_view, h.ctrl.config().library_density), (0, 2));
+}
+
+#[test]
+fn visual_preferences_survive_restart_and_clamp_invalid_style() {
+    let mut h = harness();
+    h.ctrl.set_visual_style(2, false);
+    let saved = Config::load(&h._dir.path().join("config.toml")).unwrap();
+    assert_eq!((saved.glass_style, saved.artwork_background), (2, false));
+    h.ctrl.set_visual_style(99, true);
+    assert_eq!((h.ctrl.config().glass_style, h.ctrl.config().artwork_background), (3, true));
+}
+
+#[test]
+fn settings_search_ignores_case_accents_and_extra_spaces() {
+    use kazzu_app::app::settings_match;
+    assert!(settings_match("  APARENCIA  VIDRO ", "aparência tema vidro atmosfera"));
+    assert!(settings_match("reproducao", "Reprodução qualidade fila"));
+    assert!(settings_match("", "qualquer seção"));
+    assert!(!settings_match("volume", "aparência tema vidro"));
+}
+
+#[test]
+fn back_restores_the_album_and_its_playable_tracks_across_sections() {
+    let mut h = harness();
+    let db = kazzu_library::Library::open(h._dir.path().join("data")).unwrap();
+    let album = db.albums().unwrap().into_iter().find(|album| album.title == "Aurora").unwrap();
+    h.ctrl.navigate(NavTab::Library);
+    h.ctrl.open_album(&album.id.0.to_string());
+    h.pump_until("álbum local", |r| r.detail.as_ref().is_some_and(|(name, tracks)| name == "Aurora" && tracks.len() == 3));
+    h.ctrl.open_collection("liked");
+    h.pump_until("segunda página", |r| r.detail.as_ref().is_some_and(|(name, _)| name == "Curtidos"));
+    h.ctrl.navigate(NavTab::Search);
+    h.ctrl.navigate(NavTab::Library);
+    h.ctrl.detail_closed();
+    h.pump_until("retorno ao álbum", |r| r.detail.as_ref().is_some_and(|(name, tracks)| name == "Aurora" && tracks.len() == 3));
+    h.ctrl.play_all(false);
+    h.pump_until("contexto de reprodução restaurado", |r| r.playback.origin == "Aurora");
+}
+
+#[test]
+fn playlist_editor_persists_name_order_and_removal_and_rejects_stale_indices() {
+    use kazzu_app::worker::PlaylistEdit;
+    let mut h = harness();
+    let db = kazzu_library::Library::open(h._dir.path().join("data")).unwrap();
+    let tracks: Vec<_> = db.recently_added(2).unwrap().into_iter().map(|t| t.id.0.to_string()).collect();
+    h.ctrl.create_playlist("Inicial", &tracks[0]);
+    h.pump_until("playlist criada", |r| r.playlists == ["Inicial"]);
+    let id = db.playlists().unwrap()[0].id.0.to_string();
+    h.ctrl.add_to_playlist(&tracks[1], &id);
+    h.ctrl.open_playlist(&id);
+    h.pump_until("duas faixas", |r| r.detail_vm.as_ref().is_some_and(|d| d.tracks.len() == 2));
+    h.ctrl.edit_playlist(PlaylistEdit::MoveUp { index: 1, track: tracks[1].clone() });
+    h.pump_until("nova ordem", |r| r.detail_vm.as_ref().is_some_and(|d| d.tracks.first().is_some_and(|t| t.id == tracks[1])));
+    h.ctrl.edit_playlist(PlaylistEdit::Remove { index: 0, track: tracks[0].clone() });
+    h.pump_until("índice antigo recusado", |r| r.toasts.iter().any(|(message, _)| message.contains("lista mudou")));
+    h.ctrl.edit_playlist(PlaylistEdit::Remove { index: 0, track: tracks[1].clone() });
+    h.pump_until("remoção", |r| r.detail_vm.as_ref().is_some_and(|d| d.tracks.len() == 1));
+    h.ctrl.edit_playlist(PlaylistEdit::Rename("Final".into()));
+    h.pump_until("renomeada", |r| r.playlists == ["Final"]);
+    h.pump_until("nome no detalhe", |r| r.detail_vm.as_ref().is_some_and(|d| d.title == "Final"));
+    h.ctrl.edit_playlist(PlaylistEdit::Delete);
+    h.pump_until("exclusão", |r| r.playlists.is_empty() && !r.detail_open);
+    assert!(db.playlists().unwrap().is_empty());
 }
