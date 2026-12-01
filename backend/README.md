@@ -32,6 +32,7 @@ cargo run --manifest-path backend/Cargo.toml --release --example internet_archiv
 | NetEase Cloud Music | Busca de faixas, álbuns e artistas, metadados, capas, letras LRC e streaming anônimo de faixas que o serviço entrega como gratuitas. | Experimental. Uma faixa real de 128 s foi decodificada integralmente e reproduzida até o fim em saída ALSA virtual. O acesso varia por faixa e possivelmente por região. O teste confirmado é MP3. |
 | Internet Archive | Busca, metadados e streaming progressivo de arquivos originais com licença aberta declarada pelo uploader. | O serviço não confirma a declaração de licença do uploader. |
 | Deezer | Busca de faixas, álbuns e artistas, com capas. | Catálogo real verificado. A API pública avaliada não entrega faixas completas. |
+| YouTube Music | Busca por texto de faixas, álbuns e artistas, com metadados e capas. | Experimental. Usa `ytmapi-rs` sobre a API interna do cliente web. Os IDs ficam dentro dos modelos do backend e não são solicitados ao usuário. Não resolve nem reproduz áudio. |
 | QQ Music | Busca anônima de faixas. | Catálogo real verificado. O serviço recusou a resolução de áudio anônima nas faixas consultadas. |
 | Bilibili | Metadados por ID de áudio e resolução experimental de URLs de faixas completas. | Metadados e decodificação integral de uma faixa de 230 s verificados com o serviço real. A rota continua experimental e aceita apenas busca por ID. |
 | TIDAL | Desabilitado. | A [API oficial](https://developer.tidal.com/reference) exige credenciais da integração. Os [termos do desenvolvedor](https://developer.tidal.com/documentation/guidelines/guidelines-developer-terms-3_0) indicam reprodução pelo Player oficial. |
@@ -84,6 +85,16 @@ contém áudio de serviço.
 Archive. Para usar Bilibili, instancie `BilibiliProvider` e chame `audio_metadata`
 com o ID de uma página de áudio (`/audio/au<ID>`). É possível registrar os
 adaptadores individualmente com `ProviderRegistry::register`.
+
+Para começar uma busca textual no YouTube Music e procurar equivalentes nos
+provedores que também pesquisam e transmitem, use
+`ProviderRegistry::with_youtube_music_and_public_streams().await?` e depois
+`search_youtube_music_with_sources(&query)`. O relatório contém os resultados de
+catálogo do YouTube Music e, para cada faixa, fontes que correspondem à mesma
+gravação. A comparação é conservadora; uma edição diferente ou dados
+insuficientes não são tratados como correspondência. YouTube Music fornece
+metadados nesta integração, não áudio. A API usada não é documentada para
+integrações externas e pode mudar; falhas do catálogo são retornadas no relatório.
 
 Referências de protocolo usadas nesta implementação: [Music-Api](https://github.com/MoTeam-cn/Music-Api)
 (Apache-2.0) para NetEase e QQ Music, e [bpi-rs](https://github.com/Yuelioi/bpi-rs/blob/main/src/audio/client.rs)

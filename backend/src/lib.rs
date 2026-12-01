@@ -16,6 +16,7 @@ mod qobuz;
 mod qq_music;
 mod registry;
 mod streaming;
+mod ytmusic;
 
 pub use bilibili::BilibiliProvider;
 pub use cache::MetadataCache;
@@ -34,5 +35,7 @@ pub use qobuz::QobuzProvider;
 pub use qq_music::QqMusicProvider;
 pub use registry::{
     OpenedStream, ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport,
+    TrackSources, YouTubeMusicSearchReport,
 };
 pub use streaming::{AudioBody, StreamingClient};
+pub use ytmusic::YouTubeMusicProvider;
