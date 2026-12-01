@@ -7,6 +7,7 @@ import { Home, Explore, Library, Search, PlaylistPage } from "browse.slint";
 import { MiniPlayer, Player, PlayerSheet, ProfileMenu } from "player.slint";
 import { Together, Replay, ReplayStory, Settings } from "pages.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
+import { Sidebar, SidebarFrame } from "sidebar.slint";
 import { AppState, Tab, RepeatMode, SearchState, ThemeMode, DetailKind, LoadState, Track, Album, Highlight, Artist, Playlist, Collection, FolderChoice, ProviderRow, LyricsState, LyricsLine, OptionalServices, OutputDevice } from "theme/app-contract.slint";
 
 export { Session, Page, Sheet, Theme }
@@ -177,113 +178,21 @@ export component AppWindow inherits Window {
                 opacity: root.wide ? 0.085 : 0.12;
             }
         }
-        if root.wide && root.collapse < 0.999 : Glass {
-            x: root.left + 12px * root.collapse; y: root.top + 12px * root.collapse;
-            width: root.rail; height: parent.height - root.top - root.bottom - 24px * root.collapse;
-            border-radius: 30px * root.collapse;
-            border-width: 1px * root.collapse;
-            border-color: Theme.line.with-alpha(0.3);
-            background: Theme.card.with-alpha(0.86 - 0.24 * root.collapse);
-            drop-shadow-blur: root.collapse > 0 ? 0px : 16px;
-            drop-shadow-offset-y: root.collapse > 0 ? 0px : 6px;
-            drop-shadow-color: root.collapse > 0 ? transparent : #00000038;
-            if root.collapse < 0.999 : Rectangle {
-                x: 0px; y: 0px;
-                width: root.rail; height: parent.height;
-                clip: true;
-                opacity: 1 - root.collapse;
-                full := Rectangle {
-                    width: root.rail; height: parent.height;
-                    VerticalLayout {
-                        padding: 10px; alignment: start; spacing: 6px;
-                        Brand { }
-                        Control {
-                            width: 40px; height: 40px; circle: true; glyph-size: 18px;
-                            icon-only: true; tooltip: ""; tooltip-right: false;
-                            label: "Recolher menu"; icon: @image-url("assets/chev.svg");
-                            active: false; accent-active-icon: true;
-                            clicked => { Session.collapsed = true; }
-                        }
-                        for d[i] in root.destinations : Control {
-                            visible: d.page != Page.explore || Session.show-explore;
-                            height: 40px; leading: true; label: d.title; icon: d.icon;
-                            active: Session.page == d.page; icon-only: false;
-                            mark-active: false;
-                            accent-rail: Session.page == d.page;
-                            clicked => { Session.go(d.page); }
-                        }
-                        ScrollView {
-                            vertical-stretch: 1;
-                            width: parent.width;
-                            vertical-scrollbar-policy: always-off;
-                            horizontal-scrollbar-policy: always-off;
-                            playlist-content := VerticalLayout {
-                                width: parent.width;
-                                spacing: 10px;
-                                Label { text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; }
-                                for p[i] in Catalog.playlists : EntryRow {
-                                    stagger-index: i;
-                                    title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone; flat: true;
-                                    clicked => { Session.open-playlist(p.title); }
-                                }
-                                Label { text: "SUAS PLAYLISTS"; color: Theme.text-3; font-size: 11px; font-weight: 800; letter-spacing: 0.8px; }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Control { width: 32px; height: 32px; circle: true; icon-only: true; icon: @image-url("assets/plus.svg"); label: "Criar playlist"; clicked => { } }
-                                    Control { width: 32px; height: 32px; circle: true; icon-only: true; icon: @image-url("assets/search.svg"); label: "Pesquisar"; clicked => { } }
-                                    Control { width: 32px; height: 32px; circle: true; icon-only: true; icon: @image-url("assets/chev.svg"); label: "Ordenar"; clicked => { } }
-                                }
-                                for p[i] in Catalog.all-playlists : EntryRow {
-                                    stagger-index: i;
-                                    title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone; flat: true;
-                                    clicked => { Session.open-playlist(p.title); }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        if root.wide && root.collapse > 0.001 : Rectangle {
+        if root.wide && root.collapse > 0.001 : SidebarFrame {
             x: root.left; y: root.top;
-            width: parent.width - root.left - root.right;
-            height: parent.height - root.top - root.bottom;
-            border-radius: 24px + 4px * root.collapse;
-            border-width: 1px;
-            border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
-            background: Theme.card.with-alpha(0.60);
-            backdrop-blur: 12px;
-            drop-shadow-blur: 20px;
-            drop-shadow-offset-y: 8px;
-            drop-shadow-color: #00000038;
+            width: max(0px, parent.width - root.left - root.right);
+            height: max(0px, parent.height - root.top - root.bottom);
+            collapse: root.collapse;
             z: -101;
-            animate border-radius { duration: Theme.motion-slow; easing: MotionCurve.response; }
-            opacity: root.collapse;
-            Rectangle {
-                x: 0px; y: 0px; width: 64px; height: parent.height;
-                Image {
-                    x: (parent.width - 20px) / 2; y: 18px;
-                    width: 20px; height: 20px;
-                    source: @image-url("assets/mark.svg"); colorize: Theme.text;
-                }
-                Control {
-                    x: (parent.width - 38px) / 2; y: 48px; width: 38px; height: 38px;
-                    icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
-                    accent-active-icon: true;
-                    label: "Expandir menu"; icon: @image-url("assets/chev.svg");
-                    clicked => { Session.collapsed = false; }
-                }
-                for d[i] in root.destinations : Control {
-                    visible: d.page != Page.explore || Session.show-explore;
-                    x: (parent.width - 38px) / 2;
-                    y: 106px + (d.page == Page.library && !Session.show-explore ? 1 : i) * 46px;
-                    width: 38px; height: 38px;
-                    icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
-                    accent-active-icon: true;
-                    label: d.title; icon: d.icon; active: Session.page == d.page;
-                    clicked => { Session.go(d.page); }
-                }
-            }
+        }
+        if root.wide : Sidebar {
+            x: root.left; y: root.top;
+            width: root.rail;
+            height: max(0px, parent.height - root.top - root.bottom);
+            collapse: root.collapse;
+            rail: root.rail;
+            show-explore: Session.show-explore;
+            page: Session.page;
         }
         Rectangle {
             x: root.left + root.rail + (root.wide ? 40px : Theme.pad); y: root.top + 20px;

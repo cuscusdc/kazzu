@@ -1,0 +1,203 @@
+// Kazzu Desktop — sidebar corrigida.
+// A moldura externa e a trilha interativa são irmãs no AppWindow (ver uso.slint).
+import { Theme, MotionCurve } from "theme.slint";
+import { Session, Page } from "state.slint";
+import { Catalog } from "catalog.slint";
+import { Control, Glass, Label, EntryRow } from "components.slint";
+
+struct Destination { title: string, icon: image, page: Page }
+
+// Moldura original do estado colapsado, em coordenadas do AppWindow.
+// Deve ficar atrás da área de conteúdo e da camada de granulado.
+export component SidebarFrame inherits Rectangle {
+    in property <float> collapse;
+    border-radius: 24px + 4px * root.collapse;
+    border-width: 1px;
+    border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
+    background: Theme.card.with-alpha(0.60);
+    backdrop-blur: 12px;
+    drop-shadow-blur: 20px;
+    drop-shadow-offset-y: 8px;
+    drop-shadow-color: #00000038;
+    opacity: root.collapse;
+    animate border-radius { duration: Theme.motion-slow; easing: MotionCurve.response; }
+}
+
+export component Sidebar inherits Rectangle {
+    in property <float> collapse;
+    in property <length> rail: root.width;
+    in property <bool> show-explore;
+    in property <Page> page;
+
+    // As ações só aparecem quando o AppWindow ligar os callbacks reais.
+    in property <bool> show-playlist-actions: false;
+    callback create-playlist();
+    callback search-playlists();
+    callback sort-playlists();
+
+    private property <[Destination]> destinations: [
+        { title: "Início", icon: @image-url("assets/home.svg"), page: Page.home },
+        { title: "Explorar", icon: @image-url("assets/compass.svg"), page: Page.explore },
+        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library }
+    ];
+
+    // Medidas compartilhadas: ícones permanecem no mesmo eixo ao expandir.
+    private property <length> icon-x: 13px;
+    private property <length> nav-top: 106px;
+    private property <length> nav-step: 46px;
+    private property <int> nav-count: root.show-explore ? 3 : 2;
+    private property <length> playlist-top: root.nav-top + root.nav-count * root.nav-step + 4px;
+    private property <length> list-inset: 12px;
+    private property <length> row-height: 56px;
+    private property <length> row-gap: 4px;
+    private property <length> row-step: root.row-height + root.row-gap;
+    private property <length> section-height: 24px;
+    private property <length> all-header-y: root.section-height + Catalog.playlists.length * root.row-step + 12px;
+    private property <length> all-rows-y: root.all-header-y + (root.show-playlist-actions ? 34px : root.section-height);
+    private property <length> list-content-height: root.all-rows-y + Catalog.all-playlists.length * root.row-step + 12px;
+
+    background: transparent;
+    border-width: 0px;
+    // Não cortar os tooltips da trilha colapsada no limite da barra.
+    clip: false;
+
+    // ====================== ESTADO EXPANDIDO ======================
+    if root.collapse < 0.999 : Glass {
+        x: 0px; y: 0px;
+        width: root.rail; height: root.height;
+        border-radius: 28px;
+        border-width: 1px;
+        border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
+        background: Theme.card.with-alpha(0.60);
+        backdrop-blur: 12px;
+        drop-shadow-blur: 0px;
+        drop-shadow-offset-y: 0px;
+        drop-shadow-color: transparent;
+        opacity: 1 - root.collapse;
+        clip: true;
+
+        Image {
+            x: 22px; y: 18px; width: 20px; height: 20px;
+            source: @image-url("assets/mark.svg"); colorize: Theme.accent;
+        }
+        Image {
+            x: 53px; y: 12px; width: 97px; height: 32px;
+            source: @image-url("assets/word.svg"); colorize: Theme.text;
+        }
+
+        Control {
+            x: root.icon-x; y: 48px; width: 38px; height: 38px;
+            circle: true; glyph-size: 20px; icon-only: true;
+            tooltip-right: false; label: "Recolher menu";
+            icon: @image-url("assets/chev.svg");
+            active: false; accent-active-icon: true;
+            clicked => { Session.collapsed = true; }
+        }
+
+        for d[i] in root.destinations : Control {
+            visible: d.page != Page.explore || root.show-explore;
+            x: root.icon-x;
+            y: root.nav-top + (d.page == Page.library && !root.show-explore ? 1 : i) * root.nav-step;
+            width: max(0px, root.rail - root.icon-x - root.list-inset);
+            height: 38px;
+            leading: true; label: d.title; icon: d.icon;
+            active: root.page == d.page; icon-only: false;
+            mark-active: false; accent-rail: root.page == d.page;
+            accent-active-icon: true;
+            clicked => { Session.go(d.page); }
+        }
+
+        // Viewport explícito: a janela determina a altura visível.
+        // O número de linhas determina a altura rolável, sem depender do viewport.
+        // Flickable mantém a aparência limpa (sem barras) e permite roda/touchpad.
+        playlists := Flickable {
+            x: root.list-inset; y: root.playlist-top;
+            width: max(0px, root.rail - 2 * root.list-inset);
+            height: max(0px, root.height - root.playlist-top - root.list-inset);
+            content-width: self.width;
+            content-height: max(self.height, root.list-content-height);
+            interactive: true;
+            visible: root.collapse < 0.5 && self.height > 0px;
+
+            Label {
+                x: 0px; y: 0px; width: playlists.width; height: 18px;
+                text: "PLAYLISTS FIXADAS"; color: Theme.text-3;
+                font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
+            }
+            for p[i] in Catalog.playlists : EntryRow {
+                x: 0px; y: root.section-height + i * root.row-step;
+                width: playlists.width; height: root.row-height;
+                stagger-index: i;
+                title: p.title; subtitle: p.subtitle;
+                background: transparent; glyph: p.glyph; tone: p.tone; flat: true;
+                clicked => { Session.open-playlist(p.title); }
+            }
+
+            Label {
+                x: 0px; y: root.all-header-y;
+                width: max(0px, playlists.width - (root.show-playlist-actions ? 88px : 0px));
+                height: root.show-playlist-actions ? 28px : 18px;
+                text: "SUAS PLAYLISTS"; color: Theme.text-3;
+                font-size: 11px; font-weight: 800; letter-spacing: 0.8px;
+            }
+            if root.show-playlist-actions : Control {
+                x: playlists.width - 84px; y: root.all-header-y;
+                width: 28px; height: 28px; circle: true; icon-only: true;
+                icon: @image-url("assets/plus.svg"); label: "Criar playlist";
+                clicked => { root.create-playlist(); }
+            }
+            if root.show-playlist-actions : Control {
+                x: playlists.width - 56px; y: root.all-header-y;
+                width: 28px; height: 28px; circle: true; icon-only: true;
+                icon: @image-url("assets/search.svg"); label: "Pesquisar";
+                clicked => { root.search-playlists(); }
+            }
+            if root.show-playlist-actions : Control {
+                x: playlists.width - 28px; y: root.all-header-y;
+                width: 28px; height: 28px; circle: true; icon-only: true;
+                icon: @image-url("assets/chev.svg"); label: "Ordenar";
+                clicked => { root.sort-playlists(); }
+            }
+            for p[i] in Catalog.all-playlists : EntryRow {
+                x: 0px; y: root.all-rows-y + i * root.row-step;
+                width: playlists.width; height: root.row-height;
+                stagger-index: i;
+                title: p.title; subtitle: p.subtitle;
+                background: transparent; glyph: p.glyph; tone: p.tone; flat: true;
+                clicked => { Session.open-playlist(p.title); }
+            }
+        }
+    }
+
+    // ====================== ESTADO COLAPSADO ======================
+    // Mesmos ícones, medidas, cores e callbacks do trecho original.
+    // Apenas a moldura externa foi movida para SidebarFrame.
+    if root.collapse > 0.001 : Rectangle {
+        x: 0px; y: 0px; width: 64px; height: root.height;
+        background: transparent;
+        opacity: root.collapse;
+
+        Image {
+            x: (parent.width - 20px) / 2; y: 18px;
+            width: 20px; height: 20px;
+            source: @image-url("assets/mark.svg"); colorize: Theme.text;
+        }
+        Control {
+            x: (parent.width - 38px) / 2; y: 48px; width: 38px; height: 38px;
+            icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
+            accent-active-icon: true;
+            label: "Expandir menu"; icon: @image-url("assets/chev.svg");
+            clicked => { Session.collapsed = false; }
+        }
+        for d[i] in root.destinations : Control {
+            visible: d.page != Page.explore || root.show-explore;
+            x: (parent.width - 38px) / 2;
+            y: root.nav-top + (d.page == Page.library && !root.show-explore ? 1 : i) * root.nav-step;
+            width: 38px; height: 38px;
+            icon-only: true; circle: true; glyph-size: 20px; light-icons: false; tooltip-right: true;
+            accent-active-icon: true;
+            label: d.title; icon: d.icon; active: root.page == d.page;
+            clicked => { Session.go(d.page); }
+        }
+    }
+}
