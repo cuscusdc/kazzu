@@ -37,6 +37,5 @@ import { Sidebar, SidebarFrame } from "sidebar.slint";
 // Mantenha o posicionamento da área principal baseado em root.rail.
 // Não adicione uma segunda camada de granulado.
 //
-// 3. Opcional: ligue os callbacks às ações REAIS já existentes no AppWindow
-//    (create-playlist, search-playlists, sort-playlists) e só então defina
-//    show-playlist-actions: true. Não use callbacks vazios.
+// Remova eventuais bindings de show-playlist-actions e callbacks de criação,
+// pesquisa e ordenação da versão anterior; não há esses botões nesta revisão.
