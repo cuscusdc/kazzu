@@ -189,40 +189,35 @@ export component AppWindow inherits Window {
             drop-shadow-color: root.collapse > 0 ? transparent : #00000038;
             if root.collapse < 0.999 : Rectangle {
                 x: 0px; y: 0px;
-                width: parent.width; height: parent.height;
+                width: root.rail; height: parent.height;
                 clip: true;
                 opacity: 1 - root.collapse;
                 full := Rectangle {
-                    width: Theme.rail-w; height: parent.height;
+                    width: root.rail; height: parent.height;
                     VerticalLayout {
-                        padding: 10px; alignment: start;
-                        HorizontalLayout {
-                            height: 49px; alignment: space-between;
-                            Brand { }
-                            IconMorph {
-                                width: 40px; height: 40px;
-                                from-icon: @image-url("assets/chev.svg");
-                                to-icon: @image-url("assets/back.svg");
-                                morphed: false;
-                                enabled: Theme.motion-enabled;
-                                clicked => { Session.collapsed = !Session.collapsed; }
-                            }
+                        padding: 14px; alignment: center; spacing: 10px;
+                        Brand { width: 132px; height: 48px; }
+                        Control {
+                            width: 44px; height: 44px; circle: true; glyph-size: 20px;
+                            icon-only: true; tooltip: ""; tooltip-right: false;
+                            label: "Recolher menu"; icon: @image-url("assets/chev.svg");
+                            active: false; accent-active-icon: true;
+                            clicked => { Session.collapsed = true; }
                         }
-                        Label { height: 31px; text: "MENU"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
-                        for d in root.destinations : VerticalLayout {
-                            if d.page != Page.explore || Session.show-explore : Control {
-                                height: 42px; leading: true; label: d.title; icon: d.icon; active: Session.page == d.page; icon-only: false;
-                                accent-rail: Session.page == d.page;
-                                clicked => { Session.go(d.page); }
-                            }
+                        for d[i] in root.destinations : Control {
+                            visible: d.page != Page.explore || Session.show-explore;
+                            height: 44px; leading: true; label: d.title; icon: d.icon;
+                            active: Session.page == d.page; icon-only: false;
+                            accent-rail: Session.page == d.page;
+                            clicked => { Session.go(d.page); }
                         }
-                        Label { height: 32px; text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
+                        Label { height: 31px; text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
                     }
                     ScrollView {
                         x: 12px;
-                        y: 249px - (Session.show-explore ? 0px : 42px);
+                        y: 330px;
                         width: full.width - 24px;
-                        height: max(0px, full.height - self.y - 10px);
+                        height: max(0px, full.height - self.y - 14px);
                         vertical-scrollbar-policy: always-off;
                         horizontal-scrollbar-policy: always-off;
                         content-width: self.width;
