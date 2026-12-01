@@ -1,4 +1,7 @@
 import { Theme, MotionCurve } from "theme.slint";
+import { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, SheetTransition, DragFeedback } from "motion.slint";
+
+export { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, SheetTransition, DragFeedback }
 
 export component Label inherits Text {
     color: Theme.text;
@@ -7,13 +10,10 @@ export component Label inherits Text {
     overflow: elide;
 }
 
-export component SkeletonLine inherits Rectangle {
-    in property <length> line-width: 160px;
+export component SkeletonLine inherits SkeletonShimmer {
     private property <bool> bright;
     width: root.line-width; height: 12px;
     border-radius: 6px;
-    background: Theme.text.with-alpha(root.bright ? 0.19 : 0.09);
-    animate background { duration: Theme.motion-slow; easing: MotionCurve.response; }
     Timer { running: Theme.motion-enabled; interval: 900ms; triggered => { root.bright = !root.bright; } }
 }
 
@@ -49,9 +49,14 @@ export component Glass inherits Rectangle {
         border-color: Theme.text.with-alpha(Theme.dark ? 0.12 : 0.20);
         background: transparent;
     }
+    GlassReflection {
+        enabled: root.cursor-reflection;
+        cursor-tracking: root.cursor-reflection;
+        reflection-intensity: 0.4;
+    }
 }
 
-export component Control inherits Rectangle {
+export component Control inherits HoverLift {
     in property <string> label;
     in property <image> icon;
     in property <bool> active;
@@ -65,7 +70,6 @@ export component Control inherits Rectangle {
     in property <bool> leading;
     in property <length> glyph-size: 20px;
     in property <bool> icon-only;
-    in property <bool> enabled: true;
     in property <string> tooltip: root.icon-only ? root.label : "";
     callback clicked();
     min-height: 36px;
@@ -117,12 +121,11 @@ export component Control inherits Rectangle {
         width: 2px; height: 18px; border-radius: 1px;
         background: Theme.accent;
     }
-    if !root.tooltip.is-empty && tap.has-hover && !tap.pressed : Rectangle {
-        x: (root.width - self.width) / 2; y: -31px;
-        width: tip.preferred-width + 18px; height: 26px;
-        border-radius: 8px; background: Theme.card; border-width: 1px; border-color: Theme.line.with-alpha(0.4);
-        opacity: 1;
-        tip := Label { x: 9px; text: root.tooltip; font-size: 11px; }
+    if !root.tooltip.is-empty && tap.has-hover && !tap.pressed : AnimatedTooltip {
+        text: root.tooltip;
+        visible: true;
+        y: -32px;
+        x: (parent.width - self.width) / 2;
     }
     tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
     keyboard := FocusScope {
@@ -143,9 +146,7 @@ export component Section inherits HorizontalLayout {
     if !root.action.is-empty : Control { label: root.action; clicked => { root.clicked(); } }
 }
 
-export component Cover inherits Rectangle {
-    in property <image> art;
-    in property <color> tone: Theme.card-hover;
+export component Cover inherits CoverZoom {
     in property <string> glyph;
     in property <bool> crossfade;
     private property <image> current-art;
@@ -192,7 +193,7 @@ export component Cover inherits Rectangle {
     }
 }
 
-export component EntryRow inherits Rectangle {
+export component EntryRow inherits StaggerReveal {
     in property <string> title;
     in property <string> subtitle;
     in property <image> art;

@@ -1,7 +1,7 @@
 import { Theme, MotionCurve } from "theme.slint";
 import { Catalog } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
-import { Label, Control, Cover, Glass, SliderBar, EntryRow, Section, SearchField } from "components.slint";
+import { Label, Control, Cover, Glass, SliderBar, EntryRow, Section, SearchField, HeartPop, HoverLift, SheetTransition, DragFeedback } from "components.slint";
 import { ScrollView, LineEdit } from "std-widgets.slint";
 import { Chips, SongList } from "browse.slint";
 
@@ -9,17 +9,18 @@ component PlayButton inherits Control {
     icon-only: true;
     label: Session.playing ? "Pausar" : "Reproduzir";
     icon: @image-url("");
+    border-radius: self.height / 2;
     transform-scale: Theme.motion-enabled && Session.playing ? 1.05 : 1;
     animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
     Image {
-        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+        x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
         source: @image-url("assets/play.svg"); colorize: Theme.text;
         opacity: Session.playing ? 0 : 1;
         transform-scale: Session.playing ? 0.76 : 1;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
     }
     Image {
-        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
+        x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
         source: @image-url("assets/pause.svg"); colorize: Theme.text;
         opacity: Session.playing ? 1 : 0;
         transform-scale: Session.playing ? 1 : 0.76;
@@ -28,25 +29,8 @@ component PlayButton inherits Control {
     clicked => { Session.playing = !Session.playing; }
 }
 
-component LikeButton inherits Control {
-    label: Session.favorited ? "Remover dos favoritos" : "Curtir";
-    icon: @image-url("");
-    icon-only: true; active: Session.favorited; tint-only: true;
-    transform-scale: Theme.motion-enabled && Session.favorited ? 1.08 : 1;
-    animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
-    Image {
-        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
-        source: @image-url("assets/heart.svg"); colorize: Theme.text;
-        opacity: Session.favorited ? 0 : 1;
-        animate opacity { duration: Theme.motion-fast; easing: MotionCurve.response; }
-    }
-    Image {
-        x: (parent.width - 20px) / 2; y: (parent.height - 20px) / 2; width: 20px; height: 20px;
-        source: @image-url("assets/heart-filled.svg"); colorize: Theme.accent;
-        opacity: Session.favorited ? 1 : 0;
-        transform-scale: Session.favorited ? 1 : 0.72;
-        animate opacity, transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
-    }
+component LikeButton inherits HeartPop {
+    favorited: Session.favorited;
     clicked => { Session.like(); }
 }
 
@@ -58,7 +42,7 @@ component Transport inherits HorizontalLayout {
     padding-left: root.spacious ? 8px : 0px; padding-right: root.spacious ? 8px : 0px;
     if root.full : Control { icon-only: true; label: "Aleatório"; icon: @image-url("assets/shuffle.svg"); active: Session.shuffle; clicked => { Session.shuffle = !Session.shuffle; } }
     Control { icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { Session.previous(); } }
-    PlayButton { width: root.play-size; height: root.play-size; filled: !root.spacious; strong-surface: !root.spacious; glyph-size: root.spacious ? 24px : 20px; }
+    PlayButton { width: root.play-size; height: root.play-size; glyph-size: root.spacious ? 24px : 20px; }
     Control { icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { Session.next(); } }
     if root.full : Control { icon-only: true; label: "Repetir"; icon: @image-url("assets/repeat.svg"); active: Session.repeat; clicked => { Session.repeat = !Session.repeat; } }
 }
@@ -78,55 +62,61 @@ component Volume inherits HorizontalLayout {
     if root.full : Control { icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.volume = 1; } }
 }
 
-export component MiniPlayer inherits Glass {
-    cursor-reflection: true;
+export component MiniPlayer inherits Rectangle {
     in property <bool> wide;
     property <length> side-width: min(300px, max(240px, (self.width - 120px) / 2));
     height: root.wide ? 96px : 56px;
     border-radius: 28px;
     background: Theme.dark ? @linear-gradient(155deg, #393738e8, #1d1c1ee8) : @linear-gradient(155deg, #e2dfdbe8, #c8c4c0e8);
-    HorizontalLayout {
-        spacing: root.wide ? 10px : 2px;
-        padding-left: root.wide ? 24px : 8px; padding-right: root.wide ? 24px : 8px;
-        padding-top: root.wide ? 18px : 0px;
-        padding-bottom: root.wide ? 18px : 0px;
-        EntryRow {
-            flat: true; fade-art: true;
-            min-width: 80px;
-            max-width: root.wide ? root.side-width : 400px;
-            title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover;
-            background: transparent;
-            clicked => { Session.expanded = true; }
+    HoverLift {
+        enabled: Theme.motion-enabled;
+        lift-distance: 6px;
+        shadow-blur: 20px;
+        shadow-offset: 8px;
+        scale-factor: 1.015;
+        HorizontalLayout {
+            spacing: root.wide ? 10px : 2px;
+            padding-left: root.wide ? 24px : 8px; padding-right: root.wide ? 24px : 8px;
+            padding-top: root.wide ? 18px : 0px;
+            padding-bottom: root.wide ? 18px : 0px;
+            EntryRow {
+                flat: true; fade-art: true;
+                min-width: 80px;
+                max-width: root.wide ? root.side-width : 400px;
+                title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover;
+                background: transparent;
+                clicked => { Session.expanded = true; }
+            }
+            if !root.wide : LikeButton { width: 36px; }
+            VerticalLayout {
+                horizontal-stretch: root.wide ? 1 : 0;
+                alignment: center;
+                Transport { full: root.wide && root.width > 760px; height: 36px; alignment: center; }
+                if root.wide : Progress { height: 24px; }
+            }
+            if !root.wide : Control {
+                width: 36px; height: 36px; icon-only: true; mark-active: false;
+                label: "Together"; icon: @image-url("assets/group.svg");
+                clicked => { Session.go(Page.together); }
+            }
+            if root.wide : HorizontalLayout {
+                width: root.side-width;
+                alignment: end; spacing: 2px;
+                Volume { width: root.side-width - 144px; }
+                LikeButton { width: 34px; }
+                Control { width: 34px; icon-only: true; mark-active: false; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
+                Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
+                Control { width: 34px; icon-only: true; label: "Abrir player"; icon: @image-url("assets/chev.svg"); clicked => { Session.expanded = true; } }
+            }
         }
-        if !root.wide : LikeButton { width: 36px; }
-        VerticalLayout {
-            horizontal-stretch: root.wide ? 1 : 0;
-            alignment: center;
-            Transport { full: root.wide && root.width > 760px; height: 36px; alignment: center; }
-            if root.wide : Progress { height: 24px; }
-        }
-        if !root.wide : Control {
-            width: 36px; height: 36px; icon-only: true; mark-active: false;
-            label: "Together"; icon: @image-url("assets/group.svg");
-            clicked => { Session.go(Page.together); }
-        }
-        if root.wide : HorizontalLayout {
-            width: root.side-width;
-            alignment: end; spacing: 2px;
-            Volume { width: root.side-width - 144px; }
-            LikeButton { width: 34px; }
-            Control { width: 34px; icon-only: true; mark-active: false; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
-            Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
-            Control { width: 34px; icon-only: true; label: "Abrir player"; icon: @image-url("assets/chev.svg"); clicked => { Session.expanded = true; } }
-        }
-    }
-    if !root.wide : Rectangle {
-        x: 22px; y: parent.height - 4px; width: parent.width - 44px; height: 2px;
-        background: Theme.text.with-alpha(0.16);
-        Rectangle {
-            x: 0; width: parent.width * Session.progress; height: parent.height;
-            border-radius: 1px;
-            background: @linear-gradient(90deg, Theme.accent, Theme.text.with-alpha(0.88));
+        if !root.wide : Rectangle {
+            x: 22px; y: parent.height - 4px; width: parent.width - 44px; height: 2px;
+            background: Theme.text.with-alpha(0.16);
+            Rectangle {
+                x: 0; width: parent.width * Session.progress; height: parent.height;
+                border-radius: 1px;
+                background: @linear-gradient(90deg, Theme.accent, Theme.text.with-alpha(0.88));
+            }
         }
     }
 }
@@ -310,11 +300,10 @@ export component Player inherits Rectangle {
     }
 }
 
-export component PlayerSheet inherits Rectangle {
+export component PlayerSheet inherits SheetTransition {
     in property <bool> open;
     in property <Sheet> kind;
-    in property <float> reveal;
-    opacity: root.reveal;
+    enabled: Theme.motion-enabled;
     background: #00000088;
     TouchArea { enabled: root.open; clicked => { Session.back(); } }
     Glass {
@@ -365,8 +354,16 @@ export component PlayerSheet inherits Rectangle {
                             border-width: Session.queue-drag-target == i ? 1px : 0px;
                             border-color: Theme.accent;
                             EntryRow {
+                                stagger-index: i;
                                 title: Catalog.songs[item].title; subtitle: Catalog.songs[item].artist; art: Catalog.songs[item].cover;
                                 clicked => { Session.play(item); Session.queue.remove(i); }
+                            }
+                            DragFeedback {
+                                dragging: Session.queue-drag-target >= 0;
+                                drag-index: Session.queue-drag-target;
+                                item-height: 63px;
+                                enabled: Theme.motion-enabled;
+                                x: 0; y: 0; width: parent.width; height: 63px;
                             }
                             Rectangle {
                                 x: parent.width - 36px; y: 10px; width: 30px; height: 36px;
@@ -446,10 +443,9 @@ export component PlayerSheet inherits Rectangle {
 
 
 // Anchored to the avatar: no full-screen scrim and no mostly empty bottom sheet.
-export component ProfileMenu inherits Rectangle {
+export component ProfileMenu inherits SheetTransition {
     in property <bool> open;
-    in property <float> reveal;
-    opacity: root.reveal;
+    enabled: Theme.motion-enabled;
     in property <length> safe-top;
     in property <length> safe-right;
     TouchArea { enabled: root.open; clicked => { Session.sheet = Sheet.none; } }

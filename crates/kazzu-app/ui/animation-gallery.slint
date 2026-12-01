@@ -1,0 +1,401 @@
+// Galeria Interativa de Animações - Kazzu Motion Design System (Simplificada)
+
+import { Theme, MotionCurve } from "theme.slint";
+import { Session, Page, Sheet } from "state.slint";
+import { Catalog } from "catalog.slint";
+import { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, DragFeedback, PageTransition, SheetTransition, SidebarAnimation, ChromaticTransition } from "motion.slint";
+import { Control, Label, Glass, EntryRow, Cover, SearchField } from "components.slint";
+import { ScrollView } from "std-widgets.slint";
+
+// Shared Components
+export component Brand inherits Rectangle {
+    width: 132px; height: 48px;
+    Image { x: 2px; width: 24px; height: 24px; source: @image-url("assets/mark.svg"); colorize: Theme.accent; }
+    Image { x: 39px; width: 97px; height: 32px; source: @image-url("assets/word.svg"); colorize: Theme.text; }
+}
+
+export component SectionCard inherits Glass {
+    in property <string> title;
+    in property <string> description;
+    VerticalLayout {
+        padding: 24px; spacing: 16px;
+        Label { text: root.title; font-size: 20px; font-weight: 800; }
+        Label { text: root.description; color: Theme.text-2; font-size: 14px; wrap: word-wrap; }
+        Rectangle { height: 1px; background: Theme.line.with-alpha(0.2); }
+        @children
+    }
+}
+
+// Demo Components
+export component DemoHoverLift inherits HorizontalLayout {
+    spacing: 16px;
+    HoverLift {
+        width: 180px; height: 120px; background: Theme.card;
+        border-radius: 16px;
+        Label { text: "Card Hover"; horizontal-alignment: center; }
+    }
+    HoverLift {
+        width: 180px; height: 120px; background: Theme.card-hover;
+        border-radius: 16px; lift-distance: 8px; shadow-blur: 24px; shadow-offset: 10px;
+        Label { text: "Elevated Card"; horizontal-alignment: center; }
+    }
+    HoverLift {
+        width: 180px; height: 120px; background: Theme.accent-container;
+        border-radius: 16px; scale-factor: 1.03;
+        Label { text: "Scale 1.03"; horizontal-alignment: center; }
+    }
+    Control {
+        width: 180px; height: 48px; filled: true; label: "Press Spring";
+    }
+}
+
+export component DemoStaggerReveal inherits VerticalLayout {
+    spacing: 8px;
+    for i in 10 : StaggerReveal {
+        index: i; max-index: 9;
+        width: 200px; height: 48px;
+        background: Math.mod(i, 2) == 0 ? Theme.card : Theme.card-hover;
+        border-radius: 8px;
+        Label { text: "Item \{i + 1} (delay: \{i * 24}ms)"; }
+    }
+}
+
+export component DemoCoverZoom inherits HorizontalLayout {
+    spacing: 16px;
+    for i in 4 : CoverZoom {
+        width: 100px; height: 100px; art: Catalog.songs[i].cover;
+        border-radius: 12px; zoom-factor: 1.06;
+    }
+}
+
+export component DemoIconMorph inherits HorizontalLayout {
+    spacing: 32px; alignment: center;
+    in property <bool> morphed;
+    IconMorph { width: 48px; height: 48px; from-icon: @image-url("assets/play.svg"); to-icon: @image-url("assets/pause.svg"); morphed: root.morphed; }
+    IconMorph { width: 48px; height: 48px; from-icon: @image-url("assets/chev.svg"); to-icon: @image-url("assets/back.svg"); morphed: root.morphed; }
+    IconMorph { width: 48px; height: 48px; from-icon: @image-url("assets/heart.svg"); to-icon: @image-url("assets/heart-filled.svg"); morphed: root.morphed; }
+    IconMorph { width: 48px; height: 48px; from-icon: @image-url("assets/volume.svg"); to-icon: @image-url("assets/volumeLow.svg"); morphed: root.morphed; }
+}
+
+export component DemoHeartPop inherits HorizontalLayout {
+    spacing: 32px; alignment: center;
+    in property <bool> favorited;
+    HeartPop { width: 48px; height: 48px; favorited: root.favorited; enabled: true; }
+    HeartPop { width: 48px; height: 48px; favorited: !root.favorited; enabled: true; }
+    HeartPop { width: 64px; height: 64px; favorited: root.favorited; enabled: true; }
+}
+
+export component DemoChromatic inherits Rectangle {
+    in property <float> progress;
+    width: 300px; height: 150px; border-radius: 16px; clip: true;
+    ChromaticTransition {
+        width: parent.width; height: parent.height;
+        from-color: #d4a339; to-color: #9b4fd8;
+        progress: root.progress;
+    }
+    Label { text: "Chromatic: \{round(root.progress * 100)}%"; horizontal-alignment: center; color: white; font-weight: 700; }
+}
+
+export component DemoGlassReflection inherits Glass {
+    cursor-reflection: true;
+    width: 300px; height: 150px;
+    Label { text: "Passe o mouse aqui"; horizontal-alignment: center; color: Theme.text-2; }
+}
+
+export component DemoDragFeedback inherits VerticalLayout {
+    spacing: 8px;
+    in property <bool> dragging: false;
+    in property <int> drag-target: -1;
+    for i in 5 : Rectangle {
+        width: 300px; height: 56px;
+        background: i == root.drag-target ? Theme.accent.with-alpha(0.15) : Theme.glass;
+        border-width: i == root.drag-target ? 2px : 1px;
+        border-color: i == root.drag-target ? Theme.accent : Theme.line.with-alpha(0.18);
+        border-radius: 8px;
+        HorizontalLayout { padding: 16px; spacing: 12px; alignment: center;
+            Rectangle { width: 40px; height: 40px; border-radius: 6px; background: Theme.accent-container; }
+            Label { text: "Track \{i + 1}"; font-weight: 600; }
+            Rectangle { horizontal-stretch: 1; }
+            DragFeedback { dragging: root.dragging; drag-index: root.drag-target; item-height: 56px; width: parent.width; height: 56px; }
+            Rectangle { width: 36px; height: 36px; border-radius: 8px; background: Theme.text.with-alpha(0.07); Label { text: "≡"; horizontal-alignment: center; } }
+        }
+    }
+}
+
+export component DemoSkeletonShimmer inherits VerticalLayout {
+    spacing: 12px;
+    for i in 3 : SkeletonShimmer {
+        width: 400px; height: 56px; border-radius: 12px;
+        enabled: true; line-width: 300px;
+    }
+}
+
+export component DemoTooltipsMenus inherits HorizontalLayout {
+    spacing: 32px; alignment: center;
+    Control {
+        width: 120px; height: 40px; label: "Hover me";
+        tooltip: "Tooltip animado!"; icon: @image-url("assets/info.svg");
+    }
+    Control {
+        width: 120px; height: 40px; label: "Right-click";
+        surface: true;
+    }
+    ContextMenu {
+        width: 200px; open: true;
+        Control { height: 36px; leading: true; label: "Option 1"; }
+        Control { height: 36px; leading: true; label: "Option 2"; }
+        Control { height: 36px; leading: true; label: "Option 3"; }
+    }
+}
+
+export component DemoTransitions inherits VerticalLayout {
+    spacing: 16px;
+    PageTransition {
+        ready: true; width: 300px; height: 200px;
+        background: Theme.card; border-radius: 12px;
+        Label { text: "Page Ready (opacity: 1, y: 0)"; horizontal-alignment: center; }
+    }
+    PageTransition {
+        ready: false; width: 300px; height: 200px;
+        background: Theme.card; border-radius: 12px;
+        Label { text: "Page Loading (opacity: 0.65, y: 8px)"; horizontal-alignment: center; }
+    }
+    SheetTransition {
+        reveal: 1; width: 300px; height: 200px;
+        background: Theme.player; border-radius: 16px;
+        Label { text: "Sheet Open (reveal: 1)"; horizontal-alignment: center; }
+    }
+    SheetTransition {
+        reveal: 0.5; width: 300px; height: 200px;
+        background: Theme.player; border-radius: 16px;
+        Label { text: "Sheet Half (reveal: 0.5)"; horizontal-alignment: center; }
+    }
+}
+
+export component DemoSidebar inherits HorizontalLayout {
+    spacing: 16px; alignment: center;
+    in property <bool> collapsed;
+    SidebarAnimation {
+        width: root.collapsed ? 78px : 232px; height: 200px;
+        collapsed: root.collapsed; expanded-width: 232px;
+        background: Theme.card.with-alpha(0.86); border-radius: 0;
+        Label { text: root.collapsed ? "Collapsed (78px)" : "Expanded (232px)"; horizontal-alignment: center; }
+    }
+    Control { label: root.collapsed ? "Expand" : "Collapse"; }
+}
+
+export component MotionTokensTable inherits VerticalLayout {
+    spacing: 8px;
+    Label { text: "Duration Tokens"; font-weight: 700; color: Theme.accent; }
+    for token in [
+        { name: "instant", value: "0ms" },
+        { name: "micro", value: "80ms" },
+        { name: "fast", value: "160ms" },
+        { name: "medium", value: "240ms" },
+        { name: "slow", value: "360ms" },
+        { name: "xslow", value: "500ms" },
+        { name: "stagger-base", value: "24ms" },
+        { name: "stagger-max", value: "200ms" },
+        { name: "hover", value: "120ms" },
+        { name: "press", value: "80ms" },
+        { name: "reveal", value: "300ms" },
+        { name: "morph", value: "400ms" },
+        { name: "page", value: "360ms" },
+        { name: "sheet", value: "400ms" },
+        { name: "collapse", value: "320ms" },
+        { name: "chromatic", value: "600ms" }
+    ] : HorizontalLayout {
+        spacing: 16px;
+        Label { width: 160px; text: token.name; font-family: "monospace"; font-size: 13px; color: Theme.text-2; }
+        Label { text: token.value; font-family: "monospace"; font-size: 13px; font-weight: 600; color: Theme.accent; }
+    }
+    Label { text: ""; height: 16px; }
+    Label { text: "Easing Curves"; font-weight: 700; color: Theme.accent; }
+    for curve in [
+        { name: "response", value: "cubic-bezier(0.2, 0.8, 0.2, 1)" },
+        { name: "enter", value: "cubic-bezier(0.16, 1, 0.3, 1)" },
+        { name: "spring", value: "cubic-bezier(0.34, 1.35, 0.64, 1)" },
+        { name: "spring-soft", value: "cubic-bezier(0.4, 1.2, 0.5, 1)" },
+        { name: "spring-firm", value: "cubic-bezier(0.25, 1.4, 0.5, 1)" },
+        { name: "elastic", value: "cubic-bezier(0.5, 1.6, 0.5, 1)" },
+        { name: "morph", value: "cubic-bezier(0.4, 0.0, 0.2, 1)" },
+        { name: "decel", value: "cubic-bezier(0.0, 0.55, 0.45, 1)" },
+        { name: "accel", value: "cubic-bezier(0.55, 0.0, 1, 0.45)" },
+        { name: "standard", value: "cubic-bezier(0.2, 0.0, 0.38, 0.9)" },
+        { name: "emphasized", value: "cubic-bezier(0.2, 0.0, 0.0, 1)" }
+    ] : HorizontalLayout {
+        spacing: 16px;
+        Label { width: 160px; text: curve.name; font-family: "monospace"; font-size: 13px; color: Theme.text-2; }
+        Label { text: curve.value; font-family: "monospace"; font-size: 11px; color: Theme.text-3; }
+    }
+}
+
+// Main Gallery
+export component AnimationGallery inherits Window {
+    title: "Kazzu Motion Gallery";
+    preferred-width: 1200px;
+    preferred-height: 900px;
+    min-width: 800px;
+    min-height: 600px;
+    default-font-family: "Roboto Flex";
+    background: Theme.bg;
+    
+    private property <string> selected-category: "all";
+    private property <bool> icon-morph-state: false;
+    private property <bool> heart-demo-fav: false;
+    private property <float> chromatic-progress: 0;
+    private property <bool> drag-demo-active: false;
+    private property <int> drag-target: -1;
+    private property <bool> sidebar-collapsed: false;
+    
+    Timer {
+        interval: 2000ms;
+        triggered => {
+            root.chromatic-progress = root.chromatic-progress >= 1 ? 0 : root.chromatic-progress + 0.02;
+        }
+    }
+    
+    Timer {
+        interval: 3000ms;
+        triggered => {
+            root.icon-morph-state = !root.icon-morph-state;
+        }
+    }
+    
+    Timer {
+        interval: 2500ms;
+        triggered => {
+            root.heart-demo-fav = !root.heart-demo-fav;
+        }
+    }
+    
+    VerticalLayout {
+        spacing: 0;
+        
+        // Header
+        Glass {
+            height: 72px;
+            HorizontalLayout {
+                padding: 24px; spacing: 16px; alignment: center;
+                Brand { }
+                Label { text: "Motion Design System Gallery"; font-size: 24px; font-weight: 800; }
+                Rectangle { horizontal-stretch: 1; }
+                Control { label: "Todas"; active: root.selected-category == "all"; clicked => { root.selected-category = "all"; } }
+                Control { label: "Hover & Lift"; active: root.selected-category == "hover"; clicked => { root.selected-category = "hover"; } }
+                Control { label: "Stagger Reveal"; active: root.selected-category == "stagger"; clicked => { root.selected-category = "stagger"; } }
+                Control { label: "Cover Zoom"; active: root.selected-category == "zoom"; clicked => { root.selected-category = "zoom"; } }
+                Control { label: "Icon Morph"; active: root.selected-category == "morph"; clicked => { root.selected-category = "morph"; } }
+                Control { label: "Heart Pop"; active: root.selected-category == "heart"; clicked => { root.selected-category = "heart"; } }
+                Control { label: "Chromatic"; active: root.selected-category == "chromatic"; clicked => { root.selected-category = "chromatic"; } }
+                Control { label: "Glass Reflection"; active: root.selected-category == "glass"; clicked => { root.selected-category = "glass"; } }
+                Control { label: "Drag & Drop"; active: root.selected-category == "drag"; clicked => { root.selected-category = "drag"; } }
+                Control { label: "Skeleton"; active: root.selected-category == "skeleton"; clicked => { root.selected-category = "skeleton"; } }
+                Control { label: "Tooltips/Menu"; active: root.selected-category == "tooltip"; clicked => { root.selected-category = "tooltip"; } }
+                Control { label: "Transitions"; active: root.selected-category == "transition"; clicked => { root.selected-category = "transition"; } }
+                Control { label: "Sidebar"; active: root.selected-category == "sidebar"; clicked => { root.selected-category = "sidebar"; } }
+            }
+        }
+        
+        // Content
+        ScrollView {
+            horizontal-stretch: 1;
+            horizontal-scrollbar-policy: always-off;
+            VerticalLayout {
+                width: parent.width;
+                padding: 32px;
+                spacing: 32px;
+                
+                // Section: Hover Lift
+                if root.selected-category == "all" || root.selected-category == "hover" : SectionCard {
+                    title: "Hover Lift & Elevation";
+                    description: "Cards elevam no hover com sombra suave e scale sutil. Botões têm feedback de press com spring.";
+                    DemoHoverLift { }
+                }
+                
+                // Section: Stagger Reveal
+                if root.selected-category == "all" || root.selected-category == "stagger" : SectionCard {
+                    title: "Stagger Reveal";
+                    description: "Entrada escalonada de itens em lista/grid. Cada item aparece com delay progressivo (24ms base, max 200ms).";
+                    DemoStaggerReveal { }
+                }
+                
+                // Section: Cover Zoom
+                if root.selected-category == "all" || root.selected-category == "zoom" : SectionCard {
+                    title: "Cover Zoom";
+                    description: "Zoom sutil (1.06x) na capa ao hover. Transição suave com spring-soft (400ms).";
+                    DemoCoverZoom { }
+                }
+                
+                // Section: Icon Morph
+                if root.selected-category == "all" || root.selected-category == "morph" : SectionCard {
+                    title: "Icon Morphing";
+                    description: "Transição fluida entre ícones com rotação e escala. Curva morph (400ms) + spring rotation.";
+                    DemoIconMorph { morphed: root.icon-morph-state; }
+                }
+                
+                // Section: Heart Pop
+                if root.selected-category == "all" || root.selected-category == "heart" : SectionCard {
+                    title: "Heart Pop Animation";
+                    description: "Animação elástica ao favoritar (1.35x scale) + anel expansivo. Elastic easing para pop, decel para anel.";
+                    DemoHeartPop { favorited: root.heart-demo-fav; }
+                }
+                
+                // Section: Chromatic Transition
+                if root.selected-category == "all" || root.selected-category == "chromatic" : SectionCard {
+                    title: "Chromatic Transitions";
+                    description: "Transição de cor baseada na arte do álbum. Gradiente animado entre cores (600ms).";
+                    DemoChromatic { progress: root.chromatic-progress; }
+                }
+                
+                // Section: Glass Reflection
+                if root.selected-category == "all" || root.selected-category == "glass" : SectionCard {
+                    title: "Liquid Glass Cursor Reflection";
+                    description: "Reflexo dinâmico que segue o cursor nas superfícies de vidro. Opacity fade in/out (80ms).";
+                    DemoGlassReflection { }
+                }
+                
+                // Section: Drag & Drop
+                if root.selected-category == "all" || root.selected-category == "drag" : SectionCard {
+                    title: "Drag & Drop Feedback";
+                    description: "Indicador visual de drop target com highlight accent. Feedback de drag handle com scale.";
+                    DemoDragFeedback { }
+                }
+                
+                // Section: Skeleton Shimmer
+                if root.selected-category == "all" || root.selected-category == "skeleton" : SectionCard {
+                    title: "Skeleton Loading Shimmer";
+                    description: "Animação de brilho contínuo (1200ms cycle) simulando carregamento. Gradiente moving.";
+                    DemoSkeletonShimmer { }
+                }
+                
+                // Section: Tooltips & Context Menu
+                if root.selected-category == "all" || root.selected-category == "tooltip" : SectionCard {
+                    title: "Animated Tooltips & Context Menus";
+                    description: "Tooltip aparece com scale (0.85→1) e slide up (6px→0) em 80ms. Context menu com spring enter.";
+                    DemoTooltipsMenus { }
+                }
+                
+                // Section: Page/Sheet Transitions
+                if root.selected-category == "all" || root.selected-category == "transition" : SectionCard {
+                    title: "Page & Sheet Transitions";
+                    description: "Page transition: fade + slide up (360ms, enter curve). Sheet: slide up from bottom (400ms).";
+                    DemoTransitions { }
+                }
+                
+                // Section: Sidebar Animation
+                if root.selected-category == "all" || root.selected-category == "sidebar" : SectionCard {
+                    title: "Sidebar Collapse/Expand";
+                    description: "Largura animada (232px↔78px) com emphasized curve (320ms). Ícone morph simultâneo. Stagger nos itens.";
+                    DemoSidebar { collapsed: root.sidebar-collapsed; }
+                }
+                
+                // Tokens Reference
+                SectionCard {
+                    title: "Motion Tokens Reference";
+                    description: "Tokens centralizados para consistência. Velocidade controlada por MotionTokens.speed (0-1).";
+                    MotionTokensTable { }
+                }
+            }
+        }
+    }
+}
