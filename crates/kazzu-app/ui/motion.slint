@@ -166,19 +166,19 @@ export component IconMorph inherits Rectangle {
 export component HeartPop inherits Rectangle {
     in property <bool> enabled: Theme.motion-enabled;
     in property <bool> favorited;
+    in property <length> glyph-size: 20px;
     in property <image> outline-icon: @image-url("assets/heart.svg");
     in property <image> filled-icon: @image-url("assets/heart-filled.svg");
     callback clicked();
-    
-    private property <float> pop-scale: root.favorited ? 1.35 : 1;
-    private property <float> ring-scale: root.favorited ? 2.5 : 0;
-    private property <float> ring-opacity: root.favorited ? 0 : 0.6;
-    
+
+    private property <float> pop-scale: root.favorited ? 1.25 : 1;
+
     Image {
-        width: parent.width * root.pop-scale;
-        height: parent.height * root.pop-scale;
+        width: root.glyph-size * root.pop-scale;
+        height: root.glyph-size * root.pop-scale;
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
+        image-fit: contain;
         source: root.favorited ? root.filled-icon : root.outline-icon;
         colorize: root.favorited ? Theme.accent : Theme.text;
         animate width, height, x, y, colorize {
@@ -186,21 +186,7 @@ export component HeartPop inherits Rectangle {
             easing: root.favorited ? MotionCurve.elastic : MotionCurve.spring;
         }
     }
-    Rectangle {
-        x: (parent.width - parent.width * root.ring-scale) / 2;
-        y: (parent.height - parent.height * root.ring-scale) / 2;
-        width: parent.width * root.ring-scale;
-        height: parent.height * root.ring-scale;
-        border-radius: min(root.width, root.height) / 2;
-        border-width: 2px;
-        border-color: Theme.accent;
-        opacity: root.ring-opacity;
-        animate width, height, x, y, opacity {
-            duration: root.enabled ? 400ms : 0ms;
-            easing: MotionCurve.decel;
-        }
-    }
-    tap := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+    tap := TouchArea { clicked => { root.clicked(); } }
 }
 
 export component ChromaticTransition inherits Rectangle {

@@ -80,9 +80,9 @@ export component DemoIconMorph inherits HorizontalLayout {
 export component DemoHeartPop inherits HorizontalLayout {
     spacing: 32px; alignment: center;
     in property <bool> favorited;
-    HeartPop { width: 48px; height: 48px; favorited: root.favorited; enabled: true; }
-    HeartPop { width: 48px; height: 48px; favorited: !root.favorited; enabled: true; }
-    HeartPop { width: 64px; height: 64px; favorited: root.favorited; enabled: true; }
+    HeartPop { width: 48px; height: 48px; glyph-size: 32px; favorited: root.favorited; enabled: true; }
+    HeartPop { width: 48px; height: 48px; glyph-size: 32px; favorited: !root.favorited; enabled: true; }
+    HeartPop { width: 64px; height: 64px; glyph-size: 44px; favorited: root.favorited; enabled: true; }
 }
 
 export component DemoChromatic inherits Rectangle {
