@@ -544,6 +544,7 @@ struct HttpRangeReader {
     client: reqwest::blocking::Client,
     url: reqwest::Url,
     headers: Vec<(reqwest::header::HeaderName, reqwest::header::HeaderValue)>,
+    credentialed: bool,
     response: Option<reqwest::blocking::Response>,
     position: u64,
     length: Option<u64>,
@@ -557,26 +558,39 @@ impl HttpRangeReader {
         if !matches!(url.scheme(), "http" | "https") {
             return Err(BackendError::InvalidUrl("only HTTP(S) is supported".into()));
         }
+        let credentialed = stream.headers.iter().any(|(name, _)| {
+            matches!(
+                name.to_ascii_lowercase().as_str(),
+                "authorization" | "proxy-authorization" | "cookie" | "set-cookie" | "x-api-key"
+            )
+        });
         let headers = stream
             .headers
             .iter()
             .map(|(name, value)| {
                 let name = reqwest::header::HeaderName::from_bytes(name.as_bytes())
                     .map_err(|error| BackendError::InvalidUrl(error.to_string()))?;
-                let value = reqwest::header::HeaderValue::from_str(value)
+                let mut value = reqwest::header::HeaderValue::from_str(value)
                     .map_err(|error| BackendError::InvalidUrl(error.to_string()))?;
+                if credentialed {
+                    value.set_sensitive(true);
+                }
                 Ok((name, value))
             })
             .collect::<Result<Vec<_>>>()?;
-        let client = reqwest::blocking::Client::builder()
+        let mut builder = reqwest::blocking::Client::builder()
             .connect_timeout(Duration::from_secs(5))
             .timeout(Duration::from_secs(30))
-            .pool_max_idle_per_host(2)
-            .build()?;
+            .pool_max_idle_per_host(2);
+        if credentialed {
+            builder = builder.redirect(reqwest::redirect::Policy::none());
+        }
+        let client = builder.build()?;
         let mut reader = Self {
             client,
             url,
             headers,
+            credentialed,
             response: None,
             position: 0,
             length: stream.content_length_bytes,
@@ -594,7 +608,25 @@ impl HttpRangeReader {
         if offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
-        let response = request.send()?.error_for_status()?;
+        let response = request.send().map_err(|error| {
+            if self.credentialed {
+                BackendError::Provider("credentialed stream request failed".into())
+            } else {
+                BackendError::Network(error.without_url())
+            }
+        })?;
+        if self.credentialed && response.status().is_redirection() {
+            return Err(BackendError::Provider(
+                "credentialed stream redirect refused".into(),
+            ));
+        }
+        let response = response.error_for_status().map_err(|error| {
+            if self.credentialed {
+                BackendError::Provider("credentialed stream returned an HTTP error".into())
+            } else {
+                BackendError::Network(error.without_url())
+            }
+        })?;
         if offset > 0 && response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
             return Err(BackendError::Provider(
                 "audio host did not honor range seeking".into(),
@@ -644,7 +676,11 @@ impl Read for HttpRangeReader {
             }
             Err(error) => {
                 self.response = None;
-                Err(error)
+                if self.credentialed {
+                    Err(io::Error::other("credentialed stream read failed"))
+                } else {
+                    Err(error)
+                }
             }
         }
     }
@@ -726,6 +762,59 @@ mod tests {
             );
         }
         response.body(Body::from(data.slice(start..))).unwrap()
+    }
+
+    #[tokio::test]
+    async fn blocking_reader_refuses_credentialed_redirect_without_forwarding_headers() {
+        use axum::{http::StatusCode, response::IntoResponse};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+        let target_hits = Arc::new(AtomicUsize::new(0));
+        let seen = Arc::clone(&target_hits);
+        let app = Router::new()
+            .route(
+                "/redirect",
+                get(|headers: HeaderMap| async move {
+                    assert_eq!(
+                        headers.get("authorization").unwrap(),
+                        "Bearer unit-test-only"
+                    );
+                    (StatusCode::FOUND, [("location", "./target")]).into_response()
+                }),
+            )
+            .route(
+                "/target",
+                get(move || {
+                    let seen = Arc::clone(&seen);
+                    async move {
+                        seen.fetch_add(1, Ordering::SeqCst);
+                        "should not be requested"
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let descriptor = StreamDescriptor {
+            url: format!("http://{address}/redirect"),
+            headers: vec![("Authorization".into(), "Bearer unit-test-only".into())],
+            format: None,
+            advertised_quality: None,
+            content_length_bytes: None,
+        };
+        let error = tokio::task::spawn_blocking(move || {
+            HttpRangeReader::open(&descriptor)
+                .err()
+                .expect("redirect must fail")
+                .to_string()
+        })
+        .await
+        .unwrap();
+        assert!(error.contains("redirect refused"));
+        assert_eq!(target_hits.load(Ordering::SeqCst), 0);
+        server.abort();
     }
 
     #[test]

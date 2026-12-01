@@ -1,5 +1,6 @@
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use std::fmt;
 
 use crate::{AudioQuality, ProviderId, Result, SearchQuery, SearchResults, Track};
 
@@ -12,13 +13,53 @@ pub struct ProviderCapabilities {
     pub experimental: bool,
 }
 
-#[derive(Debug, Clone)]
+#[derive(Clone)]
 pub struct StreamDescriptor {
     pub url: String,
     pub headers: Vec<(String, String)>,
     pub format: Option<crate::AudioFormat>,
     pub advertised_quality: Option<String>,
     pub content_length_bytes: Option<u64>,
+}
+
+impl fmt::Debug for StreamDescriptor {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let url = reqwest::Url::parse(&self.url)
+            .map(|url| {
+                let mut safe = url;
+                let _ = safe.set_username("");
+                let _ = safe.set_password(None);
+                safe.set_query(None);
+                safe.set_fragment(None);
+                safe.to_string()
+            })
+            .unwrap_or_else(|_| "<invalid-url>".into());
+        let headers = self
+            .headers
+            .iter()
+            .map(|(name, value)| {
+                let sensitive = matches!(
+                    name.to_ascii_lowercase().as_str(),
+                    "authorization" | "proxy-authorization" | "cookie" | "set-cookie" | "x-api-key"
+                );
+                (
+                    name,
+                    if sensitive {
+                        "<redacted>"
+                    } else {
+                        value.as_str()
+                    },
+                )
+            })
+            .collect::<Vec<_>>();
+        f.debug_struct("StreamDescriptor")
+            .field("url", &url)
+            .field("headers", &headers)
+            .field("format", &self.format)
+            .field("advertised_quality", &self.advertised_quality)
+            .field("content_length_bytes", &self.content_length_bytes)
+            .finish()
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
