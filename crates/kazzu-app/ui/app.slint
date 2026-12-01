@@ -195,8 +195,8 @@ export component AppWindow inherits Window {
                 full := Rectangle {
                     width: root.rail; height: parent.height;
                     VerticalLayout {
-                        padding: 14px; alignment: center; spacing: 10px;
-                        Brand { width: 132px; height: 48px; }
+                        padding: 14px; alignment: center; spacing: 12px;
+                        if root.rail > 110px : Brand { }
                         Control {
                             width: 44px; height: 44px; circle: true; glyph-size: 20px;
                             icon-only: true; tooltip: ""; tooltip-right: false;
@@ -212,23 +212,21 @@ export component AppWindow inherits Window {
                             clicked => { Session.go(d.page); }
                         }
                         Label { height: 31px; text: "PLAYLISTS FIXADAS"; color: Theme.text-3; font-size: 11px; font-weight: 800; }
-                    }
-                    ScrollView {
-                        x: 12px;
-                        y: 330px;
-                        width: full.width - 24px;
-                        height: max(0px, full.height - self.y - 14px);
-                        vertical-scrollbar-policy: always-off;
-                        horizontal-scrollbar-policy: always-off;
-                        content-width: self.width;
-                        content-height: pins.preferred-height;
-                        pins := VerticalLayout {
+                        ScrollView {
+                            vertical-stretch: 1;
                             width: parent.width;
-                            spacing: 5px;
-                            for p[i] in Catalog.all-playlists : EntryRow {
-                                stagger-index: i;
-                                title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone;
-                                clicked => { Session.open-playlist(p.title); }
+                            vertical-scrollbar-policy: always-off;
+                            horizontal-scrollbar-policy: always-off;
+                            content-width: self.width;
+                            content-height: pins.preferred-height;
+                            pins := VerticalLayout {
+                                width: parent.width;
+                                spacing: 5px;
+                                for p[i] in Catalog.all-playlists : EntryRow {
+                                    stagger-index: i;
+                                    title: p.title; subtitle: p.subtitle; background: transparent; glyph: p.glyph; tone: p.tone;
+                                    clicked => { Session.open-playlist(p.title); }
+                                }
                             }
                         }
                     }
