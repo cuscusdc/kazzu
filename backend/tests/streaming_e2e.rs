@@ -1,4 +1,12 @@
-use std::{convert::Infallible, io::Cursor};
+use std::{
+    convert::Infallible,
+    io::Cursor,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -11,6 +19,7 @@ use axum::{
 use bytes::Bytes;
 use futures_util::{StreamExt, stream};
 use kazzu_backend::{AudioFormat, StreamDescriptor, StreamingClient, decode_stream};
+use rodio::Source;
 use tokio::sync::oneshot;
 
 #[derive(Clone)]
@@ -208,6 +217,83 @@ async fn decodes_progressive_wav_into_pcm_without_audio_hardware() {
     .unwrap();
     assert_eq!(samples.len(), 16);
     assert!(samples.iter().all(|sample| (*sample - 0.25).abs() < 0.01));
+
+    let _ = shutdown_tx.send(());
+    server.await.unwrap();
+}
+
+#[tokio::test]
+async fn decodes_flac_to_eof_when_origin_ignores_ranges() {
+    let flac = Bytes::from_static(include_bytes!("fixtures/muzo-synthetic.flac"));
+    let flac_length = flac.len() as u64;
+    let request_count = Arc::new(AtomicUsize::new(0));
+    let seen_ranges = Arc::new(AtomicUsize::new(0));
+    let app = Router::new().route(
+        "/track.flac",
+        get({
+            let request_count = Arc::clone(&request_count);
+            let seen_ranges = Arc::clone(&seen_ranges);
+            move |headers: HeaderMap| {
+                let request_count = Arc::clone(&request_count);
+                let seen_ranges = Arc::clone(&seen_ranges);
+                let flac = flac.clone();
+                async move {
+                    request_count.fetch_add(1, Ordering::SeqCst);
+                    if headers.contains_key("range") {
+                        seen_ranges.fetch_add(1, Ordering::SeqCst);
+                    }
+                    // Deliberately omit Accept-Ranges and ignore any Range.
+                    Response::builder()
+                        .status(StatusCode::OK)
+                        .header("content-length", flac.len())
+                        .body(Body::from(flac))
+                        .unwrap()
+                }
+            }
+        }),
+    );
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let address = listener.local_addr().unwrap();
+    let (shutdown_tx, shutdown_rx) = oneshot::channel::<()>();
+    let server = tokio::spawn(async move {
+        axum::serve(listener, app)
+            .with_graceful_shutdown(async {
+                let _ = shutdown_rx.await;
+            })
+            .await
+            .unwrap();
+    });
+
+    let descriptor = StreamDescriptor {
+        url: format!("http://{address}/track.flac"),
+        headers: Vec::new(),
+        format: Some(AudioFormat {
+            codec: "flac".into(),
+            sample_rate_hz: Some(44_100),
+            bit_depth: Some(16),
+            channels: Some(1),
+            bitrate_kbps: None,
+        }),
+        advertised_quality: None,
+        content_length_bytes: Some(flac_length),
+    };
+    let samples = tokio::task::spawn_blocking(move || {
+        let mut decoder = decode_stream(&descriptor).unwrap();
+        let duration = decoder.total_duration().unwrap();
+        assert!(decoder.try_seek(Duration::from_millis(10)).is_err());
+        let expected = (duration.as_secs_f64()
+            * f64::from(decoder.sample_rate().get())
+            * f64::from(decoder.channels().get())) as usize;
+        let decoded = decoder.by_ref().collect::<Vec<_>>();
+        (expected, decoded)
+    })
+    .await
+    .unwrap();
+    assert!(samples.0 > 0);
+    assert_eq!(samples.1.len(), samples.0, "FLAC should decode through EOF");
+    assert!(samples.1.iter().all(|sample| sample.is_finite()));
+    assert_eq!(request_count.load(Ordering::SeqCst), 2);
+    assert_eq!(seen_ranges.load(Ordering::SeqCst), 1);
 
     let _ = shutdown_tx.send(());
     server.await.unwrap();

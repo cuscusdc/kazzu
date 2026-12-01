@@ -479,6 +479,10 @@ fn decoder_with_read_error(
     };
     let mut builder = Decoder::builder()
         .with_data(BufReader::with_capacity(64 * 1024, shared))
+        // A Range request is the only reliable way to learn whether a server
+        // supports seeking; Accept-Ranges is often omitted even when it does.
+        // HttpRangeReader probes on seek and leaves its current body untouched
+        // when the server refuses or misreports that range.
         .with_seekable(true)
         .with_gapless(true);
     if let Some(length) = stream.content_length_bytes {
@@ -594,16 +598,16 @@ impl HttpRangeReader {
             length: stream.content_length_bytes,
             eof: false,
         };
-        reader.open_at(0)?;
+        reader.open_at(0, false)?;
         Ok(reader)
     }
 
-    fn open_at(&mut self, offset: u64) -> Result<()> {
+    fn open_at(&mut self, offset: u64, require_range: bool) -> Result<()> {
         let mut request = self.client.get(self.url.clone());
         for (name, value) in &self.headers {
             request = request.header(name, value);
         }
-        if offset > 0 {
+        if require_range || offset > 0 {
             request = request.header(reqwest::header::RANGE, format!("bytes={offset}-"));
         }
         let response = request.send().map_err(|error| {
@@ -625,10 +629,22 @@ impl HttpRangeReader {
                 BackendError::Network(error.without_url())
             }
         })?;
-        if offset > 0 && response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
+        if require_range && response.status() != reqwest::StatusCode::PARTIAL_CONTENT {
             return Err(BackendError::Provider(
                 "audio host did not honor range seeking".into(),
             ));
+        }
+        if require_range {
+            let range_start = response
+                .headers()
+                .get(reqwest::header::CONTENT_RANGE)
+                .and_then(|value| value.to_str().ok())
+                .and_then(parse_content_range_start);
+            if range_start != Some(offset) {
+                return Err(BackendError::Provider(
+                    "audio host returned an invalid range start".into(),
+                ));
+            }
         }
         let content_range_total = response
             .headers()
@@ -659,7 +675,8 @@ impl Read for HttpRangeReader {
             return Ok(0);
         }
         if self.response.is_none() {
-            self.open_at(self.position).map_err(io::Error::other)?;
+            self.open_at(self.position, false)
+                .map_err(io::Error::other)?;
         }
         let result = self.response.as_mut().expect("opened above").read(buffer);
         match result {
@@ -708,9 +725,18 @@ impl Seek for HttpRangeReader {
                 "seek past end of stream",
             ));
         }
-        self.position = target;
-        self.eof = self.length == Some(target);
-        self.response = None;
+        if target == self.position {
+            return Ok(target);
+        }
+        if self.length == Some(target) {
+            self.position = target;
+            self.eof = true;
+            self.response = None;
+            return Ok(target);
+        }
+        // Validate the response before replacing the current body or offset.
+        // This keeps ignored/malformed ranges from corrupting forward playback.
+        self.open_at(target, true).map_err(io::Error::other)?;
         Ok(target)
     }
 }
@@ -720,6 +746,15 @@ fn parse_content_range_total(value: &str) -> Option<u64> {
         .strip_prefix("bytes ")?
         .split_once('/')?
         .1
+        .parse()
+        .ok()
+}
+
+fn parse_content_range_start(value: &str) -> Option<u64> {
+    value
+        .strip_prefix("bytes ")?
+        .split_once('-')?
+        .0
         .parse()
         .ok()
 }
@@ -747,8 +782,7 @@ mod tests {
         };
         let mut response = Response::builder()
             .status(status)
-            .header(reqwest::header::CONTENT_LENGTH, data.len() - start)
-            .header(reqwest::header::ACCEPT_RANGES, "bytes");
+            .header(reqwest::header::CONTENT_LENGTH, data.len() - start);
         if range.is_some() {
             response = response.header(
                 reqwest::header::CONTENT_RANGE,
@@ -760,6 +794,31 @@ mod tests {
             );
         }
         response.body(Body::from(data.slice(start..))).unwrap()
+    }
+
+    async fn wrong_range_start(State(data): State<Bytes>, headers: HeaderMap) -> Response {
+        let start = headers
+            .get(reqwest::header::RANGE)
+            .and_then(|value| value.to_str().ok())
+            .and_then(|value| value.strip_prefix("bytes="))
+            .and_then(|value| value.strip_suffix('-'))
+            .and_then(|value| value.parse::<usize>().ok())
+            .unwrap_or(0)
+            .min(data.len());
+        Response::builder()
+            .status(reqwest::StatusCode::PARTIAL_CONTENT)
+            .header(reqwest::header::CONTENT_LENGTH, data.len() - start)
+            .header(
+                reqwest::header::CONTENT_RANGE,
+                format!(
+                    "bytes {}-{}/{total}",
+                    start + 1,
+                    data.len() - 1,
+                    total = data.len()
+                ),
+            )
+            .body(Body::from(data.slice(start..)))
+            .unwrap()
     }
 
     #[tokio::test]
@@ -994,5 +1053,38 @@ mod tests {
 
         let _ = shutdown_tx.send(());
         server.await.unwrap();
+    }
+
+    #[tokio::test]
+    async fn rejected_misreported_range_preserves_the_active_body() {
+        let data = Bytes::from((0..128).collect::<Vec<u8>>());
+        let app = Router::new()
+            .route("/audio", get(wrong_range_start))
+            .with_state(data);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        let descriptor = StreamDescriptor {
+            url: format!("http://{address}/audio"),
+            headers: Vec::new(),
+            format: None,
+            advertised_quality: None,
+            content_length_bytes: Some(128),
+        };
+
+        tokio::task::spawn_blocking(move || {
+            let mut reader = HttpRangeReader::open(&descriptor).unwrap();
+            let mut initial = [0; 4];
+            reader.read_exact(&mut initial).unwrap();
+            assert_eq!(initial, [0, 1, 2, 3]);
+            assert!(reader.seek(SeekFrom::Start(100)).is_err());
+            let mut following = [0; 4];
+            reader.read_exact(&mut following).unwrap();
+            assert_eq!(following, [4, 5, 6, 7]);
+        })
+        .await
+        .unwrap();
+
+        server.abort();
     }
 }

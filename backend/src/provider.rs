@@ -87,6 +87,25 @@ pub trait Provider: Send + Sync {
     fn id(&self) -> ProviderId;
     fn capabilities(&self) -> ProviderCapabilities;
     async fn search(&self, query: &SearchQuery) -> Result<SearchResults>;
+    /// Search while retaining failures from any independently fetched result
+    /// categories. The default preserves the original all-or-nothing contract.
+    async fn search_with_failures(
+        &self,
+        query: &SearchQuery,
+    ) -> Result<(SearchResults, Vec<String>)> {
+        self.search(query)
+            .await
+            .map(|results| (results, Vec::new()))
+    }
+    /// Search for playback candidates using the selected recording's metadata.
+    /// Providers with separate title and artist parameters can override this.
+    async fn search_for_recording(
+        &self,
+        _track: &Track,
+        query: &SearchQuery,
+    ) -> Result<SearchResults> {
+        self.search(query).await
+    }
     /// Return a source track only when this provider can map the visible
     /// catalogue item directly to the same recording, without text matching.
     fn source_for_catalog_track(&self, _catalog_track: &Track) -> Option<Track> {

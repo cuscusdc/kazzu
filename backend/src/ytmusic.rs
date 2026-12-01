@@ -124,22 +124,58 @@ impl Provider for YouTubeMusicProvider {
         }
     }
     async fn search(&self, query: &SearchQuery) -> Result<SearchResults> {
+        self.search_with_failures(query)
+            .await
+            .map(|(results, _failures)| results)
+    }
+    async fn search_with_failures(
+        &self,
+        query: &SearchQuery,
+    ) -> Result<(SearchResults, Vec<String>)> {
         let text = query.text.trim();
         let limit = query.limit.min(50);
         if text.is_empty() || limit == 0 {
-            return Ok(SearchResults::default());
+            return Ok((SearchResults::default(), Vec::new()));
         }
         let (songs, albums, artists) = tokio::time::timeout(Duration::from_secs(15), async {
-            tokio::try_join!(
+            tokio::join!(
                 self.client.search_songs(text),
                 self.client.search_albums(text),
                 self.client.search_artists(text),
             )
         })
         .await
-        .map_err(|_| BackendError::Unavailable("YouTube Music search timed out".into()))?
-        .map_err(|error| BackendError::Unavailable(format!("YouTube Music catalog: {error}")))?;
-        Ok(map_results(songs, albums, artists, limit))
+        .map_err(|_| BackendError::Unavailable("YouTube Music search timed out".into()))?;
+
+        let mut failures = Vec::new();
+        let songs = match songs {
+            Ok(songs) => songs,
+            Err(error) => {
+                failures.push(format!("songs: {error}"));
+                Vec::new()
+            }
+        };
+        let albums = match albums {
+            Ok(albums) => albums,
+            Err(error) => {
+                failures.push(format!("albums: {error}"));
+                Vec::new()
+            }
+        };
+        let artists = match artists {
+            Ok(artists) => artists,
+            Err(error) => {
+                failures.push(format!("artists: {error}"));
+                Vec::new()
+            }
+        };
+        if failures.len() == 3 {
+            return Err(BackendError::Unavailable(format!(
+                "YouTube Music catalog search failed: {}",
+                failures.join("; ")
+            )));
+        }
+        Ok((map_results(songs, albums, artists, limit), failures))
     }
     async fn resolve(&self, _track: &Track, _quality: AudioQuality) -> Result<StreamDescriptor> {
         Err(BackendError::Unavailable(

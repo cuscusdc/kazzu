@@ -115,11 +115,12 @@ impl ProviderRegistry {
         Ok(registry)
     }
 
-    /// Internet Archive and the experimental NetEase adapter for publicly
+    /// Internet Archive and experimental public source adapters for publicly
     /// playable recordings. NetEase availability varies by track and region.
     pub fn with_public_streams() -> Result<Self> {
         let mut registry = Self::with_internet_archive()?;
         registry.register(Arc::new(NetEaseProvider::new()?));
+        registry.register(Arc::new(crate::MonochromeProvider::new()?));
         Ok(registry)
     }
 
@@ -284,7 +285,7 @@ impl ProviderRegistry {
             })
     }
 
-    /// Search with an explicitly supplied bounded cache. Failed searches are not cached.
+    /// Search with an explicitly supplied bounded cache. Failed or partial searches are not cached.
     pub async fn search_cached(
         &self,
         query: &SearchQuery,
@@ -294,7 +295,9 @@ impl ProviderRegistry {
             return result;
         }
         let result = self.search(query).await;
-        cache.insert(self.cache_scope, query.clone(), result.clone());
+        if result.failures.is_empty() {
+            cache.insert(self.cache_scope, query.clone(), result.clone());
+        }
         result
     }
 
@@ -310,8 +313,16 @@ impl ProviderRegistry {
             });
             return report;
         };
-        match timeout(self.provider_timeout, provider.search(query)).await {
-            Ok(Ok(results)) => report.results = results,
+        match timeout(self.provider_timeout, provider.search_with_failures(query)).await {
+            Ok(Ok((results, failures))) => {
+                report.results = results;
+                report
+                    .failures
+                    .extend(failures.into_iter().map(|message| ProviderFailure {
+                        provider: ProviderId::YouTubeMusic,
+                        message,
+                    }));
+            }
             Ok(Err(error)) => report.failures.push(ProviderFailure {
                 provider: ProviderId::YouTubeMusic,
                 message: error.to_string(),
@@ -363,7 +374,11 @@ impl ProviderRegistry {
                     let id = provider.id();
                     (
                         id,
-                        timeout(self.provider_timeout, provider.search(&query)).await,
+                        timeout(
+                            self.provider_timeout,
+                            provider.search_for_recording(catalog_track, &query),
+                        )
+                        .await,
                     )
                 }
             })
@@ -457,7 +472,7 @@ fn source_query(track: &crate::Track) -> SearchQuery {
 
 fn source_priority(provider: ProviderId) -> u8 {
     match provider {
-        ProviderId::Tidal => 0,
+        ProviderId::Tidal | ProviderId::Monochrome => 0,
         ProviderId::Qobuz => 1,
         ProviderId::AmazonMusic => 2,
         ProviderId::AppleMusic => 3,
@@ -686,6 +701,100 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn qobuz_mirror_is_an_internal_strictly_matched_playback_source() {
+        use axum::{
+            Json, Router,
+            extract::Query,
+            http::{HeaderMap, HeaderValue, StatusCode},
+            routing::get,
+        };
+        use std::collections::HashMap;
+
+        const API_KEY: &str = "test-only-secret";
+        let flac = include_bytes!("../tests/fixtures/muzo-synthetic.flac");
+        let app = Router::new()
+            .route(
+                "/api/search",
+                get(|headers: HeaderMap, Query(query): Query<HashMap<String, String>>| async move {
+                    assert_eq!(headers.get("x-api-key").unwrap(), API_KEY);
+                    assert_eq!(query.get("title").map(String::as_str), Some("Song"));
+                    assert_eq!(query.get("artist").map(String::as_str), Some("Artist"));
+                    assert_eq!(query.get("limit").map(String::as_str), Some("10"));
+                    Json(serde_json::json!({"results":[
+                        {"track_id":"456","title":"Song","artist":"Artist","album":"Album","duration_ms":100},
+                        {"track_id":"457","title":"Song (Live)","artist":"Artist","album":"Album","duration_ms":100}
+                    ]}))
+                }),
+            )
+            .route(
+                "/api/stream/456",
+                get(move |headers: HeaderMap| async move {
+                    assert_eq!(headers.get("x-api-key").unwrap(), API_KEY);
+                    let range = headers.get("range").and_then(|value| value.to_str().ok());
+                    assert!(range.is_none() || range == Some("bytes=0-41"));
+                    let mut response = axum::response::Response::new(axum::body::Body::from(
+                        flac.to_vec(),
+                    ));
+                    *response.status_mut() = StatusCode::OK;
+                    response.headers_mut().insert(
+                        "content-type",
+                        HeaderValue::from_static("audio/flac"),
+                    );
+                    response.headers_mut().insert(
+                        "content-length",
+                        HeaderValue::from_str(&flac.len().to_string()).unwrap(),
+                    );
+                    response
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let mut catalog = catalog_track(ProviderId::YouTubeMusic, "yt-video", "Song");
+        catalog.duration = Some(Duration::from_millis(100));
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(SearchProvider {
+            id: ProviderId::YouTubeMusic,
+            results: SearchResults {
+                tracks: vec![catalog.clone()],
+                ..Default::default()
+            },
+            streaming: false,
+        }));
+        registry.register(Arc::new(
+            crate::QobuzMirrorProvider::new(format!("http://{address}"), API_KEY).unwrap(),
+        ));
+
+        let visible = registry.search(&SearchQuery::new("Artist Song")).await;
+        assert!(visible.failures.is_empty(), "{:?}", visible.failures);
+        assert_eq!(visible.results.tracks, [catalog.clone()]);
+
+        let lookup = registry.sources_for(&catalog).await;
+        assert!(lookup.failures.is_empty(), "{:?}", lookup.failures);
+        assert_eq!(lookup.sources.len(), 1);
+        assert_eq!(lookup.sources[0].provider, ProviderId::Qobuz);
+        assert_eq!(lookup.sources[0].id, "456");
+
+        let descriptor = registry
+            .resolve_with_fallback(&catalog, &lookup.sources, crate::AudioQuality::Lossless)
+            .await
+            .unwrap();
+        assert_eq!(descriptor.content_length_bytes, Some(flac.len() as u64));
+        let (samples, non_silent) = tokio::task::spawn_blocking(move || {
+            let decoder = crate::decode_stream(&descriptor).unwrap();
+            decoder.fold((0_u64, false), |(count, non_silent), sample| {
+                (count + 1, non_silent || sample.abs() > 0.001)
+            })
+        })
+        .await
+        .unwrap();
+        assert_eq!(samples, 8_820);
+        assert!(non_silent);
+        server.abort();
+    }
+
+    #[tokio::test]
     async fn selected_track_lookup_searches_by_metadata_and_orders_rippers_last() {
         let mut registry = ProviderRegistry::new();
         registry.register(Arc::new(SearchProvider {
@@ -881,5 +990,17 @@ mod tests {
                 && provider.status == ProviderStatus::RequiresLocalProcess
                 && provider.capabilities.is_none()
         }));
+    }
+
+    #[test]
+    fn public_source_builder_registers_monochrome_as_experimental() {
+        let registry = ProviderRegistry::with_public_streams().unwrap();
+        let info = registry
+            .providers()
+            .into_iter()
+            .find(|provider| provider.id == ProviderId::Monochrome)
+            .unwrap();
+        assert_eq!(info.status, ProviderStatus::Experimental);
+        assert!(info.capabilities.unwrap().streaming);
     }
 }

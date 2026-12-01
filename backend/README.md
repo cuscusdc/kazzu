@@ -19,6 +19,18 @@ um mapeamento direto pelo ID interno da faixa do YouTube Music. O método
 gravação. TIDAL vem primeiro quando configurado; fontes públicas vêm depois; o
 ripper Muzo Data fica por último.
 
+Para conferir a busca real e verificar o áudio de um resultado, execute na raiz:
+
+```sh
+cargo run --manifest-path backend/Cargo.toml --example catalog -- "MIDI Bunny"
+cargo run --manifest-path backend/Cargo.toml --example catalog -- --verify 1 "MIDI Bunny"
+```
+
+A segunda chamada tenta decodificar a gravação selecionada até o fim e compara
+a duração com o catálogo. O exemplo aceita `KAZZU_TIDAL_GATEWAY_URL`,
+`KAZZU_QOBUZ_MIRROR_URL` junto com `KAZZU_QOBUZ_MIRROR_KEY`, e
+`MUZO_DATA_API_KEY` para acrescentar fontes à configuração pública.
+
 Exemplo de integração com busca do YouTube Music e Muzo Data como último
 fallback (o builder também registra Internet Archive e NetEase como fontes):
 
@@ -31,7 +43,7 @@ use kazzu_backend::{
 let muzo: Arc<dyn Provider> = Arc::new(MuzoDataProvider::new(api_key)?);
 let registry = ProviderRegistry::with_youtube_music_and_sources([muzo]).await?;
 let report = registry.search(&SearchQuery::new("artista título")).await;
-let selected = &report.results.tracks[0];
+let selected = report.results.tracks.first().ok_or("nenhuma faixa encontrada")?;
 let matches = registry.sources_for(selected).await;
 let descriptor = registry
     .resolve_with_fallback(selected, &matches.sources, AudioQuality::Lossless)
@@ -51,17 +63,18 @@ fontes de todos os resultados, mas não é necessário para a tela de busca.
 | --- | --- | --- |
 | YouTube Music | Único catálogo visível: busca textual de faixas, álbuns, artistas e capas. | Experimental; usa `ytmapi-rs` sobre a API interna do cliente web. Não resolve áudio. |
 | TIDAL | Fonte de playback e busca interna para correspondência. | Experimental; requer gateway compatível configurado pelo app. Aceita somente FLAC completo, progressivo e não criptografado. Os endpoints públicos examinados não iniciaram reprodução com sucesso; nenhum é selecionado por padrão. |
+| Monochrome Tracks | Busca interna e URL progressiva depois que o usuário seleciona um resultado YTM. | Experimental; identidade interna `ProviderId::Monochrome` para coexistir com o gateway TIDAL. Exige resposta HTTP Range e valida FLAC/STREAMINFO com probe de 42 bytes; sample rate e bit depth vêm do próprio áudio. Os testes loopback passam; o host público não respondeu ao probe desta máquina, então playback real ainda não foi confirmado. |
 | NetEase Cloud Music | Busca interna, metadados, capas, letras LRC e fonte de playback. | Experimental; disponibilidade varia por faixa e região. Uma faixa real foi decodificada até o fim; o teste confirmado era MP3. |
 | Internet Archive | Busca interna e fonte de playback progressivo. | Fonte pública incluída no builder; disponibilidade e formato variam por item. |
 | Muzo Data | Fonte de playback FLAC ligada diretamente ao ID interno do YouTube Music. | Experimental, opt-in e último fallback. Requer chave API; probe real observado como 16-bit/44,1 kHz. O serviço não informa processamento anterior ao FLAC. |
-| Qobuz | Catálogo interno para busca e metadados. | Requer App ID configurado. Playback permanece indisponível no estado investigado; detalhes em [QOBUZ.md](QOBUZ.md). |
+| Qobuz | O adaptador de mirror procura a gravação selecionada e resolve FLAC. O adaptador de catálogo usa um App ID separado. | Experimental. A reprodução requer a URL HTTPS de um mirror compatível e uma chave para usá-lo. [Configuração e testes](QOBUZ.md). |
 | Deezer | Catálogo interno de faixas, álbuns e artistas. | Busca real verificada, sem fonte de áudio implementada. |
 | QQ Music | Catálogo interno de faixas. | Busca real verificada, sem resolução de áudio validada. |
 | Spotify Soloist | Controle do processo local, eventos, fila, metadados e comandos do player. | Não fornece um `StreamDescriptor`: o próprio Soloist toca o áudio fora do decoder do Kazzu e requer instalação/processo local. |
 | Bilibili | Consulta de metadados e resolução de áudio por ID interno. | Reprodução progressiva de uma faixa foi decodificada até o fim; sem busca por texto para correspondência no fluxo do app. |
 | Amazon Music, Apple Music, KuGou, Kuwo, Migu e JOOX | Slots reservados na interface comum. | Desabilitados até que exista integração de busca interna e reprodução verificável. |
 
-### Fontes TIDAL
+### Gateway TIDAL e Monochrome Tracks
 
 Configure um gateway `binimum/hifi-api` compatível explicitamente; ele não é
 criado nem hospedado por esta biblioteca:
@@ -75,7 +88,21 @@ continua pesquisando exclusivamente YouTube Music. Probes recentes encontraram
 instâncias públicas que respondiam à busca, mas as rotas de reprodução
 retornaram erros ou indisponibilidade; portanto não há uma URL pública embutida
 no app. Sem um gateway funcional ou outra fonte TIDAL configurada, esse
-provedor não estará disponível para playback.
+provedor não estará disponível para playback. Na nova checagem, consultei a lista
+pública de instâncias usada por clientes comunitários. As rotas compatíveis
+responderam com erro de DNS/TLS, exigiram autenticação, ou serviram uma página
+HTML em vez da resposta JSON da API. Nenhuma foi ativada como padrão.
+
+
+O builder de fontes públicas também inclui `MonochromeProvider`, baseado no
+contrato do próprio cliente Monochrome: `GET /search/tracks?q=...&limit=...`
+para correspondência interna e `GET /track/{trackId}` para o áudio direto.
+O registro identifica a origem como Monochrome. A procedência do áudio em um serviço comercial específico não foi confirmada. O
+probe exige `206 Partial Content`, lê apenas os primeiros 42 bytes e extrai
+codec, sample rate, canais e bit depth do FLAC STREAMINFO. `sources_for()` só
+oferece a faixa depois do match estrito. O endpoint público não respondeu em
+8 s nesta execução; a integração tem testes loopback, mas segue experimental
+até uma resposta real ser verificada.
 
 ### Rippers
 
@@ -92,20 +119,25 @@ MUZO_DATA_API_KEY='<sua chave>' \
 cargo run --manifest-path backend/Cargo.toml --release --example muzo_data_player -- 'artista título'
 ```
 
-Antra e Lucida também foram examinados. Os fluxos verificados preparavam
-arquivos para download e não demonstraram uma fonte incremental utilizável pelo
-player. Não são chamados no caminho de reprodução, que precisa começar antes de
-baixar a faixa completa. Se esses serviços oferecerem uma URL HTTP progressiva
-com Range, podem ser adicionados depois como adaptadores independentes.
+O [cliente Qobuz do Antra](https://github.com/anandprtp/Antra/blob/main/antra/sources/qobuz_mirror.py)
+documenta uma interface de mirror que entrega áudio por HTTP. O Kazzu implementa
+esse protocolo em Rust. O integrador fornece o endereço e a chave do mirror.
+Um probe anterior, com uma chave de outro cliente, leu somente 42 bytes de um
+FLAC estéreo de 24 bits a 88,2 kHz. A reprodução externa pelo Kazzu ainda
+precisa ser verificada com acesso próprio. O Kazzu também aceita HTTP 200 quando o servidor ignora Range.
+Nesse caso o dispositivo pode iniciar a decodificação durante a transferência.
+
+A interface de jobs do site Antra é distinta desse protocolo. O Kazzu também
+não implementa jobs Lucida. O [cliente Lucida](https://github.com/jelni/lucida-downloader)
+espera um link da gravação em um serviço compatível e aguarda o preparo no
+servidor. A transferência final admite leitura incremental. Falta verificar
+o vínculo entre a escolha no YouTube Music e o arquivo retornado pelo job.
 
 ### Outros adaptadores
 
-Qobuz só deve participar como busca interna se o integrador fornecer App ID:
-`QobuzProvider::new(app_id)`. A busca do registro visível continua sendo do
-YouTube Music. O método de reprodução do Qobuz retorna indisponibilidade; a
-implementação antiga retornou HTTP 410 e o fluxo atual observado usa segmentos
-criptografados não documentados o bastante para validar a decodificação. Veja
-[QOBUZ.md](QOBUZ.md).
+O adaptador de catálogo Qobuz e o adaptador de reprodução por mirror ocupam
+o mesmo identificador no registro. Para reproduzir, registre o mirror.
+O catálogo visível do app continua no YouTube Music.
 
 Deezer, QQ Music, Qobuz, NetEase, Internet Archive e TIDAL não são misturados
 na resposta de catálogo mostrada ao usuário. Seus IDs só entram no estado interno

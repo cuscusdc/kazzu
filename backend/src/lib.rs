@@ -5,14 +5,17 @@ mod bilibili;
 mod cache;
 mod deezer;
 mod error;
+mod flac;
 mod internet_archive;
 mod matching;
 mod model;
+mod monochrome;
 mod muzo_data;
 mod netease;
 mod playback;
 mod provider;
 mod qobuz;
+mod qobuz_mirror;
 mod qq_music;
 mod registry;
 mod spotify_soloist;
@@ -29,11 +32,13 @@ pub use matching::{group_equivalent_tracks, same_recording};
 pub use model::{
     Album, Artist, AudioFormat, AudioQuality, ProviderId, SearchQuery, SearchResults, Track,
 };
+pub use monochrome::MonochromeProvider;
 pub use muzo_data::MuzoDataProvider;
 pub use netease::NetEaseProvider;
 pub use playback::{AudioPlayer, PlaybackStatus, decode_stream};
 pub use provider::{Provider, ProviderCapabilities, StreamDescriptor, TrackMetadata};
 pub use qobuz::QobuzProvider;
+pub use qobuz_mirror::QobuzMirrorProvider;
 pub use qq_music::QqMusicProvider;
 pub use registry::{
     OpenedStream, ProviderFailure, ProviderInfo, ProviderRegistry, ProviderStatus, SearchReport,
