@@ -1003,4 +1003,322 @@ mod tests {
         assert_eq!(info.status, ProviderStatus::Experimental);
         assert!(info.capabilities.unwrap().streaming);
     }
+
+    #[tokio::test]
+    async fn tidal_gateway_is_an_internal_strictly_matched_playback_source_with_seek() {
+        use axum::{
+            Json, Router,
+            extract::Query,
+            http::{HeaderMap, HeaderValue, StatusCode},
+            routing::get,
+        };
+        use base64::{Engine as _, engine::general_purpose::STANDARD};
+        use rodio::Source;
+        use std::collections::HashMap;
+        use std::sync::atomic::AtomicUsize;
+
+        let flac =
+            bytes::Bytes::from_static(include_bytes!("../tests/fixtures/muzo-synthetic.flac"));
+        let range_requests = Arc::new(AtomicUsize::new(0));
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let flac_url = format!("http://{address}/cdn/track.flac");
+        let manifest = serde_json::json!({
+            "mimeType": "audio/flac",
+            "codecs": "flac",
+            "encryptionType": "NONE",
+            "urls": [flac_url],
+            "fileSize": flac.len()
+        });
+        let track_data = serde_json::json!({
+            "trackId": 901,
+            "assetPresentation": "FULL",
+            "audioQuality": "LOSSLESS",
+            "manifestMimeType": "application/vnd.tidal.bts",
+            "manifest": STANDARD.encode(serde_json::to_vec(&manifest).unwrap()),
+            "bitDepth": 16,
+            "sampleRate": 44100
+        });
+        let info_data = serde_json::json!({
+            "id": "901",
+            "title": "Song",
+            "duration": 1,
+            "allowStreaming": true,
+            "streamReady": true,
+            "payToStream": false,
+            "premiumStreamingOnly": false,
+            "artists": [{"name": "Artist"}],
+            "album": {"title": "Album"}
+        });
+        let live_mismatch = serde_json::json!({
+            "id": "902",
+            "title": "Song (Live)",
+            "duration": 1,
+            "allowStreaming": true,
+            "streamReady": true,
+            "payToStream": false,
+            "premiumStreamingOnly": false,
+            "artists": [{"name": "Artist"}],
+            "album": {"title": "Album"}
+        });
+
+        let app = Router::new()
+            .route(
+                "/search/",
+                get({
+                    let info_data = info_data.clone();
+                    let live_mismatch = live_mismatch.clone();
+                    move |Query(params): Query<HashMap<String, String>>| {
+                        let info_data = info_data.clone();
+                        let live_mismatch = live_mismatch.clone();
+                        async move {
+                            assert_eq!(params.get("s").map(String::as_str), Some("Artist Song"));
+                            Json(serde_json::json!({
+                                "version": "test",
+                                "data": { "items": [live_mismatch, info_data] }
+                            }))
+                        }
+                    }
+                }),
+            )
+            .route(
+                "/info/",
+                get(move || {
+                    let info_data = info_data.clone();
+                    async move { Json(serde_json::json!({"version": "test", "data": info_data})) }
+                }),
+            )
+            .route(
+                "/track/",
+                get(|| async move {
+                    let mut response = axum::response::Response::new(axum::body::Body::empty());
+                    *response.status_mut() = StatusCode::ACCEPTED;
+                    response.headers_mut().insert(
+                        axum::http::header::LOCATION,
+                        HeaderValue::from_static("/playback/requests/req-42"),
+                    );
+                    response.headers_mut().insert(
+                        axum::http::header::RETRY_AFTER,
+                        HeaderValue::from_static("0"),
+                    );
+                    response
+                }),
+            )
+            .route(
+                "/playback/requests/req-42",
+                get(move || {
+                    let track_data = track_data.clone();
+                    async move { Json(serde_json::json!({"version": "test", "data": track_data})) }
+                }),
+            )
+            .route(
+                "/cdn/track.flac",
+                get({
+                    let flac = flac.clone();
+                    let range_requests = Arc::clone(&range_requests);
+                    move |headers: HeaderMap| {
+                        let flac = flac.clone();
+                        let range_requests = Arc::clone(&range_requests);
+                        async move {
+                            let start = headers
+                                .get("range")
+                                .and_then(|v| v.to_str().ok())
+                                .and_then(|v| v.strip_prefix("bytes="))
+                                .and_then(|v| v.strip_suffix('-'))
+                                .and_then(|v| v.parse::<usize>().ok())
+                                .map(|offset| {
+                                    range_requests.fetch_add(1, Ordering::SeqCst);
+                                    offset.min(flac.len())
+                                })
+                                .unwrap_or(0);
+                            let status = if headers.contains_key("range") {
+                                StatusCode::PARTIAL_CONTENT
+                            } else {
+                                StatusCode::OK
+                            };
+                            let slice = flac.slice(start..);
+                            let mut response = axum::response::Response::new(
+                                axum::body::Body::from(slice.clone()),
+                            );
+                            *response.status_mut() = status;
+                            response.headers_mut().insert(
+                                axum::http::header::CONTENT_TYPE,
+                                HeaderValue::from_static("audio/flac"),
+                            );
+                            response.headers_mut().insert(
+                                axum::http::header::ACCEPT_RANGES,
+                                HeaderValue::from_static("bytes"),
+                            );
+                            if headers.contains_key("range") && !slice.is_empty() {
+                                let end = flac.len() - 1;
+                                let content_range = format!("bytes {start}-{end}/{}", flac.len());
+                                response.headers_mut().insert(
+                                    axum::http::header::CONTENT_RANGE,
+                                    HeaderValue::from_str(&content_range).unwrap(),
+                                );
+                            }
+                            response.headers_mut().insert(
+                                axum::http::header::CONTENT_LENGTH,
+                                HeaderValue::from_str(&slice.len().to_string()).unwrap(),
+                            );
+                            response
+                        }
+                    }
+                }),
+            );
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let mut catalog = catalog_track(ProviderId::YouTubeMusic, "yt-video", "Song");
+        catalog.duration = Some(Duration::from_secs(1));
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(SearchProvider {
+            id: ProviderId::YouTubeMusic,
+            results: SearchResults {
+                tracks: vec![catalog.clone()],
+                ..Default::default()
+            },
+            streaming: false,
+        }));
+        registry
+            .register_tidal_hifi_gateway(&format!("http://{address}"))
+            .unwrap();
+
+        let visible = registry.search(&SearchQuery::new("Artist Song")).await;
+        assert_eq!(visible.results.tracks, [catalog.clone()]);
+
+        let lookup = registry.sources_for(&catalog).await;
+        assert!(lookup.failures.is_empty(), "{:?}", lookup.failures);
+        assert_eq!(lookup.sources.len(), 1);
+        assert_eq!(lookup.sources[0].provider, ProviderId::Tidal);
+        assert_eq!(lookup.sources[0].id, "901");
+
+        let descriptor = registry
+            .resolve_with_fallback(&catalog, &lookup.sources, crate::AudioQuality::Lossless)
+            .await
+            .unwrap();
+        let (samples, non_silent, seek_ok) = tokio::task::spawn_blocking(move || {
+            let mut decoder = crate::decode_stream(&descriptor).unwrap();
+            let seek_ok = decoder.try_seek(Duration::from_millis(20)).is_ok();
+            let _ = decoder.try_seek(Duration::ZERO);
+            let (samples, non_silent) = decoder
+                .fold((0_u64, false), |(count, non_silent), sample| {
+                    (count + 1, non_silent || sample.abs() > 0.001)
+                });
+            (samples, non_silent, seek_ok)
+        })
+        .await
+        .unwrap();
+        assert!(seek_ok);
+        assert!(range_requests.load(Ordering::SeqCst) >= 1);
+        assert_eq!(samples, 8_820);
+        assert!(non_silent);
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn falls_back_from_failing_tidal_gateway_to_qobuz_mirror_end_to_end() {
+        use axum::{
+            Json, Router,
+            http::{HeaderValue, StatusCode},
+            routing::get,
+        };
+
+        const API_KEY: &str = "test-only-secret";
+        let flac = include_bytes!("../tests/fixtures/muzo-synthetic.flac");
+        let app = Router::new()
+            .route(
+                "/search/",
+                get(|| async move {
+                    Json(serde_json::json!({
+                        "version": "test",
+                        "data": {
+                            "items": [{
+                                "id": "901",
+                                "title": "Song",
+                                "duration": 1,
+                                "artists": [{"name": "Artist"}],
+                                "album": {"title": "Album"}
+                            }]
+                        }
+                    }))
+                }),
+            )
+            .route("/info/", get(|| async move { StatusCode::UNAUTHORIZED }))
+            .route(
+                "/api/search",
+                get(|| async move {
+                    Json(serde_json::json!({"results": [{
+                        "track_id": "456",
+                        "title": "Song",
+                        "artist": "Artist",
+                        "album": "Album",
+                        "duration_ms": 100
+                    }]}))
+                }),
+            )
+            .route(
+                "/api/stream/456",
+                get(move || async move {
+                    let mut response =
+                        axum::response::Response::new(axum::body::Body::from(flac.to_vec()));
+                    *response.status_mut() = StatusCode::OK;
+                    response.headers_mut().insert(
+                        axum::http::header::CONTENT_TYPE,
+                        HeaderValue::from_static("audio/flac"),
+                    );
+                    response.headers_mut().insert(
+                        axum::http::header::CONTENT_LENGTH,
+                        HeaderValue::from_str(&flac.len().to_string()).unwrap(),
+                    );
+                    response
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let mut catalog = catalog_track(ProviderId::YouTubeMusic, "yt-video", "Song");
+        catalog.duration = Some(Duration::from_millis(100));
+        let mut registry = ProviderRegistry::new();
+        registry.register(Arc::new(SearchProvider {
+            id: ProviderId::YouTubeMusic,
+            results: SearchResults {
+                tracks: vec![catalog.clone()],
+                ..Default::default()
+            },
+            streaming: false,
+        }));
+        registry
+            .register_tidal_hifi_gateway(&format!("http://{address}"))
+            .unwrap();
+        registry.register(Arc::new(
+            crate::QobuzMirrorProvider::new(format!("http://{address}"), API_KEY).unwrap(),
+        ));
+
+        let lookup = registry.sources_for(&catalog).await;
+        assert!(lookup.failures.is_empty(), "{:?}", lookup.failures);
+        assert_eq!(lookup.sources.len(), 2);
+        assert_eq!(lookup.sources[0].provider, ProviderId::Tidal);
+        assert_eq!(lookup.sources[1].provider, ProviderId::Qobuz);
+
+        let client = crate::StreamingClient::new().unwrap();
+        let opened = registry
+            .open_with_fallback(
+                &client,
+                &catalog,
+                &lookup.sources,
+                crate::AudioQuality::Lossless,
+            )
+            .await
+            .unwrap();
+        assert_eq!(opened.track.provider, ProviderId::Qobuz);
+
+        let descriptor = opened.descriptor;
+        let samples =
+            tokio::task::spawn_blocking(move || crate::decode_stream(&descriptor).unwrap().count())
+                .await
+                .unwrap();
+        assert_eq!(samples, 8_820);
+        server.abort();
+    }
 }

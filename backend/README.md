@@ -88,10 +88,16 @@ continua pesquisando exclusivamente YouTube Music. Probes recentes encontraram
 instâncias públicas que respondiam à busca, mas as rotas de reprodução
 retornaram erros ou indisponibilidade; portanto não há uma URL pública embutida
 no app. Sem um gateway funcional ou outra fonte TIDAL configurada, esse
-provedor não estará disponível para playback. Na nova checagem, consultei a lista
-pública de instâncias usada por clientes comunitários. As rotas compatíveis
-responderam com erro de DNS/TLS, exigiram autenticação, ou serviram uma página
-HTML em vez da resposta JSON da API. Nenhuma foi ativada como padrão.
+provedor não estará disponível para playback. Na rechecagem upstream (dezembro de 2026), o repositório
+[binimum/hifi-api](https://github.com/binimum/hifi-api) segue mantido (o
+frontend `binimum/tidal-ui` foi arquivado em abril de 2026), mas passou a
+operar com fila assíncrona (`202 Accepted` em `/playback/requests/{requestId}`)
+e 1 requisição simultânea por conta própria devido a bloqueios da TIDAL. O
+adaptador já trata `202 Accepted` com polling limitado no mesmo host. As
+instâncias públicas listadas pela comunidade (`*.squid.wtf`, `*.qqdl.site`,
+`tidal.kinoplus.online`, `monochrome-api.samidy.com`, entre outras) seguem
+fora do ar, servindo HTML em vez de JSON, ou exigindo autenticação (`401`/`403`).
+Nenhuma foi ativada como padrão.
 
 
 O builder de fontes públicas também inclui `MonochromeProvider`, baseado no
@@ -101,8 +107,16 @@ O registro identifica a origem como Monochrome. A procedência do áudio em um s
 probe exige `206 Partial Content`, lê apenas os primeiros 42 bytes e extrai
 codec, sample rate, canais e bit depth do FLAC STREAMINFO. `sources_for()` só
 oferece a faixa depois do match estrito. O endpoint público não respondeu em
-8 s nesta execução; a integração tem testes loopback, mas segue experimental
-até uma resposta real ser verificada.
+8 s nesta execução. Conforme a documentação e issues do
+[monochrome-music/monochrome](https://github.com/monochrome-music/monochrome)
+([#725](https://github.com/monochrome-music/monochrome/issues/725),
+[#1367](https://github.com/monochrome-music/monochrome/issues/1367),
+[#1434](https://github.com/monochrome-music/monochrome/issues/1434)), as APIs
+oficiais agora exigem Cloudflare Turnstile e origem oficial (`403`/`503` para
+clientes externos), `tidal-proxy.monochrome.tf` está em `NXDOMAIN` e
+`tracks.monochrome.st` apresenta erros frequentes de `429`/`404` e envia
+`Content-Type: application/octet-stream`. A integração tem testes loopback, mas
+segue experimental até uma resposta real ser verificada.
 
 ### Rippers
 
@@ -187,6 +201,12 @@ NetEase até o fim:
 
 ```sh
 cargo test --manifest-path backend/Cargo.toml --locked --test netease_live -- --ignored --nocapture
+```
+
+Para testar um gateway TIDAL configurado até o fim, use:
+
+```sh
+KAZZU_TIDAL_GATEWAY_URL='https://seu-gateway.exemplo' cargo test --manifest-path backend/Cargo.toml --locked --test tidal_live -- --ignored --nocapture
 ```
 
 O teste Muzo também é opt-in; requer `MUZO_DATA_API_KEY` e

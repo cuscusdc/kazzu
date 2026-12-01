@@ -106,11 +106,94 @@ impl TidalHifiProvider {
     }
 
     async fn track_manifest(&self, id: &str, quality: &str) -> Result<ApiReply<ManifestReply>> {
-        self.get(
-            "/track/",
-            &[("id", id.to_owned()), ("quality", quality.to_owned())],
-        )
-        .await
+        let mut next_url = self.endpoint("/track/");
+        let mut params: Option<[(&str, String); 2]> =
+            Some([("id", id.to_owned()), ("quality", quality.to_owned())]);
+
+        for attempt in 0..10 {
+            let mut request = self.client.get(next_url.clone());
+            if let Some(query) = params.take() {
+                request = request.query(&query);
+            }
+            let response = request
+                .send()
+                .await
+                .map_err(|error| BackendError::Network(error.without_url()))?;
+            if response.status() == StatusCode::TOO_MANY_REQUESTS {
+                return Err(BackendError::RateLimited(
+                    "TIDAL gateway rate limited the request (HTTP 429)".into(),
+                ));
+            }
+            if matches!(
+                response.status(),
+                StatusCode::UNAUTHORIZED | StatusCode::FORBIDDEN
+            ) {
+                return Err(BackendError::AuthenticationRequired(
+                    "TIDAL gateway rejected the configured account/session".into(),
+                ));
+            }
+            if response.status() == StatusCode::ACCEPTED {
+                if attempt == 9 {
+                    return Err(BackendError::Unavailable(
+                        "TIDAL gateway playback queue did not complete in time".into(),
+                    ));
+                }
+                let location = response
+                    .headers()
+                    .get(reqwest::header::LOCATION)
+                    .and_then(|value| value.to_str().ok())
+                    .ok_or_else(|| {
+                        BackendError::Provider(
+                            "TIDAL gateway returned 202 Accepted without a Location header".into(),
+                        )
+                    })?;
+                next_url = self.playback_queue_url(location)?;
+                let delay_secs = response
+                    .headers()
+                    .get(reqwest::header::RETRY_AFTER)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| value.trim().parse::<u64>().ok())
+                    .unwrap_or(1)
+                    .min(2);
+                if delay_secs > 0 {
+                    tokio::time::sleep(Duration::from_secs(delay_secs)).await;
+                }
+                continue;
+            }
+            let status = response.status();
+            if !status.is_success() {
+                return Err(BackendError::Provider(format!(
+                    "TIDAL gateway returned HTTP {status}"
+                )));
+            }
+            return response.json().await.map_err(|error| {
+                BackendError::Provider(format!(
+                    "invalid TIDAL gateway response: {}",
+                    error.without_url()
+                ))
+            });
+        }
+
+        Err(BackendError::Unavailable(
+            "TIDAL gateway playback queue did not complete in time".into(),
+        ))
+    }
+
+    fn playback_queue_url(&self, location: &str) -> Result<Url> {
+        let resolved = self.base_url.join(location.trim()).map_err(|_| {
+            BackendError::InvalidUrl("TIDAL gateway returned an invalid queue Location URL".into())
+        })?;
+        if resolved.scheme() != self.base_url.scheme()
+            || resolved.host_str() != self.base_url.host_str()
+            || resolved.port_or_known_default() != self.base_url.port_or_known_default()
+            || !resolved.path().starts_with("/playback/requests/")
+        {
+            return Err(BackendError::InvalidUrl(
+                "TIDAL gateway queue Location must stay on /playback/requests/ on the configured host"
+                    .into(),
+            ));
+        }
+        Ok(resolved)
     }
 }
 
@@ -284,7 +367,12 @@ fn safe_audio_url(raw: &str) -> Result<Url> {
     let url = Url::parse(raw).map_err(|_| {
         BackendError::InvalidUrl("TIDAL gateway returned an invalid media URL".into())
     })?;
-    if url.scheme() != "https"
+    let local_http = cfg!(test)
+        && url.scheme() == "http"
+        && url
+            .host_str()
+            .is_some_and(|host| host == "127.0.0.1" || host == "localhost" || host == "[::1]");
+    if (url.scheme() != "https" && !local_http)
         || url.host_str().is_none()
         || !url.username().is_empty()
         || url.password().is_some()
@@ -637,6 +725,92 @@ mod tests {
                 .await
                 .is_err()
         );
+        server.abort();
+    }
+
+    #[tokio::test]
+    async fn resolves_queued_playback_request_on_202_accepted() {
+        use axum::http::{HeaderValue, StatusCode};
+        use std::sync::{
+            Arc,
+            atomic::{AtomicUsize, Ordering},
+        };
+
+        let polls = Arc::new(AtomicUsize::new(0));
+        let info = track_info();
+        let track = bts("FULL", "NONE");
+        let app = Router::new()
+            .route(
+                "/info/",
+                get(move || {
+                    let info = info.clone();
+                    async move { Json(json!({"version":"test","data":info})) }
+                }),
+            )
+            .route(
+                "/track/",
+                get(|| async move {
+                    let mut response = axum::response::Response::new(axum::body::Body::empty());
+                    *response.status_mut() = StatusCode::ACCEPTED;
+                    response.headers_mut().insert(
+                        axum::http::header::LOCATION,
+                        HeaderValue::from_static("/playback/requests/req-1"),
+                    );
+                    response.headers_mut().insert(
+                        axum::http::header::RETRY_AFTER,
+                        HeaderValue::from_static("0"),
+                    );
+                    response
+                }),
+            )
+            .route(
+                "/playback/requests/req-1",
+                get({
+                    let polls = Arc::clone(&polls);
+                    move || {
+                        let polls = Arc::clone(&polls);
+                        let track = track.clone();
+                        async move {
+                            let count = polls.fetch_add(1, Ordering::SeqCst);
+                            if count == 0 {
+                                let mut response =
+                                    axum::response::Response::new(axum::body::Body::empty());
+                                *response.status_mut() = StatusCode::ACCEPTED;
+                                response.headers_mut().insert(
+                                    axum::http::header::LOCATION,
+                                    HeaderValue::from_static("/playback/requests/req-1"),
+                                );
+                                response.headers_mut().insert(
+                                    axum::http::header::RETRY_AFTER,
+                                    HeaderValue::from_static("0"),
+                                );
+                                return response;
+                            }
+                            let body = serde_json::to_vec(&json!({"version":"test","data":track}))
+                                .unwrap();
+                            let mut response =
+                                axum::response::Response::new(axum::body::Body::from(body));
+                            *response.status_mut() = StatusCode::OK;
+                            response.headers_mut().insert(
+                                axum::http::header::CONTENT_TYPE,
+                                HeaderValue::from_static("application/json"),
+                            );
+                            response
+                        }
+                    }
+                }),
+            );
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let address: SocketAddr = listener.local_addr().unwrap();
+        let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+
+        let provider = TidalHifiProvider::new(format!("http://{address}")).unwrap();
+        let descriptor = provider
+            .resolve(&source_track(), AudioQuality::Lossless)
+            .await
+            .unwrap();
+        assert_eq!(descriptor.format.as_ref().unwrap().codec, "flac");
+        assert_eq!(polls.load(Ordering::SeqCst), 2);
         server.abort();
     }
 
