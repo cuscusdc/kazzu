@@ -81,14 +81,14 @@ export component AppWindow inherits Window {
     }
     private property <float> sheet-reveal: root.sheet-open ? 1 : 0;
     private property <float> profile-reveal: Session.sheet == Sheet.profile ? 1 : 0;
-    private property <float> player-reveal: Session.expanded ? 1 : 0;
+    private property <float> player-reveal: (Session.expanded || AppState.player-open) ? 1 : 0;
     private property <string> message: !AppState.player-error.is-empty ? AppState.player-error : !AppState.toast-text.is-empty ? AppState.toast-text : Session.message;
     private property <string> visible-message;
     private property <float> message-reveal: root.message.is-empty ? 0 : 1;
     changed message => { if !root.message.is-empty { root.visible-message = root.message; } }
     animate sheet-reveal { duration: Theme.motion-slow; easing: root.sheet-open ? MotionCurve.enter : MotionCurve.response; }
     animate profile-reveal { duration: Theme.motion-medium; easing: MotionCurve.enter; }
-    animate player-reveal { duration: Theme.motion-slow; easing: Session.expanded ? MotionCurve.enter : MotionCurve.response; }
+    animate player-reveal { duration: Theme.motion-slow; easing: (Session.expanded || AppState.player-open) ? MotionCurve.enter : MotionCurve.response; }
     animate message-reveal { duration: Theme.motion-medium; easing: MotionCurve.response; }
     private property <float> collapse: !self.wide ? 0 : (Session.collapsed || root.preview-collapsed) ? 1 : 0;
     animate collapse { duration: root.preview-collapsed ? 0ms : MotionTokens.collapse; easing: MotionCurve.enter; }
@@ -108,7 +108,7 @@ export component AppWindow inherits Window {
         Session.page == Page.library ? "Biblioteca" : Session.page == Page.together ? "Together" :
         Session.page == Page.playlist ? "Playlist" : Session.page == Page.replay ? "Replay" : Session.page == Page.search ? "Pesquisa" : "Configurações";
     private property <bool> system-dark: Palette.color-scheme == ColorScheme.dark;
-    private property <int> theme-mode: Session.theme-mode;
+    private property <int> theme-mode: AppState.theme-mode == ThemeMode.light ? 0 : AppState.theme-mode == ThemeMode.dark ? 1 : AppState.theme-mode == ThemeMode.oled ? 2 : 3;
     private property <int> scheme-index: Session.dynamic-color ? Session.current : 0;
     changed system-dark => { root.apply-theme(); }
     changed theme-mode => { root.apply-theme(); }
@@ -116,6 +116,14 @@ export component AppWindow inherits Window {
     public function apply-theme() {
         Theme.amoled = root.theme-mode == 2;
         Theme.dark = root.theme-mode == 1 || root.theme-mode == 2 || (root.theme-mode == 3 && root.system-dark);
+    }
+    private property <Tab> synced-tab: AppState.tab;
+    changed synced-tab => {
+        if root.synced-tab == Tab.home { Session.page = Page.home; }
+        else if root.synced-tab == Tab.explore { Session.page = Page.explore; }
+        else if root.synced-tab == Tab.library { Session.page = Page.library; }
+        else if root.synced-tab == Tab.search { Session.page = Page.search; }
+        else if root.synced-tab == Tab.settings { Session.page = Page.settings; }
     }
     init => { root.apply-theme(); keys.focus(); if root.sheet-open { root.visible-sheet = root.requested-sheet; } }
     Timer {
@@ -205,8 +213,8 @@ export component AppWindow inherits Window {
                     label: "Voltar"; icon: @image-url("assets/back.svg");
                     clicked => { if (Session.mobile-settings-section >= 0) { Session.mobile-settings-section = -1; } else { Session.back(); } }
                 }
-                if root.wide : Control { width: 34px; icon-only: true; label: "Voltar"; icon: @image-url("assets/back.svg"); enabled: Session.history.length > 0; clicked => { Session.back(); } }
-                if root.wide : Control { width: 34px; icon-only: true; label: "Avançar"; icon: @image-url("assets/chev.svg"); enabled: Session.forward-history.length > 0; clicked => { Session.forward(); } }
+                if root.wide : Control { width: 42px; height: 42px; surface: true; circle: true; icon-only: true; label: "Voltar"; icon: @image-url("assets/back.svg"); enabled: Session.history.length > 0; clicked => { Session.back(); } }
+                if root.wide : Control { width: 42px; height: 42px; surface: true; circle: true; icon-only: true; label: "Avançar"; icon: @image-url("assets/chev.svg"); enabled: Session.forward-history.length > 0; clicked => { Session.forward(); } }
                 if root.wide : SearchField {
                     horizontal-stretch: 1; shortcut: true;
                     text <=> AppState.search-text;
@@ -215,8 +223,8 @@ export component AppWindow inherits Window {
                 }
                 if !root.wide : Rectangle { horizontal-stretch: 1; }
                 if !root.wide && Session.page == Page.settings : Label { text: "Configurações"; font-weight: 750; }
-                if root.wide || Session.page != Page.settings : Control { width: 46px; height: 46px; surface: true; icon-only: true; label: "Replay"; mark-active: false; icon: @image-url("assets/chart.svg"); active: Session.page == Page.replay; clicked => { Session.go(Page.replay); } }
-                if root.wide || Session.page != Page.settings : Control { width: 44px; height: 44px; label: "C"; filled: true; clicked => { Session.sheet = Sheet.profile; } }
+                if root.wide || Session.page != Page.settings : Control { width: 46px; height: 46px; surface: true; circle: true; icon-only: true; label: "Replay"; mark-active: false; icon: @image-url("assets/chart.svg"); active: Session.page == Page.replay; clicked => { Session.go(Page.replay); } }
+                if root.wide || Session.page != Page.settings : Control { width: 44px; height: 44px; circle: true; label: "C"; filled: true; clicked => { Session.sheet = Sheet.profile; } }
             }
         }
         body := ScrollView {
@@ -309,7 +317,7 @@ export component AppWindow inherits Window {
             x: (parent.width - self.width) / 2;
             y: parent.height - self.height - root.bottom - 146px + 8px * (1 - root.message-reveal);
             opacity: root.message-reveal;
-            width: min(parent.width - 24px, 400px); height: 46px; background: Theme.card;
+            width: min(parent.width - 24px, 400px); height: 46px; border-radius: 23px;
             Label { text: root.message.is-empty ? root.visible-message : root.message; horizontal-alignment: center; }
         }
     }

@@ -166,10 +166,10 @@ component Stage inherits Rectangle {
                 animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
             }
         }
-        Rectangle {
+        if AppState.has-now && (!AppState.now.album.is-empty || !AppState.now.artist.is-empty) : Rectangle {
             x: 10px; y: parent.height - 36px; width: parent.width - 20px; height: 27px;
             border-radius: 14px; background: #00000088;
-            Label { text: AppState.has-now ? (AppState.now.album.is-empty ? AppState.now.artist : AppState.now.album) : Session.track.album; horizontal-alignment: center; color: white; font-weight: 750; font-size: 13px; }
+            Label { text: AppState.now.album.is-empty ? AppState.now.artist : AppState.now.album; horizontal-alignment: center; color: white; font-weight: 750; font-size: 13px; }
         }
     }
     if !Session.lyrics : TouchArea { clicked => { Session.lyrics = true; } }
@@ -224,7 +224,7 @@ component PlayerControls inherits VerticalLayout {
     in property <bool> wide;
     spacing: root.wide ? 22px : 11px;
     alignment: center;
-    if root.wide : Label { text: "Tocando de " + (AppState.has-now ? AppState.now.album : Session.track.album); color: Theme.text-3; font-weight: 700; }
+    if root.wide && AppState.has-now && !AppState.now.album.is-empty : Label { text: "Tocando de " + AppState.now.album; color: Theme.text-3; font-weight: 700; }
     HorizontalLayout {
         height: 55px; spacing: 6px;
         VerticalLayout {
@@ -235,10 +235,9 @@ component PlayerControls inherits VerticalLayout {
         Control { icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
         LikeButton { width: 40px; }
     }
-    if root.wide : VerticalLayout {
+    if root.wide && AppState.has-now : VerticalLayout {
         spacing: 6px;
-        Label { text: "Lançamento  " + Session.track.year; color: Theme.text-2; }
-        Label { text: AppState.has-now ? (AppState.now-source-line.is-empty ? "YouTube Music" : AppState.now-source-line) : ""; color: Theme.text-2; }
+        Label { text: AppState.now-source-line.is-empty ? "YouTube Music" : AppState.now-source-line; color: Theme.text-2; }
     }
     Transport { full: true; spacious: true; play-size: 64px; height: root.wide ? 94px : 69px; }
     Waveform { }

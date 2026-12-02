@@ -15,7 +15,7 @@ export component Chips inherits Flickable {
         alignment: start;
         spacing: 5px;
         for title[i] in root.labels : Control {
-            label: title; subtle: true; active: i == root.selected;
+            label: title; surface: true; circle: true; active: i == root.selected;
             clicked => { root.changed(i); }
         }
     }
@@ -203,7 +203,7 @@ export component Library inherits VerticalLayout {
     HorizontalLayout {
         spacing: 8px;
         Control { label: "Adicionar pasta local"; surface: true; clicked => { AppState.add-folder(); } }
-        Control { label: "Reescanear"; subtle: true; clicked => { AppState.rescan(); } }
+        Control { label: "Reescanear"; surface: true; clicked => { AppState.rescan(); } }
     }
     if AppState.collections.length > 0 : Section { title: "Coleções"; }
     if AppState.collections.length > 0 : VerticalLayout {
