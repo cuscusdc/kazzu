@@ -147,7 +147,9 @@ component Stage inherits Rectangle {
             x: 0px;
             width: parent.width * (Session.vinyl == 1 ? 0.67 : 1);
             height: self.width;
-            art: Session.track.cover; border-radius: 12px;
+            art: AppState.has-now ? (AppState.now-art.width > 0 ? AppState.now-art : AppState.now.cover) : Session.track.cover;
+            glyph: AppState.has-now && AppState.now-art.width == 0 && AppState.now.cover.width == 0 ? "♪" : "";
+            border-radius: 12px;
         }
         if Session.vinyl == 2 : Rectangle {
             x: parent.width * 0.91 - self.width / 2;
@@ -167,7 +169,7 @@ component Stage inherits Rectangle {
         Rectangle {
             x: 10px; y: parent.height - 36px; width: parent.width - 20px; height: 27px;
             border-radius: 14px; background: #00000088;
-            Label { text: Session.track.album; horizontal-alignment: center; color: white; font-weight: 750; font-size: 13px; }
+            Label { text: AppState.has-now ? (AppState.now.album.is-empty ? AppState.now.artist : AppState.now.album) : Session.track.album; horizontal-alignment: center; color: white; font-weight: 750; font-size: 13px; }
         }
     }
     if !Session.lyrics : TouchArea { clicked => { Session.lyrics = true; } }
@@ -190,6 +192,7 @@ component Stage inherits Rectangle {
 }
 
 component Waveform inherits Rectangle {
+    private property <float> cur-progress: AppState.has-now ? AppState.progress : Session.progress;
     height: 54px;
     HorizontalLayout {
         height: 34px; y: 0px; spacing: 2px;
@@ -198,15 +201,22 @@ component Waveform inherits Rectangle {
                 width: min(parent.width, 4px);
                 height: 9px + abs(sin((i * 39 + Session.current * 17) * 1deg)) * 9px + abs(sin(i * 9deg)) * 11px;
                 border-radius: self.width / 2;
-                background: i / 72 <= Session.progress ? Theme.text : Theme.text.with-alpha(0.25);
+                background: i / 72 <= root.cur-progress ? Theme.text : Theme.text.with-alpha(0.25);
             }
         }
     }
-    Label { x: 0px; y: 34px; height: 16px; text: Session.time(Session.position); color: Theme.text-3; font-size: 12px; }
-    Label { x: parent.width - 65px; width: 65px; y: 34px; height: 16px; text: "−" + Session.time(max(0, Session.track.duration - Session.position)); color: Theme.text-3; horizontal-alignment: right; font-size: 12px; }
+    Label { x: 0px; y: 34px; height: 16px; text: AppState.has-now ? AppState.position-label : Session.time(Session.position); color: Theme.text-3; font-size: 12px; }
+    Label { x: parent.width - 65px; width: 65px; y: 34px; height: 16px; text: AppState.has-now ? AppState.remaining-label : ("−" + Session.time(max(0, Session.track.duration - Session.position))); color: Theme.text-3; horizontal-alignment: right; font-size: 12px; }
     seek := SliderBar {
-        height: 34px; y: 0px; opacity: 0; label: "Progresso"; value: Session.progress;
-        moved(fraction) => { Session.position = fraction * Session.track.duration; }
+        z: 5;
+        height: 34px; y: 0px; opacity: 0; label: "Progresso"; value: root.cur-progress;
+        moved(fraction) => {
+            if AppState.has-now {
+                AppState.seek(fraction);
+            } else {
+                Session.position = fraction * Session.track.duration;
+            }
+        }
     }
 }
 
@@ -300,6 +310,13 @@ export component Player inherits Rectangle {
         y: parent.height - self.height - root.safe-bottom - (root.wide ? 30px : 16px);
         width: root.wide ? 252px : parent.width - 44px;
         height: 102px;
+    }
+    if AppState.has-now && (!AppState.now-source-line.is-empty || !AppState.quality-label.is-empty) : Text {
+        x: parent.width - self.width - 10px;
+        y: parent.height - root.safe-bottom - 14px;
+        text: AppState.now-source-line.is-empty ? AppState.quality-label : AppState.now-source-line;
+        color: Theme.text.with-alpha(0.38);
+        font-size: 9px;
     }
 }
 

@@ -35,12 +35,17 @@ component TrackGrid inherits Rectangle {
         width: root.tile-w; height: root.row-h;
         transform-scale: Theme.motion-enabled && tile-touch.has-hover ? 1.025 : 1;
         animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
-        Cover {
-            y: 0; height: self.width; border-radius: Theme.radius-card;
-            art: track.cover;
-            glyph: track.cover.width > 0 ? "" : "♪";
-            enabled: Theme.motion-enabled;
-            zoom-factor: 1.05;
+        Glass {
+            y: 0; width: parent.width; height: parent.width;
+            border-radius: Theme.radius-card;
+            Cover {
+                x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px;
+                border-radius: Theme.radius-card - 3px;
+                art: track.cover;
+                glyph: track.cover.width > 0 ? "" : "♪";
+                enabled: Theme.motion-enabled;
+                zoom-factor: 1.05;
+            }
         }
         VerticalLayout {
             y: root.tile-w + 4px; height: 36px;
@@ -67,12 +72,17 @@ component AlbumGrid inherits Rectangle {
         width: root.tile-w; height: root.row-h;
         transform-scale: Theme.motion-enabled && tile-touch.has-hover ? 1.025 : 1;
         animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.spring; }
-        Cover {
-            y: 0; height: self.width; border-radius: Theme.radius-card;
-            art: album.cover;
-            glyph: album.cover.width > 0 ? "" : "♪";
-            enabled: Theme.motion-enabled;
-            zoom-factor: 1.05;
+        Glass {
+            y: 0; width: parent.width; height: parent.width;
+            border-radius: Theme.radius-card;
+            Cover {
+                x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px;
+                border-radius: Theme.radius-card - 3px;
+                art: album.cover;
+                glyph: album.cover.width > 0 ? "" : "♪";
+                enabled: Theme.motion-enabled;
+                zoom-factor: 1.05;
+            }
         }
         VerticalLayout {
             y: root.tile-w + 4px; height: 36px;

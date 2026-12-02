@@ -419,13 +419,25 @@ vec4 renderFillBlur() {
     float distanceToEdge = min(max(q.x, q.y), 0.0) + length(outside) - r;
     vec2 normal2 = length(outside) > 0.001 ? normalize(outside) * sign(p)
         : (q.x > q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y)));
-    float bezel = max(3.0, min(r * 0.65, 14.0));
-    float slope = smoothstep(-bezel, 0.0, distanceToEdge) * 0.85;
+    float bezel = max(5.0, min(r * 0.85, 22.0));
+    float slope = smoothstep(-bezel, 0.0, distanceToEdge) * 0.92;
     vec3 normal = normalize(vec3(normal2 * slope, 1.0));
-    vec3 ray = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.45);
-    vec2 displacement = ray.xy / max(0.2, -ray.z) * min(18.0, r * 0.65);
-    // Convert the displaced screen point into the captured backdrop texture.
-    samplePoint += (paintMat * vec3(displacement, 0.0)).xy;
+    vec3 ray = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.48);
+    vec2 displacement = ray.xy / max(0.2, -ray.z) * min(24.0, r * 0.85);
+    // Chromatic dispersion + Fresnel rim highlight along the curved bezel.
+    vec2 dispR = (paintMat * vec3(displacement * 1.08, 0.0)).xy;
+    vec2 dispG = (paintMat * vec3(displacement, 0.0)).xy;
+    vec2 dispB = (paintMat * vec3(displacement * 0.92, 0.0)).xy;
+    vec4 glassColor = vec4(
+        blurAt(samplePoint + dispR).r,
+        blurAt(samplePoint + dispG).g,
+        blurAt(samplePoint + dispB).b,
+        blurAt(samplePoint + dispG).a
+    );
+    float fresnel = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.8) * smoothstep(-bezel, 0.0, distanceToEdge);
+    float topLight = clamp(-normal.y * 0.5 + 0.5, 0.0, 1.0);
+    glassColor.rgb += vec3(0.22 + 0.24 * topLight) * fresnel;
+    return glassColor * innerCol.a;
 #endif
     return blurAt(samplePoint) * innerCol.a;
 }
