@@ -64,12 +64,13 @@ component Volume inherits HorizontalLayout {
     if root.full : Control { icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { if AppState.has-now { AppState.set-volume(1); } else { Session.volume = 1; } } }
 }
 
-export component MiniPlayer inherits Rectangle {
+export component MiniPlayer inherits Glass {
     in property <bool> wide;
     property <length> side-width: min(300px, max(240px, (self.width - 120px) / 2));
     height: root.wide ? 96px : 56px;
     border-radius: 28px;
-    background: Theme.dark ? @linear-gradient(155deg, #393738e8, #1d1c1ee8) : @linear-gradient(155deg, #e2dfdbe8, #c8c4c0e8);
+    backdrop-blur: 24px;
+    cursor-reflection: true;
     HoverLift {
         enabled: Theme.motion-enabled;
         lift-distance: 6px;
@@ -85,7 +86,7 @@ export component MiniPlayer inherits Rectangle {
                 flat: true; fade-art: true;
                 min-width: 80px;
                 max-width: root.wide ? root.side-width : 400px;
-                title: AppState.has-now ? AppState.now.title : Session.track.title; subtitle: AppState.has-now ? (AppState.now.artist + (AppState.now.detail.is-empty ? "" : " · " + AppState.now.detail)) : Session.track.artist; art: AppState.has-now ? AppState.now.cover : Session.track.cover;
+                title: AppState.has-now ? AppState.now.title : "Nenhuma música tocando"; subtitle: AppState.has-now ? (AppState.now.artist + (AppState.now-source-line.is-empty ? "" : " · " + AppState.now-source-line)) : "Busque no YouTube Music para começar"; art: AppState.has-now ? AppState.now.cover : @image-url(""); glyph: AppState.has-now && AppState.now.cover.width > 0 ? "" : "♪";
                 background: transparent;
                 clicked => { Session.expanded = true; }
             }
@@ -218,8 +219,8 @@ component PlayerControls inherits VerticalLayout {
         height: 55px; spacing: 6px;
         VerticalLayout {
             horizontal-stretch: 1;
-            Label { text: AppState.has-now ? AppState.now.title : Session.track.title; font-size: root.wide ? 34px : 27px; font-weight: 850; }
-            Label { text: AppState.has-now ? AppState.now.artist : Session.track.artist; font-size: root.wide ? 22px : 16px; color: Theme.text-2; }
+            Label { text: AppState.has-now ? AppState.now.title : "Nenhuma música tocando"; font-size: root.wide ? 34px : 27px; font-weight: 850; }
+            Label { text: AppState.has-now ? AppState.now.artist : ""; font-size: root.wide ? 22px : 16px; color: Theme.text-2; }
         }
         Control { icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
         LikeButton { width: 40px; }
@@ -227,7 +228,7 @@ component PlayerControls inherits VerticalLayout {
     if root.wide : VerticalLayout {
         spacing: 6px;
         Label { text: "Lançamento  " + Session.track.year; color: Theme.text-2; }
-        Label { text: AppState.has-now ? (AppState.now.detail.is-empty ? "Qualidade  •  " + AppState.now.source : "Qualidade  •  " + AppState.now.detail) : "Qualidade  •  AAC 256 kbps"; color: Theme.text-2; }
+        Label { text: AppState.has-now ? (AppState.now-source-line.is-empty ? "YouTube Music" : AppState.now-source-line) : ""; color: Theme.text-2; }
     }
     Transport { full: true; spacious: true; play-size: 64px; height: root.wide ? 94px : 69px; }
     Waveform { }

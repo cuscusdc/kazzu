@@ -37,7 +37,7 @@ export component Glass inherits Rectangle {
     border-width: 1px;
     border-color: Theme.text.with-alpha(Theme.dark ? 0.30 : 0.38);
     background: @linear-gradient(155deg, Theme.text.with-alpha(0.19), Theme.glass, Theme.accent.with-alpha(0.08));
-    backdrop-blur: 12px;
+    backdrop-blur: 22px;
     drop-shadow-blur: 16px;
     drop-shadow-offset-y: 6px;
     drop-shadow-color: #00000038;
@@ -243,7 +243,7 @@ export component EntryRow inherits StaggerReveal {
     HorizontalLayout {
         padding: 6px;
         spacing: 9px;
-        if root.art.width > 0 || !root.glyph.is-empty : Cover {
+        Cover {
             width: 44px; height: 44px; border-radius: 6px;
             art: root.art; tone: root.tone; glyph: root.glyph; crossfade: root.fade-art;
         }

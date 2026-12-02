@@ -3236,6 +3236,7 @@ dependencies = [
  "crossbeam-channel",
  "directories",
  "env_logger",
+ "femtovg",
  "flacenc",
  "hound",
  "image",

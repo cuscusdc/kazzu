@@ -1,20 +1,17 @@
-// Kazzu Desktop — sidebar compacta, inspirada na organização do BitChord.
-// Reutiliza os controles, modelos, tokens e ações existentes do Kazzu.
 import { Theme, MotionCurve } from "theme.slint";
 import { Session, Page } from "state.slint";
-import { Catalog } from "catalog.slint";
+import { AppState, Tab } from "theme/app-contract.slint";
 import { Control, Glass, Label } from "components.slint";
 
-struct Destination { title: string, icon: image, page: Page }
+struct Destination { title: string, icon: image, page: Page, tab: Tab }
 
-// Moldura atrás do conteúdo: preserve a integração do estado colapsado.
 export component SidebarFrame inherits Rectangle {
     in property <float> collapse;
     border-radius: 24px + 4px * root.collapse;
     border-width: 1px;
     border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
-    background: Theme.card.with-alpha(0.60);
-    backdrop-blur: 12px;
+    background: Theme.card.with-alpha(0.54);
+    backdrop-blur: 22px;
     drop-shadow-blur: 20px;
     drop-shadow-offset-y: 8px;
     drop-shadow-color: #00000038;
@@ -22,12 +19,9 @@ export component SidebarFrame inherits Rectangle {
     animate border-radius { duration: Theme.motion-slow; easing: MotionCurve.response; }
 }
 
-// Linha compacta de playlist: ícone original à esquerda, nome à direita.
-// Fundo discreto no hover e destaque dinâmico quando a playlist está aberta.
 component PlaylistRow inherits Rectangle {
     in property <string> title;
-    in property <color> tone;
-    in property <string> glyph;
+    in property <string> subtitle;
     in property <bool> selected;
     callback clicked();
     height: 40px;
@@ -36,15 +30,14 @@ component PlaylistRow inherits Rectangle {
     animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
     HorizontalLayout {
         padding-left: 6px; padding-right: 8px; spacing: 10px;
-        // Ícone original: fundo no tom da playlist + glifo branco (coração, nota...).
         Rectangle {
             width: 28px; height: 28px; border-radius: 6px;
-            background: root.tone;
+            background: Theme.accent-container;
             Image {
                 x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-                width: 18px; height: 18px;
-                source: root.glyph == "♥" ? @image-url("assets/heart.svg") : @image-url("assets/queue.svg");
-                colorize: white;
+                width: 16px; height: 16px;
+                source: @image-url("assets/queue.svg");
+                colorize: Theme.text;
             }
         }
         Label {
@@ -78,9 +71,9 @@ export component Sidebar inherits Rectangle {
     in property <Page> page;
 
     private property <[Destination]> destinations: [
-        { title: "Início", icon: @image-url("assets/home.svg"), page: Page.home },
-        { title: "Explorar", icon: @image-url("assets/compass.svg"), page: Page.explore },
-        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library }
+        { title: "Início", icon: @image-url("assets/home.svg"), page: Page.home, tab: Tab.home },
+        { title: "Explorar", icon: @image-url("assets/compass.svg"), page: Page.explore, tab: Tab.explore },
+        { title: "Biblioteca", icon: @image-url("assets/library.svg"), page: Page.library, tab: Tab.library }
     ];
 
     private property <bool> expanded: root.collapse < 0.5 && root.rail >= 160px;
@@ -94,27 +87,25 @@ export component Sidebar inherits Rectangle {
     private property <length> row-height: 40px;
     private property <length> row-step: 42px;
     private property <length> header-height: 22px;
-    private property <length> list-content-height: root.header-height + Catalog.all-playlists.length * root.row-step + 8px;
+    private property <length> list-content-height: root.header-height + max(1, AppState.playlists.length) * root.row-step + 8px;
 
     background: transparent;
     border-width: 0px;
     clip: false;
 
-    // A superfície muda de largura com a janela; nenhum controle é duplicado.
     Glass {
         x: 0px; y: 0px; width: root.rail; height: root.height;
         border-radius: 28px;
         border-width: 1px;
         border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
-        background: Theme.card.with-alpha(0.60);
-        backdrop-blur: 12px;
+        background: Theme.card.with-alpha(0.54);
+        backdrop-blur: 22px;
         drop-shadow-blur: 0px;
         drop-shadow-offset-y: 0px;
         drop-shadow-color: transparent;
         opacity: 1 - root.collapse;
     }
 
-    // Marca fixa no mesmo eixo dos ícones; wordmark visível apenas quando cabe.
     Image {
         x: 22px; y: 18px; width: 20px; height: 20px;
         source: @image-url("assets/mark.svg");
@@ -126,7 +117,6 @@ export component Sidebar inherits Rectangle {
         opacity: max(0, min(1, 1 - root.collapse * 2));
     }
 
-    // A seta continua abaixo da marca nos dois estados.
     Control {
         x: 13px; y: 44px; width: 38px; height: 38px;
         circle: true; glyph-size: 20px; icon-only: true;
@@ -154,10 +144,12 @@ export component Sidebar inherits Rectangle {
         mark-active: false;
         accent-rail: root.page == d.page;
         accent-active-icon: true;
-        clicked => { Session.go(d.page); }
+        clicked => {
+            Session.go(d.page);
+            AppState.navigate(d.tab);
+        }
     }
 
-    // Divisor discreto, sem bordas em torno de cada linha.
     Rectangle {
         x: root.inset; y: root.nav-end + 7px;
         width: root.expanded ? max(0px, root.rail - 2 * root.inset) : 40px;
@@ -165,9 +157,6 @@ export component Sidebar inherits Rectangle {
         background: Theme.line.with-alpha(0.32);
     }
 
-    // Altura da área visível e altura do conteúdo calculadas separadamente.
-    // Seção única "Playlists" com todas as playlists (fixadas primeiro).
-    // Não há listas ou atalhos adicionais no modo colapsado.
     if root.expanded && root.height > root.list-top + root.inset : playlists := Flickable {
         x: root.inset; y: root.list-top;
         width: max(0px, root.rail - 2 * root.inset);
@@ -181,14 +170,20 @@ export component Sidebar inherits Rectangle {
             text: "PLAYLISTS"; color: Theme.text-3;
             font-size: 10px; font-weight: 700; letter-spacing: 0.6px;
         }
-        // Reutiliza o ícone original (glyph/tone) de cada playlist do catálogo.
-        for p[i] in Catalog.all-playlists : PlaylistRow {
+        if AppState.playlists.length == 0 : Label {
+            x: 0px; y: root.header-height; width: playlists.width; height: 28px;
+            text: "Nenhuma playlist ainda"; color: Theme.text-2; font-size: 12px;
+        }
+        for p[i] in AppState.playlists : PlaylistRow {
             x: 0px; y: root.header-height + i * root.row-step;
             width: playlists.width; height: root.row-height;
-            title: p.title; tone: p.tone; glyph: p.glyph;
-            selected: Session.page == Page.playlist && Session.playlist-title == p.title;
-            clicked => { Session.open-playlist(p.title); }
+            title: p.name; subtitle: p.count-label;
+            selected: AppState.detail-open && AppState.detail-title == p.name;
+            clicked => {
+                Session.go(Page.library);
+                AppState.navigate(Tab.library);
+                AppState.open-playlist(p.id);
+            }
         }
     }
-    // Rodapé vazio: sem perfil, ajustes ou novos atalhos.
 }

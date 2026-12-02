@@ -63,6 +63,7 @@ slint = { version = "1.19", default-features = false, features = [
     "accessibility",
     "compat-1-2",
 ] }
+femtovg = { version = "0.28", default-features = false, features = ["kazzu-liquid-glass"] }
 pollster = "0.4"
 rfd = { version = "0.15", default-features = false, features = ["xdg-portal", "async-std"] }
 

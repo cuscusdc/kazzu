@@ -64,11 +64,17 @@ fn parse_args(args: impl Iterator<Item = String>) -> Result<Cli, String> {
 
 /// Escolhe o backend/renderer. Devolve `true` se o renderer é o de software (sem `backdrop-blur`).
 fn select_renderer(wanted: Option<&str>) -> bool {
-    let name = wanted.unwrap_or(if cfg!(feature = "skia") { "skia" } else { "femtovg" });
+    let name = wanted.unwrap_or("femtovg");
     let selected = slint::BackendSelector::new().backend_name("winit".into()).renderer_name(name.into()).select();
     match selected {
         Ok(()) => name == "software",
         Err(e) => {
+            if wanted.is_none() && cfg!(feature = "skia") && name != "skia" {
+                eprintln!("renderer {name} indisponível ({e}); tentando skia");
+                if slint::BackendSelector::new().backend_name("winit".into()).renderer_name("skia".into()).select().is_ok() {
+                    return false;
+                }
+            }
             eprintln!("renderer {name} indisponível ({e}); usando o software, sem vidro desfocado");
             let _ = slint::BackendSelector::new().backend_name("winit".into()).renderer_name("software".into()).select();
             true

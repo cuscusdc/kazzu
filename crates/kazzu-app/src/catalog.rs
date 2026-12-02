@@ -221,11 +221,16 @@ impl BackendResolver {
         if let Some(fmt) = format.clone() {
             out_track.format = Some(fmt);
         }
-        let quality_label = format
+        let fmt_label = format
             .as_ref()
             .map(crate::format::quality_label)
             .or_else(|| descriptor.advertised_quality.clone())
-            .unwrap_or_else(|| format!("{:?}", source_track.provider));
+            .unwrap_or_default();
+        let quality_label = if fmt_label.is_empty() {
+            format!("{:?}", source_track.provider)
+        } else {
+            format!("{:?} · {fmt_label}", source_track.provider)
+        };
 
         Ok(Resolved {
             source: StreamSource::Url {
@@ -352,7 +357,17 @@ impl Catalog for YtmCatalog {
 
     fn resolve(&self, track: &Track, quality: StreamQuality) -> CatResult<Resolved> {
         let id = kazzu_ytm::video_id_of(track).map_err(|e| YtmError::NotFound(e.to_string()))?;
-        self.backend.resolve(track, id, quality)
+        if let Ok(resolved) = self.backend.resolve(track, id, quality) {
+            return Ok(resolved);
+        }
+        let stream = self.yt.client().resolve(id, quality)?;
+        let mut track = track.clone();
+        stream.fill_track(&mut track);
+        Ok(Resolved {
+            source: stream.to_stream_source(),
+            quality_label: crate::format::quality_label(&stream.format),
+            track,
+        })
     }
 
     fn invalidate(&self, track: &Track) {
