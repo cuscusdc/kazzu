@@ -24,35 +24,42 @@ export component Glass inherits Rectangle {
     if root.cursor-reflection && Theme.motion-enabled : Rectangle {
         x: min(root.width - 110px, max(0px, glass-pointer.mouse-x - 55px));
         y: 1px; width: 110px; height: 2px; border-radius: 1px;
-        background: Theme.text.with-alpha(0.4);
-        opacity: glass-pointer.has-hover ? 0.65 : 0;
+        background: Theme.text.with-alpha(0.45);
+        opacity: glass-pointer.has-hover ? 0.72 : 0;
         animate opacity { duration: Theme.motion-medium; easing: MotionCurve.response; }
     }
     if root.reflection > 0 : Rectangle {
         border-radius: root.border-radius;
-        background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), transparent 55%);
+        background: @linear-gradient(145deg, Theme.text.with-alpha(0.12), transparent 55%);
         opacity: root.reflection;
     }
     border-radius: Theme.radius-card;
-    border-width: 1px;
-    border-color: @linear-gradient(155deg, #ffffffb8 0%, #ffffff28 36%, #ffffff10 68%, #ffffff52 100%);
-    background: @linear-gradient(155deg, #ffffff26 0%, Theme.glass 46%, Theme.accent.with-alpha(0.09) 100%);
-    backdrop-blur: 28px;
-    drop-shadow-blur: 24px;
-    drop-shadow-offset-y: 8px;
-    drop-shadow-color: #00000048;
+    // Validated Apple Liquid Glass: single crisp asymmetric specular rim (138deg)
+    border-width: 1.2px;
+    border-color: Theme.dark
+        ? @linear-gradient(138deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.30) 20%, rgba(255, 255, 255, 0.05) 48%, rgba(255, 255, 255, 0.09) 76%, rgba(255, 255, 255, 0.52) 100%)
+        : @linear-gradient(138deg, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0.42) 24%, rgba(0, 0, 0, 0.08) 52%, rgba(255, 255, 255, 0.58) 100%);
+    // Clear crystal tint (never milky): luminous top edge + deep translucent body
+    background: Theme.dark
+        ? @linear-gradient(172deg, rgba(255, 255, 255, 0.16) 0%, rgba(28, 28, 34, 0.24) 36%, rgba(16, 16, 20, 0.34) 76%, rgba(255, 255, 255, 0.09) 100%)
+        : @linear-gradient(172deg, rgba(255, 255, 255, 0.72) 0%, rgba(255, 255, 255, 0.44) 48%, rgba(240, 240, 246, 0.52) 100%);
+    backdrop-blur: 22px;
+    drop-shadow-blur: 32px;
+    drop-shadow-offset-y: 12px;
+    drop-shadow-color: Theme.dark ? #00000084 : #00000028;
+    // Soft curved glass dome sheen + subtle bottom depth & caustic bounce
     Rectangle {
         x: 1px; y: 1px;
         width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
         border-radius: max(0px, parent.border-radius - 1px);
-        border-width: 1px;
-        border-color: @linear-gradient(180deg, #ffffff38 0%, transparent 45%, #ffffff1a 100%);
-        background: @linear-gradient(180deg, #ffffff1c 0%, transparent 38%);
+        background: Theme.dark
+            ? @linear-gradient(180deg, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.07) 26%, rgba(255, 255, 255, 0.00) 52%, rgba(0, 0, 0, 0.16) 84%, rgba(255, 255, 255, 0.07) 100%)
+            : @linear-gradient(180deg, rgba(255, 255, 255, 0.55) 0%, rgba(255, 255, 255, 0.10) 34%, transparent 64%, rgba(255, 255, 255, 0.25) 100%);
     }
     GlassReflection {
         enabled: root.cursor-reflection;
         cursor-tracking: root.cursor-reflection;
-        reflection-intensity: 0.4;
+        reflection-intensity: 0.42;
     }
 }
 
@@ -81,10 +88,13 @@ export component Control inherits HoverLift {
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
     border-radius: root.circle ? self.height / 2 : min(self.height / 2, 10px);
-    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? root.circle-active-fill : Theme.accent-container) : root.light-icons && (tap.has-hover || keyboard.has-focus) ? #2a2a2a : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
-    border-width: root.strong-surface || root.surface ? 1px : 0px;
-    border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? @linear-gradient(155deg, #ffffff8c 0%, #ffffff1c 50%, #ffffff38 100%) : transparent;
-    backdrop-blur: root.surface ? 18px : 0px;
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? root.circle-active-fill : Theme.accent-container) : root.light-icons && (tap.has-hover || keyboard.has-focus) ? #2a2a2a : (root.surface || root.strong-surface) ? (Theme.dark ? @linear-gradient(172deg, rgba(255, 255, 255, 0.16) 0%, rgba(28, 28, 34, 0.24) 38%, rgba(16, 16, 20, 0.34) 78%, rgba(255, 255, 255, 0.09) 100%) : @linear-gradient(172deg, rgba(255, 255, 255, 0.70) 0%, rgba(244, 244, 250, 0.48) 100%)) : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    border-width: root.strong-surface || root.surface ? 1.2px : 0px;
+    border-color: (root.strong-surface || root.surface) ? (Theme.dark ? @linear-gradient(138deg, rgba(255, 255, 255, 0.86) 0%, rgba(255, 255, 255, 0.28) 22%, rgba(255, 255, 255, 0.05) 50%, rgba(255, 255, 255, 0.48) 100%) : @linear-gradient(138deg, rgba(255, 255, 255, 0.95) 0%, rgba(0, 0, 0, 0.08) 50%, rgba(255, 255, 255, 0.55) 100%)) : transparent;
+    backdrop-blur: (root.surface || root.strong-surface) ? 20px : 0px;
+    drop-shadow-blur: (root.surface || root.strong-surface) ? 20px : 0px;
+    drop-shadow-offset-y: (root.surface || root.strong-surface) ? 8px : 0px;
+    drop-shadow-color: (root.surface || root.strong-surface) ? (Theme.dark ? #00000068 : #00000020) : transparent;
     opacity: root.enabled ? 1 : 0.45;
     animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
     animate border-color { duration: Theme.motion-fast; easing: MotionCurve.response; }
@@ -234,9 +244,14 @@ export component EntryRow inherits StaggerReveal {
     animate transform-scale, drop-shadow-blur, drop-shadow-offset-y {
         duration: Theme.motion-medium; easing: MotionCurve.spring;
     }
-    background: tap.has-hover ? Theme.card-hover : Theme.glass;
+    background: root.flat ? transparent : (tap.has-hover
+        ? (Theme.dark ? @linear-gradient(172deg, rgba(255, 255, 255, 0.22) 0%, rgba(42, 42, 50, 0.34) 45%, rgba(22, 22, 28, 0.40) 100%) : rgba(255, 255, 255, 0.72))
+        : (Theme.dark ? @linear-gradient(172deg, rgba(255, 255, 255, 0.14) 0%, rgba(28, 28, 34, 0.24) 38%, rgba(16, 16, 20, 0.32) 78%, rgba(255, 255, 255, 0.07) 100%) : rgba(255, 255, 255, 0.52)));
     animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
-    border-width: root.flat ? 0px : 1px; border-color: @linear-gradient(155deg, #ffffff70 0%, #ffffff18 45%, #ffffff30 100%);
+    border-width: root.flat ? 0px : 1.15px;
+    border-color: root.flat ? transparent : (Theme.dark
+        ? @linear-gradient(138deg, rgba(255, 255, 255, 0.78) 0%, rgba(255, 255, 255, 0.24) 22%, rgba(255, 255, 255, 0.04) 50%, rgba(255, 255, 255, 0.40) 100%)
+        : @linear-gradient(138deg, rgba(255, 255, 255, 0.92) 0%, rgba(0, 0, 0, 0.06) 50%, rgba(255, 255, 255, 0.48) 100%));
     accessible-role: button;
     accessible-label: root.title;
     accessible-action-default => { root.clicked(); }

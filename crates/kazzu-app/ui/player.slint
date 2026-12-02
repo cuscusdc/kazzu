@@ -250,8 +250,8 @@ component ToolIsland inherits VerticalLayout {
     spacing: 8px;
     Glass {
         height: 58px;
-        border-color: Theme.line.with-alpha(0.65);
-        drop-shadow-blur: 24px; drop-shadow-offset-y: 10px; drop-shadow-color: #00000038;
+        border-radius: 29px;
+        cursor-reflection: true;
         HorizontalLayout {
             padding: 3px;
             Control { horizontal-stretch: 1; icon-only: true; label: "Fila"; icon: @image-url("assets/queue.svg"); clicked => { Session.sheet = Sheet.queue; } }
@@ -264,8 +264,7 @@ component ToolIsland inherits VerticalLayout {
         alignment: center;
         Glass {
             width: root.wide ? 153px : 72px; height: 36px;
-            border-color: Theme.line.with-alpha(0.65);
-            drop-shadow-blur: 16px; drop-shadow-offset-y: 7px; drop-shadow-color: #00000038;
+            border-radius: 18px;
             Control { icon-only: !root.wide; label: "Este aparelho"; icon: @image-url("assets/device.svg"); clicked => { Session.sheet = Sheet.output; } }
         }
     }
@@ -276,13 +275,13 @@ export component Player inherits Rectangle {
     in property <length> safe-top;
     in property <length> safe-bottom;
     private property <length> art-side: min(self.width * (root.wide ? 0.4 : 0.8), min(self.height * (root.wide ? 0.57 : 0.34), root.wide ? 800px : max(100px, self.height - root.safe-top - root.safe-bottom - 470px)));
-    background: root.wide ? @radial-gradient(circle, Session.track.art.mix(Theme.player, Theme.dark ? 0.42 : 0.23), Session.track.art.mix(Theme.player, 0.10)) : Theme.player;
+    background: @radial-gradient(circle, Theme.accent.mix(Theme.player, Theme.dark ? 0.34 : 0.22) 0%, Theme.player 78%);
     if root.wide : Rectangle {
         y: 8px; width: 56px; height: 5px; border-radius: 3px; background: Theme.text.with-alpha(0.3);
     }
     Glass {
         x: root.wide ? 52px : 18px; y: root.safe-top + (root.wide ? 90px : 10px);
-        width: 49px; height: 49px; border-color: Theme.accent;
+        width: 49px; height: 49px; border-radius: 24.5px;
         Control { icon-only: true; label: "Voltar"; icon: @image-url("assets/back.svg"); clicked => { Session.back(); } }
     }
     if root.wide : Image {
@@ -331,7 +330,6 @@ export component PlayerSheet inherits SheetTransition {
         y: parent.height - self.height - 10px + min(72px, self.height) * (1 - root.reveal);
         width: min(560px, parent.width - 20px); height: min(parent.height * 0.75, root.kind == Sheet.queue || root.kind == Sheet.playlist || root.kind == Sheet.playlist-add || root.kind == Sheet.command ? 488px : 330px);
         reflection: Theme.motion-enabled ? 4 * root.reveal * (1 - root.reveal) : 0;
-        background: Theme.player;
         TouchArea { }
         VerticalLayout {
             padding: 15px; spacing: 8px;

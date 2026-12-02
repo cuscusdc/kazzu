@@ -410,33 +410,41 @@ vec4 renderFilteredImage() {
 vec4 renderFillBlur() {
     vec2 samplePoint = (paintMat * vec3(fpos, 1.0)).xy;
 #ifdef KAZZU_LIQUID_GLASS
-    // A rounded glass slab: the SDF gradient supplies its curved bezel normal.
+    // Apple Liquid Glass optical slab: curved bezel SDF refraction + vibrancy + chromatic dispersion + specular rim.
     vec2 halfSize = outerCol.zw * 0.5;
     vec2 p = fpos - outerCol.xy - halfSize;
-    float r = max(1.0, feather);
+    float r = max(1.0, min(feather, min(halfSize.x, halfSize.y)));
     vec2 q = abs(p) - (halfSize - vec2(r));
     vec2 outside = max(q, vec2(0.0));
     float distanceToEdge = min(max(q.x, q.y), 0.0) + length(outside) - r;
     vec2 normal2 = length(outside) > 0.001 ? normalize(outside) * sign(p)
         : (q.x > q.y ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y)));
-    float bezel = max(5.0, min(r * 0.85, 22.0));
-    float slope = smoothstep(-bezel, 0.0, distanceToEdge) * 0.92;
+    float bezel = max(6.0, min(r * 0.90, 20.0));
+    float edgeFactor = smoothstep(-bezel, 0.0, distanceToEdge);
+    float slope = edgeFactor * 0.95;
     vec3 normal = normalize(vec3(normal2 * slope, 1.0));
-    vec3 ray = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.48);
-    vec2 displacement = ray.xy / max(0.2, -ray.z) * min(24.0, r * 0.85);
-    // Chromatic dispersion + Fresnel rim highlight along the curved bezel.
-    vec2 dispR = (paintMat * vec3(displacement * 1.08, 0.0)).xy;
+    vec3 ray = refract(vec3(0.0, 0.0, -1.0), normal, 1.0 / 1.50);
+    vec2 displacement = ray.xy / max(0.22, -ray.z) * min(22.0, r * 0.85);
+    vec2 dispR = (paintMat * vec3(displacement * 1.09, 0.0)).xy;
     vec2 dispG = (paintMat * vec3(displacement, 0.0)).xy;
-    vec2 dispB = (paintMat * vec3(displacement * 0.92, 0.0)).xy;
+    vec2 dispB = (paintMat * vec3(displacement * 0.91, 0.0)).xy;
     vec4 glassColor = vec4(
         blurAt(samplePoint + dispR).r,
         blurAt(samplePoint + dispG).g,
         blurAt(samplePoint + dispB).b,
         blurAt(samplePoint + dispG).a
     );
-    float fresnel = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.8) * smoothstep(-bezel, 0.0, distanceToEdge);
-    float topLight = clamp(-normal.y * 0.5 + 0.5, 0.0, 1.0);
-    glassColor.rgb += vec3(0.22 + 0.24 * topLight) * fresnel;
+    // Apple Vibrancy: refined saturation lift (1.58x) & subtle luminance lift (1.05x)
+    float luma = dot(glassColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    glassColor.rgb = mix(vec3(luma), glassColor.rgb, 1.58) * 1.05;
+    // Directional Fresnel specular rim along curved bezel (stronger top-left & subtle bottom-right bounce)
+    float fresnel = pow(1.0 - clamp(normal.z, 0.0, 1.0), 1.55) * edgeFactor;
+    vec2 lightDir = normalize(vec2(-0.65, -0.76));
+    float dirSpec = clamp(dot(normal2, lightDir), 0.0, 1.0);
+    float oppBounce = clamp(dot(normal2, -lightDir), 0.0, 1.0);
+    float rimSpec = (0.12 + 0.38 * pow(dirSpec, 1.5) + 0.16 * pow(oppBounce, 1.9)) * fresnel;
+    glassColor.rgb += vec3(rimSpec);
+    glassColor.rgb = clamp(glassColor.rgb, 0.0, 1.0);
     return glassColor * innerCol.a;
 #endif
     return blurAt(samplePoint) * innerCol.a;

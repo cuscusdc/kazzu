@@ -5,16 +5,9 @@ import { Control, Glass, Label } from "components.slint";
 
 struct Destination { title: string, icon: image, page: Page, tab: Tab }
 
-export component SidebarFrame inherits Rectangle {
+export component SidebarFrame inherits Glass {
     in property <float> collapse;
     border-radius: 24px + 4px * root.collapse;
-    border-width: 1px;
-    border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
-    background: Theme.card.with-alpha(0.54);
-    backdrop-blur: 22px;
-    drop-shadow-blur: 20px;
-    drop-shadow-offset-y: 8px;
-    drop-shadow-color: #00000038;
     opacity: root.collapse;
     animate border-radius { duration: Theme.motion-slow; easing: MotionCurve.response; }
 }
@@ -96,13 +89,6 @@ export component Sidebar inherits Rectangle {
     Glass {
         x: 0px; y: 0px; width: root.rail; height: root.height;
         border-radius: 28px;
-        border-width: 1px;
-        border-color: Theme.line.with-alpha(Theme.dark ? 0.30 : 0.38);
-        background: Theme.card.with-alpha(0.54);
-        backdrop-blur: 22px;
-        drop-shadow-blur: 0px;
-        drop-shadow-offset-y: 0px;
-        drop-shadow-color: transparent;
         opacity: 1 - root.collapse;
     }
 
