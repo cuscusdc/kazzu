@@ -22,16 +22,82 @@ const FLAC_STREAMINFO_BYTES: usize = 42;
 const MAX_PROBE_CHUNK_BYTES: usize = 256 * 1024;
 const DURATION_TOLERANCE: Duration = Duration::from_secs(2);
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum MonochromeMode {
+    Streamer,
+    Relay,
+}
+
 #[derive(Clone)]
 pub struct MonochromeProvider {
     client: reqwest::Client,
     base: Url,
+    mode: MonochromeMode,
 }
 
 #[derive(Deserialize)]
 struct SearchReply {
     #[serde(default)]
     tracks: Vec<Item>,
+}
+
+#[derive(Deserialize)]
+struct RelaySearchReply {
+    #[serde(default)]
+    data: Vec<RelayItem>,
+}
+
+#[derive(Deserialize)]
+struct RelayItem {
+    #[serde(default)]
+    id: Option<Id>,
+    #[serde(default)]
+    title: Option<String>,
+    #[serde(default)]
+    artist: Option<String>,
+    #[serde(default)]
+    album: Option<String>,
+    #[serde(default)]
+    duration: Option<f64>,
+    #[serde(default)]
+    isrc: Option<String>,
+}
+
+impl RelayItem {
+    fn into_track(self) -> Option<Track> {
+        let id = self.id.map(Id::into_string).map(|v| v.trim().to_owned())?;
+        if !valid_track_id(&id) {
+            return None;
+        }
+        let title = self
+            .title
+            .map(|v| v.trim().to_owned())
+            .filter(|v| !v.is_empty())?;
+        let artists: Vec<String> = self
+            .artist
+            .unwrap_or_default()
+            .split('&')
+            .map(|part| part.trim().to_owned())
+            .filter(|part| !part.is_empty())
+            .collect();
+        if artists.is_empty() {
+            return None;
+        }
+        Some(Track {
+            provider: ProviderId::Monochrome,
+            id,
+            title,
+            artists,
+            album: self
+                .album
+                .map(|v| v.trim().to_owned())
+                .filter(|v| !v.is_empty()),
+            isrc: self.isrc.filter(|v| !v.trim().is_empty()),
+            duration: self.duration.and_then(duration),
+            format: None,
+            license_url: None,
+        })
+    }
 }
 
 #[derive(Deserialize)]
@@ -173,7 +239,31 @@ impl MonochromeProvider {
         Self::with_base(DEFAULT_BASE)
     }
 
+    pub fn from_env() -> Result<Self> {
+        if let Ok(relay) = std::env::var("KAZZU_MONOCHROME_RELAY_URL") {
+            let trimmed = relay.trim();
+            if !trimmed.is_empty() {
+                return Self::with_relay(trimmed);
+            }
+        }
+        if let Ok(base) = std::env::var("KAZZU_MONOCHROME_URL") {
+            let trimmed = base.trim();
+            if !trimmed.is_empty() {
+                return Self::with_base(trimmed);
+            }
+        }
+        Self::new()
+    }
+
+    pub fn with_relay(base: &str) -> Result<Self> {
+        Self::with_mode(base, MonochromeMode::Relay)
+    }
+
     fn with_base(base: &str) -> Result<Self> {
+        Self::with_mode(base, MonochromeMode::Streamer)
+    }
+
+    fn with_mode(base: &str, mode: MonochromeMode) -> Result<Self> {
         let base = Url::parse(base)
             .map_err(|_| BackendError::InvalidUrl("invalid Monochrome base URL".into()))?;
         let loopback_http = cfg!(test)
@@ -199,7 +289,7 @@ impl MonochromeProvider {
             .timeout(Duration::from_secs(8))
             .user_agent(concat!("Kazzu/", env!("CARGO_PKG_VERSION")))
             .build()?;
-        Ok(Self { client, base })
+        Ok(Self { client, base, mode })
     }
 
     fn endpoint(&self, segments: &[&str]) -> Result<Url> {
@@ -260,14 +350,19 @@ impl MonochromeProvider {
         })
     }
 
-    async fn probe_flac(&self, url: &Url) -> Result<(crate::AudioFormat, u64, u64)> {
-        let response = self
-            .client
-            .get(url.clone())
-            .header(
-                header::RANGE,
-                format!("bytes=0-{}", FLAC_STREAMINFO_BYTES - 1),
-            )
+    async fn probe_flac(
+        &self,
+        url: &Url,
+        relay_header: bool,
+    ) -> Result<(crate::AudioFormat, u64, u64, Option<Url>)> {
+        let mut req = self.client.get(url.clone()).header(
+            header::RANGE,
+            format!("bytes=0-{}", FLAC_STREAMINFO_BYTES - 1),
+        );
+        if relay_header {
+            req = req.header("X-Relay-Client", "relay/2");
+        }
+        let response = req
             .send()
             .await
             .map_err(|error| BackendError::Network(error.without_url()))?;
@@ -317,6 +412,16 @@ impl MonochromeProvider {
             ));
         }
 
+        let relay_stream = response
+            .headers()
+            .get("X-Relay-Stream")
+            .and_then(|v| v.to_str().ok())
+            .and_then(|raw| Url::parse(raw).ok())
+            .filter(|resolved| {
+                resolved.scheme() == self.base.scheme()
+                    && resolved.host_str() == self.base.host_str()
+                    && resolved.port_or_known_default() == self.base.port_or_known_default()
+            });
         let mut stream = response.bytes_stream();
         let mut prefix = Vec::with_capacity(FLAC_STREAMINFO_BYTES);
         while prefix.len() < FLAC_STREAMINFO_BYTES {
@@ -339,7 +444,7 @@ impl MonochromeProvider {
             ));
         }
         let (format, total_frames) = crate::flac::stream_info(&prefix)?;
-        Ok((format, total_frames, length))
+        Ok((format, total_frames, length, relay_stream))
     }
 }
 
@@ -402,21 +507,43 @@ impl Provider for MonochromeProvider {
         if text.is_empty() || limit == 0 {
             return Ok(SearchResults::default());
         }
-        let url = self.endpoint(&["search", "tracks"])?;
-        let response: SearchReply = self
-            .read_json(
-                self.client
-                    .get(url)
-                    .query(&[("q", text), ("limit", &limit.to_string())]),
-            )
-            .await?;
+        let tracks = match self.mode {
+            MonochromeMode::Streamer => {
+                let url = self.endpoint(&["search", "tracks"])?;
+                let response: SearchReply = self
+                    .read_json(
+                        self.client
+                            .get(url)
+                            .query(&[("q", text), ("limit", &limit.to_string())]),
+                    )
+                    .await?;
+                response
+                    .tracks
+                    .into_iter()
+                    .filter_map(Item::into_track)
+                    .take(limit)
+                    .collect()
+            }
+            MonochromeMode::Relay => {
+                let url = self.endpoint(&["search"])?;
+                let response: RelaySearchReply = self
+                    .read_json(
+                        self.client
+                            .get(url)
+                            .header("X-Relay-Client", "relay/2")
+                            .query(&[("q", text), ("n", &limit.to_string())]),
+                    )
+                    .await?;
+                response
+                    .data
+                    .into_iter()
+                    .filter_map(RelayItem::into_track)
+                    .take(limit)
+                    .collect()
+            }
+        };
         Ok(SearchResults {
-            tracks: response
-                .tracks
-                .into_iter()
-                .filter_map(Item::into_track)
-                .take(limit)
-                .collect(),
+            tracks,
             ..Default::default()
         })
     }
@@ -427,8 +554,16 @@ impl Provider for MonochromeProvider {
                 "Monochrome resolution requires a valid internal track ID".into(),
             ));
         }
-        let url = self.endpoint(&["track", &track.id])?;
-        let (format, frames, content_length_bytes) = self.probe_flac(&url).await?;
+        let (probe_url, is_relay) = match self.mode {
+            MonochromeMode::Streamer => (self.endpoint(&["track", &track.id])?, false),
+            MonochromeMode::Relay => {
+                let mut u = self.endpoint(&["s", &track.id])?;
+                u.set_query(Some("q=flac"));
+                (u, true)
+            }
+        };
+        let (format, frames, content_length_bytes, relay_stream) =
+            self.probe_flac(&probe_url, is_relay).await?;
         if !duration_matches(
             frames,
             format.sample_rate_hz.unwrap_or_default(),
@@ -438,8 +573,17 @@ impl Provider for MonochromeProvider {
                 "Monochrome FLAC duration does not match the selected track".into(),
             ));
         }
+        let final_url = if is_relay {
+            relay_stream.ok_or_else(|| {
+                BackendError::Unavailable(
+                    "Monochrome relay did not return a same-origin X-Relay-Stream URL".into(),
+                )
+            })?
+        } else {
+            probe_url
+        };
         Ok(StreamDescriptor {
-            url: url.to_string(),
+            url: final_url.to_string(),
             headers: Vec::new(),
             format: Some(format),
             advertised_quality: Some("LOSSLESS (Monochrome service label)".into()),
@@ -876,5 +1020,72 @@ mod tests {
         assert_eq!(samples, 8_820);
         assert_eq!(duration, Duration::from_millis(100));
         server.abort();
+    }
+    #[tokio::test]
+    async fn relay_mode_searches_and_resolves_same_origin_stream() {
+        let prefix = flac_prefix(44_100, 2, 16);
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let base = format!("http://{}", listener.local_addr().unwrap());
+        let stream_url = format!("{base}/stream/r1");
+
+        let app = Router::new()
+            .route(
+                "/search",
+                get(
+                    |headers: HeaderMap, Query(q): Query<HashMap<String, String>>| async move {
+                        assert_eq!(headers.get("X-Relay-Client").unwrap(), "relay/2");
+                        assert_eq!(q["q"], "Artist Relay");
+                        Json(json!({"data": [{
+                            "id": "r1",
+                            "title": "Relay Song",
+                            "artist": "Artist",
+                            "album": "Album",
+                            "duration": 200
+                        }]}))
+                    },
+                ),
+            )
+            .route(
+                "/s/r1",
+                get({
+                    let prefix = prefix.clone();
+                    let stream_url = stream_url.clone();
+                    move |headers: HeaderMap| async move {
+                        assert_eq!(headers.get("X-Relay-Client").unwrap(), "relay/2");
+                        (
+                            axum::http::StatusCode::PARTIAL_CONTENT,
+                            [
+                                (header::CONTENT_TYPE, "audio/flac".to_string()),
+                                (
+                                    header::CONTENT_RANGE,
+                                    format!("bytes 0-{}/512", FLAC_STREAMINFO_BYTES - 1),
+                                ),
+                                (
+                                    header::HeaderName::from_static("x-relay-stream"),
+                                    stream_url,
+                                ),
+                            ],
+                            prefix,
+                        )
+                    }
+                }),
+            );
+
+        tokio::spawn(async move {
+            axum::serve(listener, app).await.unwrap();
+        });
+
+        let provider = MonochromeProvider::with_relay(&base).unwrap();
+        let res = provider
+            .search(&SearchQuery::new("Artist Relay"))
+            .await
+            .unwrap();
+        assert_eq!(res.tracks.len(), 1);
+        let desc = provider
+            .resolve(&res.tracks[0], AudioQuality::Lossless)
+            .await
+            .unwrap();
+        assert_eq!(desc.url, stream_url);
+        assert_eq!(desc.format.unwrap().codec, "flac");
     }
 }

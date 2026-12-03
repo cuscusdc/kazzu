@@ -117,7 +117,8 @@ impl ProviderRegistry {
     pub fn with_public_streams() -> Result<Self> {
         let mut registry = Self::with_internet_archive()?;
         registry.register(Arc::new(NetEaseProvider::new()?));
-        registry.register(Arc::new(crate::MonochromeProvider::new()?));
+        registry.register(Arc::new(crate::MonochromeProvider::from_env()?));
+        registry.register(Arc::new(crate::JioSaavnProvider::new()?));
         Ok(registry)
     }
 
@@ -474,6 +475,7 @@ fn source_priority(provider: ProviderId) -> u8 {
         ProviderId::AmazonMusic => 2,
         ProviderId::AppleMusic => 3,
         ProviderId::NetEase => 5,
+        ProviderId::JioSaavn => 6,
         ProviderId::KuGou => 7,
         ProviderId::Kuwo => 8,
         ProviderId::Migu => 9,

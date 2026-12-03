@@ -20,11 +20,12 @@ pub enum ProviderId {
     MuzoData,
     YouTubeMusic,
     Monochrome,
+    JioSaavn,
 }
 
 impl ProviderId {
     /// Every provider slot currently tracked by the standalone backend.
-    pub const ALL: [Self; 15] = [
+    pub const ALL: [Self; 16] = [
         Self::InternetArchive,
         Self::Spotify,
         Self::Tidal,
@@ -40,6 +41,7 @@ impl ProviderId {
         Self::MuzoData,
         Self::YouTubeMusic,
         Self::Monochrome,
+        Self::JioSaavn,
     ];
 }
 

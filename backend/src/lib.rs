@@ -6,6 +6,7 @@ mod cache;
 mod error;
 mod flac;
 mod internet_archive;
+mod jiosaavn;
 mod matching;
 mod model;
 mod monochrome;
@@ -25,6 +26,7 @@ pub use bilibili::BilibiliProvider;
 pub use cache::MetadataCache;
 pub use error::{BackendError, Result};
 pub use internet_archive::InternetArchiveProvider;
+pub use jiosaavn::JioSaavnProvider;
 pub use matching::{group_equivalent_tracks, same_recording};
 pub use model::{
     Album, Artist, AudioFormat, AudioQuality, ProviderId, SearchQuery, SearchResults, Track,
