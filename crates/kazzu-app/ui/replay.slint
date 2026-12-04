@@ -1,0 +1,271 @@
+import { Theme, KazzuStyle, MotionCurve } from "theme.slint";
+import { Session } from "state.slint";
+import { ChromeControl, ChromeSurface, Cover, InsetSurface, Label } from "components.slint";
+
+export struct ReplayRankRow {
+    title: string,
+    subtitle: string,
+    plays: int,
+    duration: string,
+    cover: image,
+}
+
+export global ReplayState {
+    in property <bool> available;
+    in property <int> current-year;
+    in property <int> current-month;
+    in-out property <int> year;
+    in-out property <int> month;
+    in property <bool> loaded;
+    in property <string> status;
+    in-out property <string> export-status;
+    in property <string> period;
+    in property <int> plays;
+    in property <string> total;
+    in property <string> hours;
+    in property <string> days;
+    in property <int> songs;
+    in property <int> artists;
+    in property <int> albums;
+    in property <int> streak;
+    in property <int> active-days;
+    in property <string> session;
+    in property <string> best-date;
+    in property <string> best-day-total;
+    in property <int> favorite-hour: -1;
+    in property <[float]> hourly;
+    in property <int> age: -1;
+    in property <int> release-year;
+    in property <[ReplayRankRow]> top-songs;
+    in property <[ReplayRankRow]> top-artists;
+    in property <[ReplayRankRow]> top-albums;
+    in property <color> accent: #edae76;
+    in property <bool> playable;
+    in-out property <bool> exporting;
+    in-out property <bool> muted;
+    in-out property <bool> fullscreen;
+    callback load(int, int);
+    callback play();
+    callback save-playlist();
+    callback mute(bool);
+    callback set-fullscreen(bool);
+    callback export-image();
+
+    public function pick(year: int, month: int) {
+        root.year = year;
+        root.month = month;
+        root.export-status = "";
+        root.load(year, month);
+    }
+
+    public function shift(direction: int) {
+        if root.month == 0 {
+            root.pick(clamp(root.year + direction, 1970, root.current-year), 0);
+        } else {
+            let index = clamp(root.year * 12 + root.month - 1 + direction,
+                1970 * 12, root.current-year * 12 + root.current-month - 1);
+            root.pick(floor(index / 12), mod(index, 12) + 1);
+        }
+    }
+}
+
+export component Replay inherits VerticalLayout {
+    in property <bool> wide;
+    spacing: 14px;
+    init => { if ReplayState.available { ReplayState.load(ReplayState.year, ReplayState.month); } }
+    ChromeSurface {
+        height: 156px;
+        background: @linear-gradient(145deg, KazzuStyle.surface.mix(ReplayState.accent, 0.83), KazzuStyle.surface 88%);
+        VerticalLayout {
+            padding: 16px; spacing: 5px; alignment: center;
+            Label { text: "Kazzu Replay"; font-weight: 900; font-size: 32px; }
+            Label { text: ReplayState.loaded ? ReplayState.period : "Retrospectiva musical"; color: Theme.text-2; }
+            if ReplayState.loaded && ReplayState.plays > 0 : Label {
+                text: "\{ReplayState.plays} reproduções · " + ReplayState.total; color: Theme.text-2;
+            }
+        }
+    }
+    if ReplayState.available : HorizontalLayout {
+        height: 40px; spacing: 8px;
+        ChromeControl { label: "Anual"; active: ReplayState.month == 0; clicked => { ReplayState.pick(ReplayState.year, 0); } }
+        ChromeControl {
+            label: "Mensal"; active: ReplayState.month > 0;
+            clicked => { if ReplayState.month == 0 { ReplayState.pick(ReplayState.year, ReplayState.year == ReplayState.current-year ? ReplayState.current-month : 12); } }
+        }
+    }
+    if ReplayState.available : HorizontalLayout {
+        height: 42px; spacing: 6px;
+        ChromeControl { label: "Período anterior"; icon: @image-url("assets/back.svg"); icon-only: true; enabled: ReplayState.year > 1970 || ReplayState.month > 1; clicked => { ReplayState.shift(-1); } }
+        Label {
+            text: ReplayState.loaded ? ReplayState.period : ReplayState.month == 0 ? "\{ReplayState.year}" : "\{ReplayState.month}/\{ReplayState.year}";
+            horizontal-stretch: 1; horizontal-alignment: center; font-weight: 750;
+        }
+        ChromeControl {
+            label: "Próximo período"; icon: @image-url("assets/chev.svg"); icon-only: true;
+            enabled: ReplayState.year < ReplayState.current-year || (ReplayState.month > 0 && ReplayState.month < ReplayState.current-month);
+            clicked => { ReplayState.shift(1); }
+        }
+    }
+    if !ReplayState.available : Label { text: "O histórico local não está disponível nesta sessão."; color: Theme.text-2; }
+    if ReplayState.available && !ReplayState.loaded : Label {
+        text: ReplayState.status.is-empty ? "Consultando o histórico…" : ReplayState.status;
+        color: Theme.text-2;
+    }
+    if ReplayState.loaded && ReplayState.plays == 0 : Label { text: "Nenhuma reprodução registrada neste período."; color: Theme.text-2; }
+    if ReplayState.loaded && ReplayState.plays > 0 : VerticalLayout {
+        spacing: 8px;
+        ChromeControl { label: "Abrir retrospectiva"; filled: true; clicked => { Session.replay-story = 0; } }
+        ChromeControl { label: "Salvar playlist das mais ouvidas"; enabled: ReplayState.playable; clicked => { ReplayState.save-playlist(); } }
+        if !ReplayState.status.is-empty : Label { text: ReplayState.status; color: Theme.text-2; }
+    }
+}
+
+export component ReplayStory inherits Rectangle {
+    in property <length> safe-top;
+    in property <length> safe-bottom;
+    private property <bool> wide: self.width >= 760px && self.width > self.height;
+    private property <int> page: clamp(Session.replay-story, 0, 10);
+    private property <bool> paused;
+    private property <float> progress;
+    private property <float> reveal: 1;
+    private property <color> tint: ReplayState.accent.mix(#f1c8a2, 0.78);
+    private property <[string]> chapters: [
+        "Visão geral", "Tempo ouvido", "Horário favorito", "Música favorita", "Sequência de reprodução",
+        "Artista favorito", "Diversidade musical", "Dia mais musical", "Álbum favorito", "Idade musical", "Resumo final"
+    ];
+
+    function go(index: int) { Session.replay-story = clamp(index, 0, 10); }
+    function toggle-mute() { ReplayState.muted = !ReplayState.muted; ReplayState.mute(ReplayState.muted); }
+    function toggle-fullscreen() { ReplayState.fullscreen = !ReplayState.fullscreen; ReplayState.set-fullscreen(ReplayState.fullscreen); }
+    init => { keys.focus(); ReplayState.export-status = ""; }
+    changed page => {
+        root.progress = 0;
+        root.reveal = Theme.motion-enabled ? 0 : 1;
+    }
+    animate reveal { duration: Theme.motion-medium; easing: MotionCurve.enter; }
+    Timer { interval: 24ms; running: root.reveal < 1; triggered => { root.reveal = 1; } }
+    Timer {
+        interval: 100ms;
+        running: !root.paused && !ReplayState.exporting && root.progress < 1;
+        triggered => {
+            root.progress = min(1, root.progress + 0.0125);
+            if root.progress >= 1 && root.page < 10 { root.go(root.page + 1); }
+        }
+    }
+
+    background: @linear-gradient(155deg, #191510, #131413 50%, #101210);
+    Rectangle {
+        background: @radial-gradient(circle, root.tint.with-alpha(0.20), transparent 74%);
+        x: root.wide ? parent.width * 0.32 : -parent.width * 0.25;
+        y: 0px; width: parent.width; height: parent.height;
+    }
+
+    body := Rectangle {
+        x: root.wide ? min(74px, root.width * 0.05) : 20px;
+        y: root.safe-top + 68px + (1 - root.reveal) * 12px;
+        width: parent.width - 2 * self.x;
+        height: max(0px, parent.height - self.y - root.safe-bottom - (root.height < 620px ? 78px : 104px));
+        opacity: root.reveal;
+        VerticalLayout {
+            x: 0px; y: root.wide ? 0px : parent.height * 0.42;
+            width: root.wide ? parent.width * 0.51 : parent.width;
+            height: parent.height - self.y;
+            spacing: root.height < 620px ? 4px : 9px;
+            alignment: root.wide ? center : start;
+            Label {
+                height: 22px;
+                text: root.chapters[root.page];
+                color: root.tint; font-size: 13px; font-weight: 750;
+            }
+            Text {
+                text: ReplayState.period; color: #fff7ef; font-weight: 900; wrap: word-wrap; overflow: elide;
+                font-size: root.wide ? clamp(root.width * 0.045, 36px, 70px) : root.height < 620px ? 25px : 37px;
+                max-height: root.wide ? min(172px, parent.height * 0.44) : root.height < 620px ? 62px : 100px;
+            }
+            if !ReplayState.status.is-empty : Text {
+                text: ReplayState.status; color: #e5d8cb; wrap: word-wrap; overflow: elide;
+                font-size: 14px; max-height: root.height < 620px ? 36px : 58px;
+            }
+        }
+        gesture := TouchArea {
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                    let dx = self.mouse-x - self.pressed-x;
+                    let dy = self.mouse-y - self.pressed-y;
+                    if abs(dx) > 36px && abs(dx) > abs(dy) { root.go(root.page + (dx < 0px ? 1 : -1)); }
+                    else if abs(dx) < 10px && abs(dy) < 10px {
+                        root.go(root.page + (self.mouse-x < self.width / 3 ? -1 : 1));
+                    }
+                }
+            }
+        }
+    }
+
+    if !ReplayState.exporting : VerticalLayout {
+        x: 16px; y: root.safe-top + 12px; width: parent.width - 32px; height: 52px;
+        spacing: 3px;
+        HorizontalLayout {
+            height: 14px; spacing: 4px;
+            for index in 11 : Rectangle {
+                horizontal-stretch: 1;
+                accessible-role: button;
+                accessible-label: root.chapters[index];
+                accessible-action-default => { root.go(index); }
+                Rectangle {
+                    x: 0px; y: 5px; width: parent.width; height: 3px;
+                    border-radius: 2px; background: #e7cfbb40;
+                    Rectangle {
+                        x: 0px; width: parent.width * (index < root.page ? 1 : index == root.page ? root.progress : 0);
+                        height: parent.height; border-radius: 2px; background: root.tint;
+                    }
+                }
+                TouchArea { clicked => { root.go(index); } }
+            }
+        }
+        HorizontalLayout {
+            height: 35px;
+            Label { text: "KAZZU REPLAY"; font-size: 13px; font-weight: 850; color: #faf5ed; horizontal-stretch: 1; }
+            ChromeControl { icon-only: true; label: root.paused ? "Continuar" : "Pausar"; light-icons: true; icon: root.paused ? @image-url("assets/play.svg") : @image-url("assets/pause.svg"); clicked => { root.paused = !root.paused; } }
+            ChromeControl { icon-only: true; label: ReplayState.muted ? "Reativar som" : "Silenciar"; light-icons: true; active: ReplayState.muted; icon: @image-url("assets/volume.svg"); clicked => { root.toggle-mute(); } }
+            ChromeControl { icon-only: true; label: "Tela cheia"; light-icons: true; active: ReplayState.fullscreen; icon: @image-url("assets/panel-expand.svg"); clicked => { root.toggle-fullscreen(); } }
+            ChromeControl { icon-only: true; label: "Fechar Replay"; light-icons: true; icon: @image-url("assets/close.svg"); clicked => { Session.replay-story = -1; } }
+        }
+    }
+
+    if !ReplayState.exporting : VerticalLayout {
+        x: 16px; width: parent.width - 32px; height: self.preferred-height;
+        y: parent.height - self.height - root.safe-bottom - 8px;
+        spacing: 3px;
+        if !ReplayState.export-status.is-empty : Label {
+            text: ReplayState.export-status; color: #e5d8cb; font-size: 11px;
+        }
+        HorizontalLayout {
+            height: 38px; spacing: 5px;
+            ChromeControl { icon-only: true; label: "Anterior"; light-icons: true; icon: @image-url("assets/back.svg"); enabled: root.page > 0; clicked => { root.go(root.page - 1); } }
+            ChromeControl { icon-only: true; label: "Tocar as mais ouvidas"; light-icons: true; icon: @image-url("assets/music.svg"); enabled: ReplayState.playable; clicked => { ReplayState.play(); } }
+            Rectangle { horizontal-stretch: 1; }
+            ChromeControl { icon-only: true; label: "Salvar imagem PNG"; light-icons: true; icon: @image-url("assets/download.svg"); clicked => { ReplayState.export-image(); } }
+            ChromeControl {
+                icon-only: true; label: "Copiar resumo"; light-icons: true; icon: @image-url("assets/share.svg");
+                clicked => { summary-copy.select-all(); summary-copy.copy(); ReplayState.export-status = "Resumo copiado."; }
+            }
+            ChromeControl { icon-only: true; label: "Próximo"; light-icons: true; icon: @image-url("assets/chev.svg"); enabled: root.page < 10; clicked => { root.go(root.page + 1); } }
+        }
+    }
+    summary-copy := TextInput { visible: false; read-only: true;
+        text: "Kazzu Replay · " + ReplayState.period + " · \{ReplayState.plays} reproduções · " + ReplayState.hours
+            + " · \{ReplayState.songs} músicas · \{ReplayState.artists} artistas · \{ReplayState.albums} álbuns";
+    }
+
+    keys := FocusScope {
+        key-pressed(event) => {
+            if event.text == Key.LeftArrow { root.go(root.page - 1); return accept; }
+            if event.text == Key.RightArrow { root.go(root.page + 1); return accept; }
+            if event.text == Key.Escape || event.text == Key.Back { Session.replay-story = -1; return accept; }
+            if event.text == " " { root.paused = !root.paused; return accept; }
+            if event.text == "m" { root.toggle-mute(); return accept; }
+            if event.text == "f" { root.toggle-fullscreen(); return accept; }
+            return reject;
+        }
+    }
+}

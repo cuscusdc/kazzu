@@ -75,6 +75,14 @@ export global AppState {
     in property <int> lyrics-active-line: -1;
     in property <string> lyrics-error;
     in property <string> session-label;
+    // Contexto do painel desktop, independente dos estados do player mobile.
+    in property <LyricsState> context-lyrics-state;
+    in property <[string]> context-lyrics;
+    in property <int> context-verse: -1;
+    in property <bool> context-timed;
+    in property <string> context-lyrics-source;
+    in property <string> context-share-link;
+    in property <Artist> context-artist;
     callback request-lyrics(string);
     callback begin-youtube-login();
     callback end-session();
@@ -123,6 +131,8 @@ export global AppState {
     callback open-lyrics();
     callback open-output-picker();
     callback set-sleep-timer(int);
+    // Pula a reprodução até a linha de letra selecionada no painel desktop.
+    callback seek-lyrics-line(int);
 
     in property <LoadState> home-state: LoadState.loading;
     in property <bool> home-stale: false;

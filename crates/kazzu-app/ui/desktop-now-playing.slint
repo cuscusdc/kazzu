@@ -1,0 +1,348 @@
+import { LineEdit, ScrollView } from "std-widgets.slint";
+import { ChromeControl, ChromeSurface, Cover, InsetSurface, Label } from "components.slint";
+import { KazzuStyle, MotionCurve, Theme } from "theme.slint";
+import { AppState, DetailKind, LoadState, LyricsState } from "theme/app-contract.slint";
+
+export component TrackFact inherits HorizontalLayout {
+    in property <string> name;
+    in property <string> value;
+    height: 24px;
+    spacing: KazzuStyle.space-sm;
+    Label { text: root.name; color: Theme.text-2; font-size: KazzuStyle.small; }
+    Label { text: root.value; font-size: KazzuStyle.small; horizontal-alignment: right; horizontal-stretch: 1; }
+}
+
+// Sidebar direita "Tocando agora" — mesmo padrão estrutural da ImmersiveFrostSidebar (esquerda),
+// nascendo diretamente da borda direita da janela, sem margens nem cantos arredondados.
+export component DesktopNowPlaying inherits Rectangle {
+    in property <length> safeTop: 0px;
+    in property <length> safeBottom: 0px;
+    in property <length> safeRight: 0px;
+    in property <bool> expanded: false;
+    in property <bool> open: false;
+    in property <length> panelWidth: 300px;
+    callback dismissed();
+    callback expansionToggled();
+    callback resizeStarted();
+    callback resized(length);
+    callback resizeFinished();
+
+    private property <string> trackId: AppState.has-now ? AppState.now.id : "";
+    private property <bool> menuOpen;
+    private property <bool> shareOpen;
+    private property <bool> showAllLyrics;
+    private property <string> requestedLyricsId;
+    private property <bool> artistRequested;
+    private property <bool> artistDetail: !AppState.now.artist.is-empty
+        && AppState.detail-kind == DetailKind.artist
+        && AppState.detail-state == LoadState.ready
+        && AppState.detail-title == AppState.now.artist;
+    private property <image> artwork: AppState.now-art.width > 0 ? AppState.now-art : AppState.now.cover;
+    private property <int> verseStart: AppState.context-timed ? max(0, AppState.context-verse - 1) : 0;
+    private property <string> shareText: !AppState.context-share-link.is-empty
+        ? AppState.context-share-link
+        : AppState.now.title + (AppState.now.artist.is-empty ? "" : " — " + AppState.now.artist);
+
+    // Nasce da borda direita, ocupa toda a altura, largura variável (como a esquerda).
+    width: root.open ? root.panelWidth : 0px;
+    y: 0px;
+    background: transparent;
+    clip: false;
+    animate width { duration: Theme.motion-medium; easing: MotionCurve.response; }
+
+    // Superfície de vidro integrada à borda da janela — sem raio, sem borda.
+    ChromeSurface {
+        width: parent.width; height: parent.height;
+        border-radius: 0px;
+        border-width: 0px;
+        light-accent: KazzuStyle.accent;
+        background: KazzuStyle.glass;
+        backdrop-blur: KazzuStyle.blur;
+    }
+
+    // Linha divisória sutil na borda esquerda da sidebar.
+    Rectangle {
+        x: 0px; y: 0px;
+        width: 1px; height: parent.height;
+        background: KazzuStyle.edge.with-alpha(0.50);
+    }
+
+    // Área de conteúdo com clip, ocupando toda a altura útil.
+    Rectangle {
+        x: 0px; y: root.safeTop;
+        width: max(0px, parent.width);
+        height: max(0px, parent.height - root.safeTop - root.safeBottom);
+        clip: true;
+
+        // Cabeçalho da faixa.
+        HorizontalLayout {
+            x: 14px; y: root.safeTop + 14px;
+            width: max(0px, parent.width - 28px); height: 48px;
+            spacing: 8px;
+            Label {
+                min-width: 0px; horizontal-stretch: 1;
+                text: AppState.now-origin.is-empty ? "Tocando agora" : AppState.now-origin;
+                font-weight: KazzuStyle.weight-strong;
+                font-size: KazzuStyle.section-title;
+                vertical-alignment: center;
+            }
+            ChromeControl {
+                width: 36px; height: 36px;
+                icon-only: true; active: root.menuOpen;
+                enabled: !root.trackId.is-empty;
+                label: "Opções da faixa";
+                icon: @image-url("assets/more.svg");
+                clicked => { root.menuOpen = !root.menuOpen; }
+            }
+            ChromeControl {
+                width: 36px; height: 36px;
+                icon-only: true; active: root.expanded;
+                label: root.expanded ? "Recolher painel" : "Expandir painel";
+                icon: root.expanded ? @image-url("assets/panel-contract.svg") : @image-url("assets/panel-expand.svg");
+                clicked => { root.expansionToggled(); }
+            }
+            ChromeControl {
+                width: 36px; height: 36px;
+                icon-only: true;
+                label: "Fechar painel";
+                icon: @image-url("assets/close.svg");
+                clicked => { root.dismissed(); }
+            }
+        }
+
+        if root.menuOpen && !root.trackId.is-empty : InsetSurface {
+            x: 14px; y: root.safeTop + 70px;
+            width: max(0px, parent.width - 28px);
+            height: menuItems.preferred-height;
+            border-radius: KazzuStyle.radius-row;
+            menuItems := VerticalLayout {
+                padding: 4px;
+                ChromeControl {
+                    label: "Compartilhar"; leading: true; icon: @image-url("assets/share.svg");
+                    clicked => { root.menuOpen = false; root.shareOpen = true; body.content-y = 0px; }
+                }
+                ChromeControl {
+                    label: "Informações da faixa"; leading: true; icon: @image-url("assets/info.svg");
+                    clicked => { root.menuOpen = false; body.content-y = -min(facts.y, max(0px, items.preferred-height - body.height)); }
+                }
+            }
+        }
+
+        // Conteúdo rolável: capa, nome, artista e letras — empilhadosVerticalLayout.
+        body := ScrollView {
+            x: 0px; y: root.safeTop + 130px;
+            width: parent.width;
+            height: max(0px, parent.height - root.safeTop - root.safeBottom - 130px);
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: as-needed;
+            content-width: self.visible-width;
+            content-height: items.preferred-height;
+            items := VerticalLayout {
+                width: body.visible-width;
+                spacing: 0px;
+                padding-top: 16px;
+                padding-bottom: 24px;
+
+                // 1. Capa da música — grande e proporcional.
+                if !root.trackId.is-empty && root.artwork.width > 0 : Rectangle {
+                    x: 14px; width: parent.width - 28px; height: parent.width * 0.82;
+                    Cover {
+                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                        art: root.artwork; art-fit: contain;
+                        border-radius: 20px; crossfade: true; enabled: false;
+                    }
+                    Rectangle {
+                        x: 0px; y: 0px; width: parent.width; height: parent.height;
+                        border-radius: 20px;
+                        border-width: 1px; border-color: Theme.text.with-alpha(0.12);
+                        background: @linear-gradient(135deg, Theme.text.with-alpha(0.10), transparent 60%);
+                    }
+                }
+
+                // 2. Nome da música e artista abaixo da capa.
+                if !root.trackId.is-empty : HorizontalLayout {
+                    x: 14px; width: parent.width - 28px; height: 56px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        min-width: 0px; horizontal-stretch: 1; alignment: center; spacing: 2px;
+                        Label {
+                            text: AppState.now.title; wrap: word-wrap; max-height: 40px;
+                            font-weight: KazzuStyle.weight-title; font-size: 20px;
+                            vertical-alignment: center;
+                        }
+                        if !AppState.now.artist.is-empty : Label {
+                            text: AppState.now.artist; color: Theme.text-2;
+                            font-size: KazzuStyle.body; vertical-alignment: center;
+                        }
+                    }
+                    ChromeControl {
+                        width: 36px; height: 36px;
+                        icon-only: true; tint-only: true; active: AppState.now.liked;
+                        label: AppState.now.liked ? "Remover favorito" : "Favoritar";
+                        icon: AppState.now.liked ? @image-url("assets/heart-filled.svg") : @image-url("assets/heart.svg");
+                        clicked => { AppState.toggle-like(root.trackId); }
+                    }
+                    ChromeControl {
+                        width: 36px; height: 36px;
+                        icon-only: true; active: root.shareOpen;
+                        label: "Compartilhar";
+                        icon: @image-url("assets/share.svg");
+                        clicked => { root.shareOpen = !root.shareOpen; }
+                    }
+                }
+
+                if root.shareOpen && !root.trackId.is-empty : VerticalLayout {
+                    x: 14px; width: parent.width - 28px;
+                    spacing: 6px;
+                    LineEdit { text: root.shareText; read-only: true; }
+                    ChromeControl {
+                        label: AppState.context-share-link.is-empty ? "Copiar faixa e artista" : "Copiar link";
+                        clicked => { shareCopy.select-all(); shareCopy.copy(); }
+                    }
+                    shareCopy := TextInput { text: root.shareText; read-only: true; height: 0px; visible: false; }
+                }
+
+                // 3. Letras sincronizadas abaixo do nome da música.
+                if !root.trackId.is-empty && AppState.context-lyrics-state != LyricsState.unavailable : InsetSurface {
+                    x: 14px; width: parent.width - 28px;
+                    height: lyricContent.preferred-height;
+                    border-radius: KazzuStyle.radius-row;
+                    background: KazzuStyle.surface.mix(KazzuStyle.accent, 0.92);
+                    lyricContent := VerticalLayout {
+                        padding: 14px; spacing: 10px;
+                        HorizontalLayout {
+                            height: 36px;
+                            Label { text: "Letra"; font-weight: KazzuStyle.weight-title; horizontal-stretch: 1; vertical-alignment: center; }
+                            if AppState.context-lyrics-state == LyricsState.ready : ChromeControl {
+                                label: root.showAllLyrics ? "Recolher letra" : "Ver letra completa";
+                                clicked => { root.showAllLyrics = !root.showAllLyrics; }
+                            }
+                        }
+                        if AppState.context-lyrics-state == LyricsState.loading : Label { text: "Buscando letra…"; color: Theme.text-2; vertical-alignment: center; }
+                        if AppState.context-lyrics-state == LyricsState.empty : Label { text: "Letra indisponível"; color: Theme.text-2; vertical-alignment: center; }
+                        if AppState.context-lyrics-state == LyricsState.failed : Label { text: AppState.context-lyrics-source; color: Theme.text-2; vertical-alignment: center; }
+                        if AppState.context-lyrics-state == LyricsState.ready : VerticalLayout {
+                            spacing: 6px;
+                            for line[i] in AppState.context-lyrics : VerticalLayout {
+                                height: 28px;
+                                visible: root.showAllLyrics || (i >= root.verseStart && i < root.verseStart + 6);
+                                Text {
+                                    text: line;
+                                    wrap: word-wrap;
+                                    font-size: 16px;
+                                    color: i == AppState.context-verse ? Theme.text : Theme.text-2;
+                                    font-weight: i == AppState.context-verse ? KazzuStyle.weight-title : 550;
+                                    vertical-alignment: center;
+                                    tap := TouchArea {
+                                        pointer-event(event) => {
+                                            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
+                                                AppState.seek-lyrics-line(i);
+                                            }
+                                        }
+                                    }
+                                }
+                                if i == AppState.context-verse : Rectangle {
+                                    x: 0px; width: 3px; height: 20px; border-radius: 2px;
+                                    background: Theme.text;
+                                    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+                                }
+                            }
+                            if !AppState.context-lyrics-source.is-empty : Label {
+                                text: AppState.context-lyrics-source;
+                                color: Theme.text-2; font-size: KazzuStyle.caption; vertical-alignment: center;
+                            }
+                        }
+                    }
+                }
+
+                // Sobre o artista.
+                if !root.trackId.is-empty && !AppState.now.artist.is-empty : InsetSurface {
+                    x: 14px; width: parent.width - 28px;
+                    height: artistContent.preferred-height;
+                    border-radius: KazzuStyle.radius-row;
+                    artistContent := VerticalLayout {
+                        padding: 12px; spacing: 8px;
+                        Label { text: "Sobre o artista"; font-weight: KazzuStyle.weight-title; }
+                        if root.artistDetail && AppState.detail-cover.width > 0 : Cover {
+                            height: min(160px, self.width * 0.5);
+                            art: AppState.detail-cover; art-fit: cover;
+                            border-radius: 10px;
+                        }
+                        if (!root.artistDetail || AppState.detail-cover.width == 0) && AppState.context-artist.cover.width > 0 : Cover {
+                            height: min(160px, self.width * 0.5);
+                            art: AppState.context-artist.cover; art-fit: cover;
+                            border-radius: 10px;
+                        }
+                        Label { text: AppState.now.artist; font-weight: KazzuStyle.weight-strong; }
+                        if !root.artistDetail && !AppState.context-artist.subtitle.is-empty : Label {
+                            text: AppState.context-artist.subtitle; color: Theme.text-2; font-size: KazzuStyle.small;
+                        }
+                        if root.artistDetail && !AppState.detail-description.is-empty : Text {
+                            text: AppState.detail-description; wrap: word-wrap;
+                            color: Theme.text-2; font-size: KazzuStyle.small;
+                        }
+                        if !root.artistDetail : ChromeControl {
+                            label: "Carregar perfil";
+                            leading: true; icon: @image-url("assets/user.svg");
+                            enabled: !root.artistRequested || AppState.detail-state != LoadState.loading;
+                            clicked => {
+                                root.artistRequested = true;
+                                AppState.goto-artist(root.trackId);
+                            }
+                        }
+                    }
+                }
+
+                // Informações da faixa.
+                facts := InsetSurface {
+                    x: 14px; width: parent.width - 28px;
+                    visible: !root.trackId.is-empty;
+                    height: root.trackId.is-empty ? 0px : factContent.preferred-height;
+                    border-radius: KazzuStyle.radius-row;
+                    factContent := VerticalLayout {
+                        padding: 12px; spacing: 4px;
+                        Label { text: "Informações da faixa"; font-weight: KazzuStyle.weight-title; }
+                        if !AppState.now.album.is-empty : TrackFact { name: "Álbum"; value: AppState.now.album; }
+                        if !AppState.now.duration-label.is-empty : TrackFact { name: "Duração"; value: AppState.now.duration-label; }
+                        if !AppState.now-source.is-empty : TrackFact { name: "Origem"; value: AppState.now-source; }
+                        if !AppState.quality-label.is-empty : TrackFact { name: "Qualidade"; value: AppState.quality-label; }
+                        if !AppState.now.artist.is-empty : VerticalLayout {
+                            padding-top: 8px;
+                            spacing: 4px;
+                            Label { text: "Créditos"; font-weight: KazzuStyle.weight-strong; }
+                            TrackFact { name: "Artista"; value: AppState.now.artist; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // Alça de redimensionamento na borda esquerda da sidebar.
+    resize := TouchArea {
+        x: -4px; y: 0px; width: 12px; height: parent.height;
+        mouse-cursor: ew-resize;
+        private property <length> anchor;
+        private property <length> start-width;
+        moved => {
+            if self.pressed { root.resized(clamp(self.start-width + (self.mouse-x - self.anchor), 240px, 700px)); }
+        }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                self.anchor = root.x + self.pressed-x;
+                self.start-width = root.width;
+                root.resizeStarted();
+            }
+            if event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel {
+                root.resizeFinished();
+            }
+        }
+    }
+    Rectangle {
+        x: 0px; y: (parent.height - self.height) / 2;
+        width: 2px; height: 42px; border-radius: 1px;
+        background: KazzuStyle.accent;
+        opacity: resize.pressed ? 0.9 : resize.has-hover ? 0.65 : 0.23;
+        animate opacity { duration: KazzuStyle.feedback; easing: MotionCurve.response; }
+    }
+}
