@@ -8,6 +8,10 @@ export global MotionCurve {
 }
 
 export global Theme {
+    in-out property <bool> cover-accent-available: false;
+    in-out property <color> cover-accent-dark: #ffa154;
+    in-out property <color> cover-accent-light: #ab4b01;
+    out property <color> sidebar-accent: root.cover-accent-available ? (root.dark ? root.cover-accent-dark : root.cover-accent-light) : root.accent;
     in-out property <float> glass-opacity: 0.38;
     in-out property <int> track-index;
     in-out property <bool> dark: true;

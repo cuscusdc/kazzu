@@ -56,6 +56,22 @@ export component Glass inherits Rectangle {
     }
 }
 
+// Superfície compartilhada pela navegação e pelo mini player.
+export component FrostSurface inherits Rectangle {
+    border-radius: 24px;
+    border-width: 1px;
+    border-color: Theme.text.with-alpha(0.12);
+    background: Theme.reduce-transparency || !Theme.blur-supported ? Theme.card : Theme.card.with-alpha(Theme.dark ? 0.78 : 0.88);
+    backdrop-blur: Theme.blur-supported && !Theme.reduce-transparency ? 16px : 0px;
+    animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+    Rectangle {
+        x: 1px; y: 1px; width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
+        border-radius: max(0px, parent.border-radius - 1px);
+        background: @linear-gradient(145deg, Theme.sidebar-accent.with-alpha(Theme.dark ? 0.15 : 0.08) 0%, #ffffff08 22%, transparent 55%, Theme.sidebar-accent.with-alpha(0.10) 100%);
+        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+    }
+}
+
 export component Control inherits HoverLift {
     in property <string> label;
     in property <image> icon;
@@ -259,6 +275,8 @@ export component EntryRow inherits StaggerReveal {
 export component SliderBar inherits Rectangle {
     in property <float> value;
     in property <string> label;
+    in property <length> track-thickness: 4px;
+    in property <color> track-accent: Theme.accent;
     callback moved(float);
     min-height: 24px;
     accessible-role: slider;
@@ -268,9 +286,9 @@ export component SliderBar inherits Rectangle {
     accessible-action-decrement => { root.moved(max(0, root.value - 0.05)); }
     Rectangle {
         x: 6px; y: (root.height - self.height) / 2; width: root.width - 12px;
-        height: slider-touch.pressed || slider-touch.has-hover ? 6px : 4px; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
+        height: slider-touch.pressed || slider-touch.has-hover ? max(6px, root.track-thickness) : root.track-thickness; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
         animate height { duration: Theme.motion-fast; easing: MotionCurve.response; }
-        Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: Theme.accent; }
+        Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: root.track-accent; }
     }
     Rectangle {
         x: 6px + clamp(root.value, 0, 1) * (root.width - 12px) - self.width / 2;
