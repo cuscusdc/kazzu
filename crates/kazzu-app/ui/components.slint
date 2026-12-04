@@ -73,7 +73,8 @@ export component FrostSurface inherits Rectangle {
 }
 
 export component Control inherits HoverLift {
-    enabled: Theme.desktop ? true : Theme.motion-enabled;
+    in property <bool> interactive-without-motion;
+    enabled: Theme.desktop || root.interactive-without-motion || Theme.motion-enabled;
     in property <string> label;
     in property <image> icon;
     in property <bool> active;
@@ -210,10 +211,10 @@ export component Cover inherits CoverZoom {
     animate background { duration: Theme.motion-slow; easing: MotionCurve.response; }
     border-radius: Theme.radius-tile;
     clip: true;
-    if root.art.width > 0 : Image { width: parent.width; height: parent.height; source: root.art; image-fit: cover; }
+    if root.art.width > 0 : Image { width: parent.width; height: parent.height; source: root.art; image-fit: root.art-fit; }
     if root.crossfade && Theme.motion-enabled && root.previous-art.width > 0 && root.previous-opacity > 0 : Image {
         width: parent.width; height: parent.height;
-        source: root.previous-art; image-fit: cover; opacity: root.previous-opacity;
+        source: root.previous-art; image-fit: root.art-fit; opacity: root.previous-opacity;
     }
     if !root.glyph.is-empty : Image {
         x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;

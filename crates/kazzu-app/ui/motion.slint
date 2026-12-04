@@ -105,6 +105,7 @@ export component StaggerReveal inherits Rectangle {
 export component CoverZoom inherits Rectangle {
     in property <bool> enabled: Theme.motion-enabled;
     in property <image> art;
+    in property <ImageFit> art-fit: cover;
     in property <color> tone: Theme.card-hover;
     in property <float> zoom-factor: 1.06;
     in property <duration> zoom-duration: MotionTokens.medium;
@@ -118,7 +119,7 @@ export component CoverZoom inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         source: root.art;
-        image-fit: cover;
+        image-fit: root.art-fit;
         animate width, height, x, y {
             duration: root.zoom-duration;
             easing: MotionCurve.spring-soft;

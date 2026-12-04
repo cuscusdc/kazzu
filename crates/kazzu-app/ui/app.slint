@@ -50,6 +50,7 @@ export component AppWindow inherits Window {
     public function go-back() -> bool {
         if AppState.queue-open { AppState.queue-open = false; return true; }
         if AppState.player-open { AppState.player-open = false; Session.expanded = false; return true; }
+        if root.wide && root.now-playing-open && Session.sheet == Sheet.none && Session.replay-story < 0 { root.now-playing-open = false; return true; }
         if AppState.tab != Tab.home { AppState.tab = Tab.home; Session.go(Page.home); return true; }
         if Session.sheet != Sheet.none || Session.expanded || Session.history.length > 0 { Session.back(); return true; }
         return false;
@@ -82,6 +83,10 @@ export component AppWindow inherits Window {
     }
     private property <float> sheet-reveal: root.sheet-open ? 1 : 0;
     private property <float> profile-reveal: Session.sheet == Sheet.profile ? 1 : 0;
+    private property <bool> now-playing-open;
+    private property <length> panel-width: clamp(root.width * 0.24, 240px, 350px);
+    private property <length> panel-reserve: root.wide && (root.now-playing-open || Session.expanded) ? root.panel-width + 12px : 0px;
+    animate panel-reserve { duration: Theme.motion-medium; easing: MotionCurve.response; }
     private property <float> player-reveal: Session.expanded ? 1 : 0;
     private property <string> message: Session.message;
     private property <string> visible-message;
@@ -137,7 +142,12 @@ export component AppWindow inherits Window {
     Timer { running: !Session.message.is-empty; interval: 2600ms; triggered => { Session.message = ""; } }
     keys := FocusScope {
         key-pressed(event) => {
-            if event.text == Key.Escape || event.text == Key.Back { Session.back(); return accept; }
+            if event.text == Key.Escape || event.text == Key.Back {
+                if root.wide && root.now-playing-open && Session.sheet == Sheet.none && Session.replay-story < 0 {
+                    root.now-playing-open = false;
+                } else { Session.back(); }
+                return accept;
+            }
             if event.modifiers.control && event.text == "k" { Session.sheet = Sheet.command; return accept; }
             if event.text == " " { Session.playing = !Session.playing; return accept; }
             if event.text == "j" { Session.previous(); return accept; }
@@ -186,19 +196,22 @@ export component AppWindow inherits Window {
             height: max(0px, parent.height - root.top - root.bottom - 24px);
             accent: Theme.sidebar-accent;
             expanded: root.sidebar-expanded;
-            selected: Session.page == Page.home ? 0 : Session.page == Page.explore ? 1 : Session.page == Page.library ? (Session.library-filter == 1 ? 3 : 2) : Session.page == Page.playlist ? 3 : Session.page == Page.settings || Session.sheet == Sheet.profile ? 4 : -1;
+            selected: Session.page == Page.home ? 0 : Session.page == Page.explore ? 1 : Session.page == Page.library ? (Session.library-filter == 1 ? 3 : Session.library-filter == 3 ? 4 : 2) : Session.page == Page.playlist ? 3 : -1;
             expansion-changed(expanded) => { root.sidebar-expanded = expanded; root.sidebar-expansion-changed(expanded); }
             navigate(index) => {
                 if index == 0 { Session.go(Page.home); AppState.navigate(Tab.home); }
                 if index == 1 { Session.go(Page.explore); AppState.navigate(Tab.explore); }
-                if index == 2 { Session.library-filter = 0; Session.go(Page.library); AppState.navigate(Tab.library); }
-                if index == 3 { Session.library-filter = 1; Session.go(Page.library); AppState.navigate(Tab.library); }
-                if index == 4 { Session.go(Page.settings); AppState.navigate(Tab.settings); }
+                if index >= 2 && index <= 4 {
+                    Session.library-filter = index == 3 ? 1 : index == 4 ? 3 : 0;
+                    Session.go(Page.library);
+                    AppState.navigate(Tab.library);
+                    body.content-y = 0px;
+                }
             }
         }
         Rectangle {
             x: root.left + root.rail + (root.wide ? 40px : Theme.pad); y: root.top + 20px;
-            width: parent.width - self.x - root.right - Theme.pad; height: 54px;
+            width: parent.width - self.x - root.right - Theme.pad - root.panel-reserve; height: 54px;
             HorizontalLayout {
                 spacing: 8px;
                 if !root.wide && Session.page != Page.settings : Brand { }
@@ -222,7 +235,7 @@ export component AppWindow inherits Window {
         }
         body := ScrollView {
             x: root.left + root.rail; y: root.top + (root.wide ? 101px : 90px);
-            width: parent.width - self.x - root.right;
+            width: parent.width - self.x - root.right - root.panel-reserve;
             height: parent.height - self.y - root.bottom;
             horizontal-scrollbar-policy: always-off;
             vertical-scrollbar-policy: always-off;
@@ -264,6 +277,11 @@ export component AppWindow inherits Window {
             width: root.wide ? min(1220px, parent.width - root.left - root.rail - root.right - 80px) : parent.width - root.left - root.rail - root.right - 24px;
             wide: root.wide;
             demo: root.preview-desktop;
+            now-playing-open: root.panel-reserve > 0px;
+            toggle-now-playing => {
+                if Session.expanded { Session.expanded = false; root.now-playing-open = false; }
+                else { root.now-playing-open = !root.now-playing-open; }
+            }
         }
         if !root.wide : HorizontalLayout {
             x: root.left + 12px; y: parent.height - root.bottom - self.height - 12px;
@@ -296,10 +314,18 @@ export component AppWindow inherits Window {
                 Control { icon-only: true; circle: true; tint-only: true; active: Session.page == Page.search; label: "Pesquisar"; icon: @image-url("assets/search.svg"); clicked => { Session.go(Page.search); } }
             }
         }
-        if root.player-reveal > 0 : Player {
-            x: root.rail; y: parent.height * (1 - root.player-reveal);
-            width: parent.width - self.x; height: parent.height;
-            wide: root.wide; safe-top: root.top; safe-bottom: root.bottom;
+        if root.wide ? root.panel-reserve > 12px : root.player-reveal > 0 : Player {
+            docked: root.wide;
+            x: root.wide ? parent.width - root.right - root.panel-reserve : 0px;
+            y: root.wide ? root.top + 20px : parent.height * (1 - root.player-reveal);
+            width: root.wide ? root.panel-width : parent.width;
+            height: root.wide ? max(0px, parent.height - self.y - root.bottom - 132px) : parent.height;
+            opacity: root.wide ? min(1, root.panel-reserve / (root.panel-width + 12px)) : 1;
+            safe-top: root.top; safe-bottom: root.bottom;
+            dismissed => {
+                if root.wide { root.now-playing-open = false; Session.expanded = false; }
+                else { Session.back(); }
+            }
         }
         if Session.replay-story >= 0 : ReplayStory { }
         if root.sheet-reveal > 0 : PlayerSheet {

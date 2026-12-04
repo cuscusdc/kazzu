@@ -9,19 +9,25 @@ component PlayButton inherits Control {
     icon-only: true;
     label: Session.playing ? "Pausar" : "Reproduzir";
     icon: @image-url("");
+    in property <bool> hero;
+    if root.hero : Rectangle {
+        border-radius: self.height / 2;
+        background: Theme.sidebar-accent;
+        animate background { duration: Theme.frost-transition; }
+    }
     border-radius: self.height / 2;
     transform-scale: Theme.motion-enabled && Session.playing ? 1.05 : 1;
     animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
     Image {
         x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
-        source: @image-url("assets/play.svg"); colorize: Theme.text;
+        source: @image-url("assets/play.svg"); colorize: root.hero ? (Theme.dark ? #171513 : #ffffff) : Theme.text;
         opacity: Session.playing ? 0 : 1;
         transform-scale: Session.playing ? 0.76 : 1;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
     }
     Image {
         x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
-        source: @image-url("assets/pause.svg"); colorize: Theme.text;
+        source: @image-url("assets/pause.svg"); colorize: root.hero ? (Theme.dark ? #171513 : #ffffff) : Theme.text;
         opacity: Session.playing ? 1 : 0;
         transform-scale: Session.playing ? 1 : 0.76;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
@@ -37,29 +43,32 @@ component LikeButton inherits HeartPop {
 component Transport inherits HorizontalLayout {
     in property <bool> full;
     in property <length> play-size: 36px;
+    in property <length> play-width: root.play-size;
     in property <bool> spacious;
+    in property <bool> hero;
     spacing: 3px; alignment: root.spacious ? space-between : center;
     padding-left: root.spacious ? 8px : 0px; padding-right: root.spacious ? 8px : 0px;
-    if root.full : Control { icon-only: true; label: "Aleatório"; icon: @image-url("assets/shuffle.svg"); active: Session.shuffle; clicked => { Session.shuffle = !Session.shuffle; } }
-    Control { icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { Session.previous(); } }
-    PlayButton { width: root.play-size; height: root.play-size; glyph-size: root.spacious ? 24px : 20px; }
-    Control { icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { Session.next(); } }
-    if root.full : Control { icon-only: true; label: "Repetir"; icon: @image-url("assets/repeat.svg"); active: Session.repeat; clicked => { Session.repeat = !Session.repeat; } }
+    if root.full : Control { interactive-without-motion: root.hero; icon-only: true; label: "Aleatório"; icon: @image-url("assets/shuffle.svg"); active: Session.shuffle; clicked => { Session.shuffle = !Session.shuffle; } }
+    Control { interactive-without-motion: root.hero; icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { Session.previous(); } }
+    PlayButton { interactive-without-motion: root.hero; hero: root.hero; y: root.hero ? (parent.height - self.height) / 2 : 0px; width: root.play-width; height: root.play-size; glyph-size: root.spacious ? 24px : 20px; }
+    Control { interactive-without-motion: root.hero; icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { Session.next(); } }
+    if root.full : Control { interactive-without-motion: root.hero; icon-only: true; label: "Repetir"; icon: @image-url("assets/repeat.svg"); active: Session.repeat; clicked => { Session.repeat = !Session.repeat; } }
 }
 
 component Progress inherits HorizontalLayout {
+    in property <length> thickness: 5px;
     spacing: 8px;
     Label { text: Session.time(Session.position); color: Theme.text-2; font-size: 11px; width: 34px; }
-    SliderBar { track-thickness: 5px; track-accent: Theme.sidebar-accent; label: "Progresso"; value: Session.progress; moved(ratio) => { Session.position = ratio * Session.track.duration; } }
+    SliderBar { track-thickness: root.thickness; track-accent: Theme.sidebar-accent; label: "Progresso"; value: Session.progress; moved(ratio) => { Session.position = ratio * Session.track.duration; } }
     Label { text: "−" + Session.time(max(0, Session.track.duration - Session.position)); color: Theme.text-2; font-size: 11px; width: 40px; horizontal-alignment: right; }
 }
 
-component Volume inherits HorizontalLayout {
-    spacing: 4px;
+component VolumeButtons inherits HorizontalLayout {
+    alignment: center; spacing: 4px;
     in property <bool> full;
-    Control { icon-only: true; label: "Silenciar ou reativar"; icon: @image-url("assets/volumeLow.svg"); clicked => { Session.volume = Session.volume > 0 ? 0 : 0.7; } }
-    SliderBar { label: "Volume"; value: Session.volume; moved(value) => { Session.volume = value; } }
-    if root.full : Control { icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.volume = 1; } }
+    in property <bool> cinematic;
+    Control { interactive-without-motion: root.cinematic; icon-only: true; label: "Silenciar ou reativar"; icon: @image-url("assets/volumeLow.svg"); clicked => { Session.volume = Session.volume > 0 ? 0 : 0.7; } }
+    if root.full : Control { interactive-without-motion: root.cinematic; icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.volume = 1; } }
 }
 
 component MiniTrack inherits Rectangle {
@@ -81,6 +90,8 @@ component MiniTrack inherits Rectangle {
 export component MiniPlayer inherits Rectangle {
     in property <bool> wide;
     in property <bool> demo;
+    in property <bool> now-playing-open;
+    callback toggle-now-playing();
     property <length> side-width: min(260px, max(190px, (self.width - 280px) / 2));
     height: root.wide ? 96px : 56px;
     border-radius: 28px;
@@ -94,14 +105,14 @@ export component MiniPlayer inherits Rectangle {
             MiniTrack {
                 width: root.wide ? root.side-width : max(44px, root.width - 210px);
                 height: 48px;
-                clicked => { Session.expanded = true; }
+                clicked => { root.toggle-now-playing(); }
             }
             if !root.wide : LikeButton { width: 36px; }
             VerticalLayout {
                 horizontal-stretch: root.wide ? 1 : 0;
                 alignment: center;
                 if !root.demo : Transport { full: root.wide && root.width > 760px; height: 36px; alignment: center; }
-                if root.wide && !root.demo : Progress { height: 24px; }
+                if root.wide && !root.demo : Progress { height: 24px; thickness: 6px; }
             }
             if !root.wide : Control {
                 width: 36px; height: 36px; icon-only: true; mark-active: false;
@@ -111,11 +122,11 @@ export component MiniPlayer inherits Rectangle {
             if root.wide && !root.demo : HorizontalLayout {
                 width: root.side-width;
                 alignment: end; spacing: 2px;
-                Volume { width: root.side-width - 144px; }
+                VolumeButtons { cinematic: true; width: 36px; }
                 LikeButton { width: 34px; }
                 Control { width: 36px; height: 36px; icon-only: true; mark-active: false; active: Session.page == Page.together; tint-only: true; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
                 Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
-                Control { width: 34px; icon-only: true; label: "Abrir player"; icon: @image-url("assets/chev.svg"); clicked => { Session.expanded = true; } }
+                Control { width: 34px; icon-only: true; label: "Capa e letras"; icon: @image-url("assets/lyrics.svg"); active: root.now-playing-open; clicked => { root.toggle-now-playing(); } }
             }
             if root.demo : Rectangle {
                 width: root.side-width;
@@ -123,11 +134,11 @@ export component MiniPlayer inherits Rectangle {
                 HorizontalLayout {
                     y: (parent.height - 36px) / 2; width: parent.width; height: 36px;
                     alignment: end; spacing: 2px;
-                    Volume { width: root.side-width - 144px; }
+                    VolumeButtons { cinematic: true; width: 36px; }
                     LikeButton { width: 34px; }
                     Control { width: 36px; icon-only: true; mark-active: false; active: Session.page == Page.together; tint-only: true; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
                     Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
-                    Control { width: 34px; icon-only: true; label: "Abrir player"; icon: @image-url("assets/chev.svg"); clicked => { Session.expanded = true; } }
+                    Control { width: 34px; icon-only: true; label: "Capa e letras"; icon: @image-url("assets/lyrics.svg"); active: root.now-playing-open; clicked => { root.toggle-now-playing(); } }
                 }
             }
         }
@@ -140,7 +151,7 @@ export component MiniPlayer inherits Rectangle {
                 width: parent.width; height: 36px;
                 full: root.width > 760px; alignment: center;
             }
-            Progress { x: 0px; y: parent.height - 36px; width: parent.width; height: 24px; }
+            Progress { thickness: 6px; x: 0px; y: parent.height - 36px; width: parent.width; height: 24px; }
         }
         if !root.wide : MiniTrack {
             x: 12px; y: (parent.height - self.height) / 2; width: max(40px, parent.width - 210px); height: 44px;
@@ -167,10 +178,11 @@ export component MiniPlayer inherits Rectangle {
 }
 
 component Stage inherits Rectangle {
-    in property <bool> wide;
     property <length> art-size: min(self.width, self.height);
     Rectangle {
         width: root.art-size; height: self.width;
+        transform-scale: !Theme.motion-enabled || Session.playing || Session.lyrics ? 1 : 0.96;
+        animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.response; }
         if Session.vinyl > 0 : Rectangle {
             x: Session.vinyl == 1 ? parent.width - self.width : 0px;
             width: parent.width * (Session.vinyl == 1 ? 0.67 : 1);
@@ -189,7 +201,7 @@ component Stage inherits Rectangle {
             x: 0px;
             width: parent.width * (Session.vinyl == 1 ? 0.67 : 1);
             height: self.width;
-            art: Session.track.cover; border-radius: 12px;
+            art: Session.track.cover; border-radius: 18px; art-fit: contain; enabled: false;
         }
         if Session.vinyl == 2 : Rectangle {
             x: parent.width * 0.91 - self.width / 2;
@@ -206,18 +218,14 @@ component Stage inherits Rectangle {
                 animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
             }
         }
-        Rectangle {
-            x: 10px; y: parent.height - 36px; width: parent.width - 20px; height: 27px;
-            border-radius: 14px; background: #00000088;
-            Label { text: Session.track.album; horizontal-alignment: center; color: white; font-weight: 750; font-size: 13px; }
-        }
+
     }
     if !Session.lyrics : TouchArea { clicked => { Session.lyrics = true; } }
-    if Session.lyrics : Glass {
+    if Session.lyrics : FrostSurface {
         width: root.art-size; height: self.width;
         VerticalLayout {
-            padding: 15px; spacing: 10px;
-            Section { title: "LETRA"; action: "Voltar à capa"; clicked => { Session.lyrics = false; } }
+            padding: 8px; spacing: 4px;
+            Control { interactive-without-motion: true; label: "Voltar à capa"; clicked => { Session.lyrics = false; } }
             ScrollView {
                 content-width: self.width;
                 content-height: verses.preferred-height;
@@ -231,117 +239,174 @@ component Stage inherits Rectangle {
     }
 }
 
-component Waveform inherits Rectangle {
-    height: 54px;
+component ToolIsland inherits FrostSurface {
+    border-radius: 22px;
     HorizontalLayout {
-        height: 34px; y: 0px; spacing: 2px;
-        for i in 72 : Rectangle {
-            Rectangle {
-                width: min(parent.width, 4px);
-                height: 9px + abs(sin((i * 39 + Session.current * 17) * 1deg)) * 9px + abs(sin(i * 9deg)) * 11px;
-                border-radius: self.width / 2;
-                background: i / 72 <= Session.progress ? Theme.text : Theme.text.with-alpha(0.25);
-            }
-        }
-    }
-    Label { x: 0px; y: 34px; height: 16px; text: Session.time(Session.position); color: Theme.text-3; font-size: 12px; }
-    Label { x: parent.width - 65px; width: 65px; y: 34px; height: 16px; text: "−" + Session.time(max(0, Session.track.duration - Session.position)); color: Theme.text-3; horizontal-alignment: right; font-size: 12px; }
-    seek := SliderBar {
-        height: 34px; y: 0px; opacity: 0; label: "Progresso"; value: Session.progress;
-        moved(fraction) => { Session.position = fraction * Session.track.duration; }
+        padding: 3px;
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Fila"; icon: @image-url("assets/queue.svg"); clicked => { Session.sheet = Sheet.queue; } }
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Letra"; icon: @image-url("assets/lyrics.svg"); active: Session.lyrics; clicked => { Session.lyrics = !Session.lyrics; } }
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Temporizador"; icon: @image-url("assets/timer.svg"); active: Session.sleep-seconds > 0; clicked => { Session.sheet = Sheet.timer; } }
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Mais opções"; icon: @image-url("assets/more.svg"); clicked => { Session.sheet = Sheet.more; } }
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Este aparelho"; icon: @image-url("assets/device.svg"); clicked => { Session.sheet = Sheet.output; } }
     }
 }
 
 component PlayerControls inherits VerticalLayout {
-    in property <bool> wide;
-    spacing: root.wide ? 22px : 11px;
-    alignment: center;
-    if root.wide : Label { text: "Tocando de " + Session.track.album; color: Theme.text-3; font-weight: 700; }
+    in property <bool> roomy;
+    in property <bool> tight;
+    spacing: root.tight ? 4px : 8px;
+
     HorizontalLayout {
-        height: 55px; spacing: 6px;
+        height: root.roomy ? 68px : 52px;
+        spacing: 4px;
         VerticalLayout {
-            horizontal-stretch: 1;
-            Label { text: Session.track.title; font-size: root.wide ? 34px : 27px; font-weight: 850; }
-            Label { text: Session.track.artist; font-size: root.wide ? 22px : 16px; color: Theme.text-2; }
+            min-width: 0px; horizontal-stretch: 1;
+            Label { text: Session.track.title; font-size: root.roomy ? 34px : 25px; font-weight: 800; }
+            Label { text: Session.track.artist; font-size: root.roomy ? 17px : 14px; color: Theme.text-2; }
         }
-        Control { icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
-        LikeButton { width: 40px; }
+        Control { interactive-without-motion: true; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
+        LikeButton { width: 40px; height: 40px; y: (parent.height - self.height) / 2; }
     }
-    if root.wide : VerticalLayout {
-        spacing: 6px;
-        Label { text: "Lançamento  " + Session.track.year; color: Theme.text-2; }
-        Label { text: "Qualidade  •  AAC 256 kbps"; color: Theme.text-2; }
+    Label {
+        height: 16px;
+        text: Session.track.album + (Session.track.year.is-empty ? "" : " · " + Session.track.year);
+        font-size: 12px; color: Theme.text-2;
     }
-    Transport { full: true; spacious: true; play-size: 64px; height: root.wide ? 94px : 69px; }
-    Waveform { }
-    Volume { full: true; height: 42px; }
+    Progress { height: 26px; thickness: 7px; }
+    Transport { full: true; spacious: true; hero: true; play-size: root.tight ? 48px : 62px; play-width: root.tight ? 62px : 80px; height: root.tight ? 50px : 64px; }
+    VolumeButtons { full: true; cinematic: true; height: 36px; }
+    ToolIsland { height: 44px; }
 }
 
-component ToolIsland inherits VerticalLayout {
-    in property <bool> wide;
-    spacing: 8px;
-    Glass {
-        height: 58px;
-        border-color: root.wide ? Theme.frost-border : Theme.line.with-alpha(0.65);
-        drop-shadow-blur: root.wide ? 0px : 24px; drop-shadow-offset-y: root.wide ? 0px : 10px; drop-shadow-color: #00000038;
+component NowPlayingPanel inherits FrostSurface {
+    callback dismissed();
+
+    VerticalLayout {
+        padding: 10px;
+        spacing: 8px;
         HorizontalLayout {
-            padding: 3px;
-            Control { horizontal-stretch: 1; icon-only: true; label: "Fila"; icon: @image-url("assets/queue.svg"); clicked => { Session.sheet = Sheet.queue; } }
-            Control { horizontal-stretch: 1; icon-only: true; label: "Letra"; icon: @image-url("assets/lyrics.svg"); active: Session.lyrics; clicked => { Session.lyrics = !Session.lyrics; } }
-            Control { horizontal-stretch: 1; icon-only: true; label: "Temporizador"; icon: @image-url("assets/timer.svg"); active: Session.sleep-seconds > 0; clicked => { Session.sheet = Sheet.timer; } }
-            Control { horizontal-stretch: 1; icon-only: true; label: "Mais opções"; icon: @image-url("assets/more.svg"); clicked => { Session.sheet = Sheet.more; } }
+            height: 36px;
+            Label { text: "Tocando agora"; font-weight: 750; horizontal-stretch: 1; }
+            Control {
+                circle: true; icon-only: true; label: "Fechar painel"; icon: @image-url("assets/close.svg");
+                clicked => { root.dismissed(); }
+            }
         }
-    }
-    HorizontalLayout {
-        alignment: center;
-        Glass {
-            width: root.wide ? 153px : 72px; height: 36px;
-            border-color: root.wide ? Theme.frost-border : Theme.line.with-alpha(0.65);
-            drop-shadow-blur: root.wide ? 0px : 16px; drop-shadow-offset-y: root.wide ? 0px : 7px; drop-shadow-color: #00000038;
-            Control { icon-only: !root.wide; label: "Este aparelho"; icon: @image-url("assets/device.svg"); clicked => { Session.sheet = Sheet.output; } }
+        scroll := ScrollView {
+            horizontal-scrollbar-policy: always-off;
+            content-width: self.width;
+            content-height: details.preferred-height;
+            details := VerticalLayout {
+                width: scroll.width;
+                spacing: 10px;
+                Rectangle {
+                    height: min(details.width, max(88px, scroll.height - 124px));
+                    Cover {
+                        x: (parent.width - self.width) / 2;
+                        width: parent.height; height: parent.height;
+                        art: Session.track.cover; crossfade: true; art-fit: contain; enabled: false;
+                        border-radius: 16px;
+                    }
+                }
+                HorizontalLayout {
+                    spacing: 4px;
+                    VerticalLayout {
+                        min-width: 0px; horizontal-stretch: 1;
+                        Label { text: Session.track.title; font-size: 20px; font-weight: 800; }
+                        Label { text: Session.track.artist; color: Theme.text-2; }
+                    }
+                    LikeButton { width: 36px; height: 36px; }
+                }
+                Label { text: Session.track.album; color: Theme.text-2; font-size: 12px; }
+                Rectangle { height: 1px; background: Theme.frost-border; }
+                Label { text: "Letra"; font-size: 16px; font-weight: 750; }
+                if Session.track.lyrics.length == 0 : Label { text: "Letra indisponível"; color: Theme.text-2; }
+                for line in Session.track.lyrics : Text {
+                    text: line; color: Theme.text; font-size: 16px; wrap: word-wrap;
+                }
+            }
         }
     }
 }
 
 export component Player inherits Rectangle {
-    in property <bool> wide;
+    in property <bool> docked;
+    callback dismissed();
     in property <length> safe-top;
     in property <length> safe-bottom;
-    private property <length> art-side: min(self.width * (root.wide ? 0.4 : 0.8), min(self.height * (root.wide ? 0.57 : 0.34), root.wide ? 800px : max(100px, self.height - root.safe-top - root.safe-bottom - 470px)));
-    background: root.wide ? @radial-gradient(circle, Theme.sidebar-accent.mix(Theme.bg, Theme.dark ? 0.12 : 0.08), Theme.bg) : Theme.player;
-    if root.wide : Rectangle {
-        y: 8px; width: 56px; height: 5px; border-radius: 3px; background: Theme.text.with-alpha(0.3);
+    private property <length> inset: clamp(root.width * 0.042, 14px, 48px);
+    private property <length> header: root.safe-top + 50px;
+    private property <length> available: max(0px, root.height - root.header - root.safe-bottom - 12px);
+    private property <bool> split: root.width >= 680px || (root.width >= 500px && root.available < 475px);
+    private property <bool> tight: root.available < 590px;
+    private property <length> controls-height: root.tight ? (root.split ? 260px : 244px) : (root.split ? 294px : 278px);
+    private property <length> gap: root.split ? clamp(root.width * 0.055, 22px, 76px) : 5px;
+    private property <length> art-side: max(0px, root.split
+        ? min(540px, min(root.available, (root.width - root.inset * 2 - root.gap) * 0.48))
+        : min(460px, min(root.width - 12px, root.available - root.controls-height - root.gap - 19px)));
+    private property <length> column-width: root.split
+        ? min(470px, root.width - root.inset * 2 - root.art-side - root.gap)
+        : min(460px, root.width - root.inset * 2);
+    private property <length> group-height: root.split ? max(root.art-side, root.controls-height) : root.art-side + root.gap + root.controls-height;
+    private property <length> group-top: root.header + max(0px, (root.available - root.group-height) * (root.split ? 0.5 : 0.35));
+    private property <color> ambient: Theme.sidebar-accent;
+    private property <color> secondary: Session.track.tint;
+    animate ambient, secondary { duration: Theme.frost-transition; easing: MotionCurve.response; }
+
+    if root.docked : NowPlayingPanel {
+        dismissed => { root.dismissed(); }
     }
-    Glass {
-        x: root.wide ? 52px : 18px; y: root.safe-top + (root.wide ? 90px : 10px);
-        width: 49px; height: 49px; border-color: Theme.accent;
-        Control { icon-only: true; label: "Voltar"; icon: @image-url("assets/back.svg"); clicked => { Session.back(); } }
-    }
-    if root.wide : Image {
-        x: 118px; y: root.safe-top + 99px; width: 92px; height: 32px;
-        source: @image-url("assets/word.svg"); colorize: Theme.text;
-    }
-    Stage {
-        wide: root.wide;
-        x: root.wide ? root.width * 0.062 : (root.width - self.width) / 2;
-        y: root.wide ? (root.height - self.height) / 2 : root.safe-top + 66px;
-        width: root.art-side; height: self.width;
-        background: Theme.player; drop-shadow-blur: root.wide ? 0px : 34px; drop-shadow-offset-y: root.wide ? 0px : 18px; drop-shadow-color: #0000004a;
-        border-radius: 14px;
-    }
-    PlayerControls {
-        wide: root.wide;
-        x: root.wide ? root.width * 0.12 + root.art-side : 22px;
-        y: root.wide ? max(154px, (root.height - self.height) / 2) : root.safe-top + root.art-side + 80px;
-        width: parent.width - self.x - (root.wide ? 52px : 22px);
-        height: root.wide ? 440px : 270px;
-    }
-    ToolIsland {
-        wide: root.wide;
-        x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - root.safe-bottom - (root.wide ? 30px : 16px);
-        width: root.wide ? 252px : parent.width - 44px;
-        height: 102px;
+    if !root.docked : Rectangle {
+        background: Theme.bg;
+        Rectangle {
+            background: @radial-gradient(circle, root.ambient.mix(Theme.bg, Theme.dark ? 0.33 : 0.18), Theme.bg);
+        }
+        Rectangle {
+            background: @linear-gradient(145deg, root.secondary.with-alpha(0.29), transparent 54%);
+        }
+        Rectangle {
+            background: @linear-gradient(325deg, root.ambient.with-alpha(0.16), transparent 58%);
+        }
+        Control {
+            interactive-without-motion: true;
+            x: root.inset; y: root.safe-top + 9px;
+            width: 38px; height: 38px; circle: true; icon-only: true;
+            label: "Recolher player"; icon: @image-url("assets/down.svg");
+            clicked => { root.dismissed(); }
+        }
+        Label {
+            x: 64px; y: root.safe-top + 9px; width: max(0px, parent.width - 128px); height: 38px;
+            text: "Tocando de " + Session.track.artist; horizontal-alignment: center;
+            font-size: 13px; font-weight: 650;
+        }
+        Control {
+            interactive-without-motion: true;
+            x: parent.width - root.inset - self.width; y: root.safe-top + 9px;
+            width: 38px; height: 38px; circle: true; icon-only: true;
+            label: "Mais opções"; icon: @image-url("assets/more.svg");
+            clicked => { Session.sheet = Sheet.more; }
+        }
+        Stage {
+            x: root.split ? (root.width - root.art-side - root.gap - root.column-width) / 2 : (root.width - self.width) / 2;
+            y: root.group-top + (root.split ? (root.group-height - self.height) / 2 : 0px);
+            width: root.art-side; height: self.width;
+            background: Theme.card.with-alpha(0.34);
+            border-radius: 18px;
+            drop-shadow-blur: Theme.reduce-transparency || !Theme.blur-supported ? 0px : 22px;
+            drop-shadow-offset-y: 8px; drop-shadow-color: #00000044;
+        }
+        FrostSurface {
+            x: controls.x - 10px; y: controls.y - (root.split ? 12px : 3px);
+            width: controls.width + 20px; height: controls.height + (root.split ? 24px : 15px);
+            border-radius: 28px;
+            backdrop-blur: Theme.frost-blur > 0px ? 8px : 0px;
+        }
+        controls := PlayerControls {
+            roomy: root.split; tight: root.tight;
+            x: root.split ? (root.width - root.art-side - root.gap - root.column-width) / 2 + root.art-side + root.gap : (root.width - self.width) / 2;
+            y: root.group-top + (root.split ? (root.group-height - self.height) / 2 : root.art-side + root.gap);
+            width: root.column-width; height: root.controls-height;
+        }
     }
 }
 

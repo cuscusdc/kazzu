@@ -103,14 +103,17 @@ export component ImmersiveFrostSidebar inherits Rectangle {
         activated => { root.expansion-changed(!root.expanded); }
         hover-changed(over) => { if over { root.tooltip-label = self.label; root.tooltip-y = 58px; } else if root.tooltip-label == self.label { root.tooltip-label = ""; } }
     }
-    VerticalLayout {
-        x: 0px; y: max(110px, (parent.height - 176px) / 2); width: parent.width; height: 176px;
-        FrostItem { accent: root.accent; label: "Início"; icon: @image-url("assets/home.svg"); selected: root.selected == 0; expanded: root.expanded; activated => { root.navigate(0); } hover-changed(over) => { if over { root.tooltip-label = "Início"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 0px; } else if root.tooltip-label == "Início" { root.tooltip-label = ""; } } }
-        FrostItem { accent: root.accent; label: "Explorar"; icon: @image-url("assets/compass.svg"); selected: root.selected == 1; expanded: root.expanded; activated => { root.navigate(1); } hover-changed(over) => { if over { root.tooltip-label = "Explorar"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 44px; } else if root.tooltip-label == "Explorar" { root.tooltip-label = ""; } } }
-        FrostItem { accent: root.accent; label: "Biblioteca"; icon: @image-url("assets/library.svg"); selected: root.selected == 2; expanded: root.expanded; activated => { root.navigate(2); } hover-changed(over) => { if over { root.tooltip-label = "Biblioteca"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 88px; } else if root.tooltip-label == "Biblioteca" { root.tooltip-label = ""; } } }
-        FrostItem { accent: root.accent; label: "Playlists"; icon: @image-url("assets/queue.svg"); selected: root.selected == 3; expanded: root.expanded; activated => { root.navigate(3); } hover-changed(over) => { if over { root.tooltip-label = "Playlists"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 132px; } else if root.tooltip-label == "Playlists" { root.tooltip-label = ""; } } }
+    primary := VerticalLayout {
+        x: 0px; y: 110px; width: parent.width; height: 132px;
+        FrostItem { accent: root.accent; label: "Início"; icon: @image-url("assets/home.svg"); selected: root.selected == 0; expanded: root.expanded; activated => { root.navigate(0); } hover-changed(over) => { if over { root.tooltip-label = "Início"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Início" { root.tooltip-label = ""; } } }
+        FrostItem { accent: root.accent; label: "Explorar"; icon: @image-url("assets/compass.svg"); selected: root.selected == 1; expanded: root.expanded; activated => { root.navigate(1); } hover-changed(over) => { if over { root.tooltip-label = "Explorar"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Explorar" { root.tooltip-label = ""; } } }
+        FrostItem { accent: root.accent; label: "Biblioteca"; icon: @image-url("assets/library.svg"); selected: root.selected == 2; expanded: root.expanded; activated => { root.navigate(2); } hover-changed(over) => { if over { root.tooltip-label = "Biblioteca"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Biblioteca" { root.tooltip-label = ""; } } }
     }
-    FrostItem { accent: root.accent; x: 0; y: max(0px, parent.height - 64px); width: parent.width; label: "Perfil e configurações"; icon: @image-url("assets/user.svg"); selected: root.selected == 4; expanded: root.expanded; activated => { root.navigate(4); } hover-changed(over) => { if over { root.tooltip-label = "Perfil e configurações"; root.tooltip-y = max(0px, root.height - 64px); } else if root.tooltip-label == "Perfil e configurações" { root.tooltip-label = ""; } } }
+    shortcuts := VerticalLayout {
+        x: 0px; y: primary.y + primary.height + 16px; width: parent.width; height: 88px;
+        FrostItem { accent: root.accent; label: "Artistas"; icon: @image-url("assets/group.svg"); selected: root.selected == 4; expanded: root.expanded; activated => { root.navigate(4); } hover-changed(over) => { if over { root.tooltip-label = "Artistas"; root.tooltip-y = shortcuts.y + self.y; } else if root.tooltip-label == "Artistas" { root.tooltip-label = ""; } } }
+        FrostItem { accent: root.accent; label: "Playlists"; icon: @image-url("assets/queue.svg"); selected: root.selected == 3; expanded: root.expanded; activated => { root.navigate(3); } hover-changed(over) => { if over { root.tooltip-label = "Playlists"; root.tooltip-y = shortcuts.y + self.y; } else if root.tooltip-label == "Playlists" { root.tooltip-label = ""; } } }
+    }
     }
     if !root.expanded && !root.tooltip-label.is-empty : Rectangle {
         x: root.width + 10px; y: root.tooltip-y + 8px;
