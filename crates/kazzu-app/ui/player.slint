@@ -1,7 +1,7 @@
 import { Theme, MotionCurve } from "theme.slint";
 import { Catalog } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
-import { Label, Control, Cover, Glass, SliderBar, EntryRow, Section, SearchField, HeartPop, HoverLift, SheetTransition, DragFeedback } from "components.slint";
+import { Label, Control, Cover, Glass, FrostSurface, SliderBar, EntryRow, Section, SearchField, HeartPop, HoverLift, SheetTransition, DragFeedback } from "components.slint";
 import { ScrollView, LineEdit } from "std-widgets.slint";
 import { Chips, SongList } from "browse.slint";
 
@@ -50,7 +50,7 @@ component Transport inherits HorizontalLayout {
 component Progress inherits HorizontalLayout {
     spacing: 8px;
     Label { text: Session.time(Session.position); color: Theme.text-2; font-size: 11px; width: 34px; }
-    SliderBar { label: "Progresso"; value: Session.progress; moved(ratio) => { Session.position = ratio * Session.track.duration; } }
+    SliderBar { track-thickness: 5px; track-accent: Theme.sidebar-accent; label: "Progresso"; value: Session.progress; moved(ratio) => { Session.position = ratio * Session.track.duration; } }
     Label { text: "−" + Session.time(max(0, Session.track.duration - Session.position)); color: Theme.text-2; font-size: 11px; width: 40px; horizontal-alignment: right; }
 }
 
@@ -62,60 +62,105 @@ component Volume inherits HorizontalLayout {
     if root.full : Control { icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.volume = 1; } }
 }
 
+component MiniTrack inherits Rectangle {
+    callback clicked();
+    background: transparent;
+    accessible-role: button;
+    accessible-label: "Abrir player: " + Session.track.title + ", " + Session.track.artist;
+    accessible-action-default => { root.clicked(); }
+    Cover { x: 0px; y: (parent.height - self.height) / 2; width: 40px; height: 40px; border-radius: 10px; art: Session.track.cover; crossfade: true; }
+    VerticalLayout {
+        x: 50px; y: 0px; width: max(0px, parent.width - 50px); height: parent.height;
+        alignment: center; spacing: 2px;
+        Label { text: Session.track.title; font-weight: 700; font-size: 14px; }
+        Label { text: Session.track.artist; color: Theme.text-2; font-size: 12px; }
+    }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
 export component MiniPlayer inherits Rectangle {
     in property <bool> wide;
-    property <length> side-width: min(300px, max(240px, (self.width - 120px) / 2));
+    in property <bool> demo;
+    property <length> side-width: min(260px, max(190px, (self.width - 280px) / 2));
     height: root.wide ? 96px : 56px;
     border-radius: 28px;
-    background: Theme.dark ? @linear-gradient(155deg, #393738e8, #1d1c1ee8) : @linear-gradient(155deg, #e2dfdbe8, #c8c4c0e8);
-    HoverLift {
-        enabled: Theme.motion-enabled;
-        lift-distance: 6px;
-        shadow-blur: 20px;
-        shadow-offset: 8px;
-        scale-factor: 1.015;
-        HorizontalLayout {
-            spacing: root.wide ? 10px : 2px;
-            padding-left: root.wide ? 24px : 8px; padding-right: root.wide ? 24px : 8px;
+    FrostSurface {
+        border-radius: root.border-radius;
+        if root.wide : HorizontalLayout {
+            spacing: 10px;
+            padding-left: root.wide ? 18px : 8px; padding-right: root.wide ? 18px : 10px;
             padding-top: root.wide ? 18px : 0px;
             padding-bottom: root.wide ? 18px : 0px;
-            EntryRow {
-                flat: true; fade-art: true;
-                min-width: 80px;
-                max-width: root.wide ? root.side-width : 400px;
-                title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover;
-                background: transparent;
+            MiniTrack {
+                width: root.wide ? root.side-width : max(44px, root.width - 210px);
+                height: 48px;
                 clicked => { Session.expanded = true; }
             }
             if !root.wide : LikeButton { width: 36px; }
             VerticalLayout {
                 horizontal-stretch: root.wide ? 1 : 0;
                 alignment: center;
-                Transport { full: root.wide && root.width > 760px; height: 36px; alignment: center; }
-                if root.wide : Progress { height: 24px; }
+                if !root.demo : Transport { full: root.wide && root.width > 760px; height: 36px; alignment: center; }
+                if root.wide && !root.demo : Progress { height: 24px; }
             }
             if !root.wide : Control {
                 width: 36px; height: 36px; icon-only: true; mark-active: false;
-                label: "Together"; icon: @image-url("assets/group.svg");
+                label: "Together"; icon: @image-url("assets/group.svg"); active: Session.page == Page.together; tint-only: true;
                 clicked => { Session.go(Page.together); }
             }
-            if root.wide : HorizontalLayout {
+            if root.wide && !root.demo : HorizontalLayout {
                 width: root.side-width;
                 alignment: end; spacing: 2px;
                 Volume { width: root.side-width - 144px; }
                 LikeButton { width: 34px; }
-                Control { width: 34px; icon-only: true; mark-active: false; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
+                Control { width: 36px; height: 36px; icon-only: true; mark-active: false; active: Session.page == Page.together; tint-only: true; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
                 Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
                 Control { width: 34px; icon-only: true; label: "Abrir player"; icon: @image-url("assets/chev.svg"); clicked => { Session.expanded = true; } }
             }
+            if root.demo : Rectangle {
+                width: root.side-width;
+                background: transparent;
+                HorizontalLayout {
+                    y: (parent.height - 36px) / 2; width: parent.width; height: 36px;
+                    alignment: end; spacing: 2px;
+                    Volume { width: root.side-width - 144px; }
+                    LikeButton { width: 34px; }
+                    Control { width: 36px; icon-only: true; mark-active: false; active: Session.page == Page.together; tint-only: true; label: "Together"; icon: @image-url("assets/group.svg"); clicked => { Session.go(Page.together); } }
+                    Control { width: 34px; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
+                    Control { width: 34px; icon-only: true; label: "Abrir player"; icon: @image-url("assets/chev.svg"); clicked => { Session.expanded = true; } }
+                }
+            }
+        }
+        if root.wide && root.demo : Rectangle {
+            x: root.side-width + 28px; y: 0px;
+            width: max(0px, root.width - 2 * (root.side-width + 28px)); height: root.height;
+            background: transparent;
+            Transport {
+                x: 0px; y: (parent.height - self.height) / 2 - 12px;
+                width: parent.width; height: 36px;
+                full: root.width > 760px; alignment: center;
+            }
+            Progress { x: 0px; y: parent.height - 36px; width: parent.width; height: 24px; }
+        }
+        if !root.wide : MiniTrack {
+            x: 12px; y: (parent.height - self.height) / 2; width: max(40px, parent.width - 210px); height: 44px;
+            clicked => { Session.expanded = true; }
+        }
+        if !root.wide : LikeButton { x: parent.width - 188px; y: (parent.height - 36px) / 2; width: 36px; height: 36px; }
+        if !root.wide : Transport { x: parent.width - 152px; y: (parent.height - 36px) / 2; width: 108px; height: 36px; full: false; spacing: 0px; }
+        if !root.wide : Control {
+            x: parent.width - 44px; y: (parent.height - 36px) / 2; width: 36px; height: 36px;
+            icon-only: true; mark-active: false; label: "Together"; icon: @image-url("assets/group.svg");
+            active: Session.page == Page.together; tint-only: true;
+            clicked => { Session.go(Page.together); }
         }
         if !root.wide : Rectangle {
-            x: 22px; y: parent.height - 4px; width: parent.width - 44px; height: 2px;
+            x: 22px; y: parent.height - 4px; width: parent.width - 44px; height: 3px; border-radius: 2px;
             background: Theme.text.with-alpha(0.16);
             Rectangle {
                 x: 0; width: parent.width * Session.progress; height: parent.height;
                 border-radius: 1px;
-                background: @linear-gradient(90deg, Theme.accent, Theme.text.with-alpha(0.88));
+                background: @linear-gradient(90deg, Theme.sidebar-accent, Theme.text.with-alpha(0.88));
             }
         }
     }
@@ -237,8 +282,8 @@ component ToolIsland inherits VerticalLayout {
     spacing: 8px;
     Glass {
         height: 58px;
-        border-color: Theme.line.with-alpha(0.65);
-        drop-shadow-blur: 24px; drop-shadow-offset-y: 10px; drop-shadow-color: #00000038;
+        border-color: root.wide ? Theme.frost-border : Theme.line.with-alpha(0.65);
+        drop-shadow-blur: root.wide ? 0px : 24px; drop-shadow-offset-y: root.wide ? 0px : 10px; drop-shadow-color: #00000038;
         HorizontalLayout {
             padding: 3px;
             Control { horizontal-stretch: 1; icon-only: true; label: "Fila"; icon: @image-url("assets/queue.svg"); clicked => { Session.sheet = Sheet.queue; } }
@@ -251,8 +296,8 @@ component ToolIsland inherits VerticalLayout {
         alignment: center;
         Glass {
             width: root.wide ? 153px : 72px; height: 36px;
-            border-color: Theme.line.with-alpha(0.65);
-            drop-shadow-blur: 16px; drop-shadow-offset-y: 7px; drop-shadow-color: #00000038;
+            border-color: root.wide ? Theme.frost-border : Theme.line.with-alpha(0.65);
+            drop-shadow-blur: root.wide ? 0px : 16px; drop-shadow-offset-y: root.wide ? 0px : 7px; drop-shadow-color: #00000038;
             Control { icon-only: !root.wide; label: "Este aparelho"; icon: @image-url("assets/device.svg"); clicked => { Session.sheet = Sheet.output; } }
         }
     }
@@ -263,7 +308,7 @@ export component Player inherits Rectangle {
     in property <length> safe-top;
     in property <length> safe-bottom;
     private property <length> art-side: min(self.width * (root.wide ? 0.4 : 0.8), min(self.height * (root.wide ? 0.57 : 0.34), root.wide ? 800px : max(100px, self.height - root.safe-top - root.safe-bottom - 470px)));
-    background: root.wide ? @radial-gradient(circle, Session.track.art.mix(Theme.player, Theme.dark ? 0.42 : 0.23), Session.track.art.mix(Theme.player, 0.10)) : Theme.player;
+    background: root.wide ? @radial-gradient(circle, Theme.sidebar-accent.mix(Theme.bg, Theme.dark ? 0.12 : 0.08), Theme.bg) : Theme.player;
     if root.wide : Rectangle {
         y: 8px; width: 56px; height: 5px; border-radius: 3px; background: Theme.text.with-alpha(0.3);
     }
@@ -281,7 +326,7 @@ export component Player inherits Rectangle {
         x: root.wide ? root.width * 0.062 : (root.width - self.width) / 2;
         y: root.wide ? (root.height - self.height) / 2 : root.safe-top + 66px;
         width: root.art-side; height: self.width;
-        background: Theme.player; drop-shadow-blur: 34px; drop-shadow-offset-y: 18px; drop-shadow-color: #0000004a;
+        background: Theme.player; drop-shadow-blur: root.wide ? 0px : 34px; drop-shadow-offset-y: root.wide ? 0px : 18px; drop-shadow-color: #0000004a;
         border-radius: 14px;
     }
     PlayerControls {
@@ -311,7 +356,7 @@ export component PlayerSheet inherits SheetTransition {
         y: parent.height - self.height - 10px + min(72px, self.height) * (1 - root.reveal);
         width: min(560px, parent.width - 20px); height: min(parent.height * 0.75, root.kind == Sheet.queue || root.kind == Sheet.playlist || root.kind == Sheet.playlist-add || root.kind == Sheet.command ? 488px : 330px);
         reflection: Theme.motion-enabled ? 4 * root.reveal * (1 - root.reveal) : 0;
-        background: Theme.player;
+        background: Theme.desktop ? Theme.frost-surface : Theme.player;
         TouchArea { }
         VerticalLayout {
             padding: 15px; spacing: 8px;
@@ -453,13 +498,13 @@ export component ProfileMenu inherits SheetTransition {
         x: parent.width - self.width - root.safe-right - 12px;
         y: root.safe-top + 68px - 8px * (1 - root.reveal);
         width: min(276px, parent.width - root.safe-right - 24px); height: 116px;
-        background: Theme.dark ? #242321f0 : #f8f7f2f0;
-        border-radius: 16px;
+        background: Theme.desktop ? Theme.frost-surface : (Theme.dark ? #242321f0 : #f8f7f2f0);
+        border-radius: Theme.desktop ? Theme.frost-radius : 16px;
         border-width: 1px;
-        border-color: Theme.text.with-alpha(Theme.dark ? 0.13 : 0.1);
-        backdrop-blur: 24px;
-        drop-shadow-blur: 22px;
-        drop-shadow-offset-y: 8px;
+        border-color: Theme.desktop ? Theme.frost-border : Theme.text.with-alpha(Theme.dark ? 0.13 : 0.1);
+        backdrop-blur: Theme.desktop ? Theme.frost-blur : 24px;
+        drop-shadow-blur: Theme.desktop ? 0px : 22px;
+        drop-shadow-offset-y: Theme.desktop ? 0px : 8px;
         drop-shadow-color: #00000055;
         TouchArea { }
         VerticalLayout {

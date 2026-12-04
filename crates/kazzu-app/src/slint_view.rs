@@ -253,8 +253,13 @@ impl View for SlintView {
         // v4: o fundo é liso; a única arte "viva" é a da faixa atual (mini-player e player). Nada a fazer.
     }
 
-    fn set_accent(&self, _accent: &Accent, _dynamic: bool) {
-        // v4: acento fixo (Brasa). A cor da capa não pinta a interface.
+    fn set_accent(&self, accent: &Accent, _dynamic: bool) {
+        self.with(|w| {
+            let theme = w.global::<ui::Theme>();
+            theme.set_cover_accent_dark(color(accent.dark.accent));
+            theme.set_cover_accent_light(color(accent.light.accent));
+            theme.set_cover_accent_available(true);
+        });
     }
 
     fn set_home(&self, home: &HomeVm) {

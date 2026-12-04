@@ -5,7 +5,7 @@ export { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflecti
 
 export component Label inherits Text {
     color: Theme.text;
-    font-size: 14px;
+    font-size: Theme.desktop ? Theme.frost-body-size : 14px;
     vertical-alignment: center;
     overflow: elide;
 }
@@ -33,20 +33,20 @@ export component Glass inherits Rectangle {
         background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), transparent 55%);
         opacity: root.reflection;
     }
-    border-radius: Theme.radius-card;
+    border-radius: Theme.desktop ? Theme.frost-radius : Theme.radius-card;
     border-width: 1px;
-    border-color: Theme.text.with-alpha(Theme.dark ? 0.30 : 0.38);
-    background: @linear-gradient(155deg, Theme.text.with-alpha(0.19), Theme.glass, Theme.accent.with-alpha(0.08));
-    backdrop-blur: 12px;
-    drop-shadow-blur: 16px;
-    drop-shadow-offset-y: 6px;
+    border-color: Theme.desktop ? Theme.frost-border : Theme.text.with-alpha(Theme.dark ? 0.30 : 0.38);
+    background: Theme.desktop ? Theme.frost-surface : @linear-gradient(155deg, Theme.text.with-alpha(0.19), Theme.glass, Theme.accent.with-alpha(0.08));
+    backdrop-blur: Theme.desktop ? Theme.frost-blur : 12px;
+    drop-shadow-blur: Theme.desktop ? 0px : 16px;
+    drop-shadow-offset-y: Theme.desktop ? 0px : 6px;
     drop-shadow-color: #00000038;
     Rectangle {
         x: 1px; y: 1px;
         width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
         border-radius: max(0px, parent.border-radius - 1px);
         border-width: 1px;
-        border-color: Theme.text.with-alpha(Theme.dark ? 0.12 : 0.20);
+        border-color: Theme.desktop ? transparent : Theme.text.with-alpha(Theme.dark ? 0.12 : 0.20);
         background: transparent;
     }
     GlassReflection {
@@ -56,7 +56,24 @@ export component Glass inherits Rectangle {
     }
 }
 
+// Superfície compartilhada pela navegação e pelo mini player.
+export component FrostSurface inherits Rectangle {
+    border-radius: Theme.frost-radius;
+    border-width: 1px;
+    border-color: Theme.frost-border;
+    background: Theme.frost-surface;
+    backdrop-blur: Theme.frost-blur;
+    animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+    Rectangle {
+        x: 1px; y: 1px; width: max(0px, parent.width - 2px); height: max(0px, parent.height - 2px);
+        border-radius: max(0px, parent.border-radius - 1px);
+        background: @linear-gradient(145deg, Theme.sidebar-accent.with-alpha(Theme.dark ? 0.15 : 0.08) 0%, #ffffff08 22%, transparent 55%, Theme.sidebar-accent.with-alpha(0.10) 100%);
+        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+    }
+}
+
 export component Control inherits HoverLift {
+    enabled: Theme.desktop ? true : Theme.motion-enabled;
     in property <string> label;
     in property <image> icon;
     in property <bool> active;
@@ -68,7 +85,7 @@ export component Control inherits HoverLift {
     in property <bool> strong-surface;
     in property <bool> accent-rail;
     in property <bool> leading;
-    in property <length> glyph-size: 20px;
+    in property <length> glyph-size: Theme.desktop ? Theme.frost-icon-size : 20px;
     in property <bool> icon-only;
     in property <string> tooltip: root.icon-only ? root.label : "";
     in property <bool> circle;
@@ -81,7 +98,7 @@ export component Control inherits HoverLift {
     min-height: 36px;
     min-width: root.icon-only ? 36px : line.preferred-width + 24px;
     border-radius: root.circle ? self.height / 2 : min(self.height / 2, 10px);
-    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? root.circle-active-fill : Theme.accent-container) : root.light-icons && (tap.has-hover || keyboard.has-focus) ? #2a2a2a : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? Theme.card-hover : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
+    background: root.filled ? Theme.accent : root.active && root.mark-active && !root.tint-only ? (root.circle ? root.circle-active-fill : (Theme.desktop ? Theme.frost-selected : Theme.accent-container)) : root.light-icons && (tap.has-hover || keyboard.has-focus) ? #2a2a2a : root.strong-surface ? Theme.card : (tap.has-hover || keyboard.has-focus ? (Theme.desktop ? Theme.frost-hover : Theme.card-hover) : root.surface ? Theme.glass : root.subtle ? Theme.text.with-alpha(0.08) : transparent);
     border-width: root.strong-surface || root.surface ? 1px : 0px;
     border-color: root.strong-surface ? (root.filled ? Theme.text.with-alpha(Theme.dark ? 0.72 : 0.55) : Theme.line.with-alpha(Theme.dark ? 0.62 : 0.5)) : root.surface ? Theme.text.with-alpha(Theme.dark ? 0.18 : 0.28) : transparent;
     backdrop-blur: root.surface ? 5px : 0px;
@@ -219,8 +236,8 @@ export component EntryRow inherits StaggerReveal {
     callback clicked();
     height: 56px;
     border-radius: 10px;
-    backdrop-blur: root.flat ? 0px : 5px;
-    drop-shadow-blur: tap.has-hover && Theme.motion-enabled ? 12px : 0px;
+    backdrop-blur: root.flat || Theme.desktop ? 0px : 5px;
+    drop-shadow-blur: !Theme.desktop && tap.has-hover && Theme.motion-enabled ? 12px : 0px;
     drop-shadow-offset-y: tap.has-hover && Theme.motion-enabled ? 4px : 0px;
     drop-shadow-color: #00000045;
     transform-scale: tap.has-hover && Theme.motion-enabled ? 1.012 : 1;
@@ -234,9 +251,9 @@ export component EntryRow inherits StaggerReveal {
     animate transform-scale, drop-shadow-blur, drop-shadow-offset-y {
         duration: Theme.motion-medium; easing: MotionCurve.spring;
     }
-    background: tap.has-hover ? Theme.card-hover : Theme.glass;
+    background: Theme.desktop ? (tap.has-hover ? Theme.frost-hover : Theme.frost-layer) : (tap.has-hover ? Theme.card-hover : Theme.glass);
     animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
-    border-width: root.flat ? 0px : 1px; border-color: Theme.line.with-alpha(0.18);
+    border-width: root.flat ? 0px : 1px; border-color: Theme.desktop ? Theme.frost-border : Theme.line.with-alpha(0.18);
     accessible-role: button;
     accessible-label: root.title;
     accessible-action-default => { root.clicked(); }
@@ -259,6 +276,8 @@ export component EntryRow inherits StaggerReveal {
 export component SliderBar inherits Rectangle {
     in property <float> value;
     in property <string> label;
+    in property <length> track-thickness: 4px;
+    in property <color> track-accent: Theme.accent;
     callback moved(float);
     min-height: 24px;
     accessible-role: slider;
@@ -268,9 +287,9 @@ export component SliderBar inherits Rectangle {
     accessible-action-decrement => { root.moved(max(0, root.value - 0.05)); }
     Rectangle {
         x: 6px; y: (root.height - self.height) / 2; width: root.width - 12px;
-        height: slider-touch.pressed || slider-touch.has-hover ? 6px : 4px; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
+        height: slider-touch.pressed || slider-touch.has-hover ? max(6px, root.track-thickness) : root.track-thickness; border-radius: self.height / 2; background: Theme.text.with-alpha(0.25);
         animate height { duration: Theme.motion-fast; easing: MotionCurve.response; }
-        Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: Theme.accent; }
+        Rectangle { x: 0; width: parent.width * clamp(root.value, 0, 1); height: parent.height; border-radius: 2px; background: root.track-accent; }
     }
     Rectangle {
         x: 6px + clamp(root.value, 0, 1) * (root.width - 12px) - self.width / 2;

@@ -52,9 +52,9 @@ export component HoverLift inherits Rectangle {
     
     private property <bool> pressed;
     
-    transform-scale: root.enabled && root.pressed ? 0.98 : root.enabled && tap.has-hover ? root.scale-factor : 1;
-    drop-shadow-blur: root.enabled && tap.has-hover ? root.shadow-blur : 0;
-    drop-shadow-offset-y: root.enabled && tap.has-hover ? root.shadow-offset : 0;
+    transform-scale: root.enabled && Theme.motion-enabled && root.pressed ? 0.98 : root.enabled && Theme.motion-enabled && tap.has-hover ? root.scale-factor : 1;
+    drop-shadow-blur: root.enabled && Theme.motion-enabled && tap.has-hover ? root.shadow-blur : 0;
+    drop-shadow-offset-y: root.enabled && Theme.motion-enabled && tap.has-hover ? root.shadow-offset : 0;
     drop-shadow-color: root.shadow-color;
     
     animate transform-scale {
@@ -360,13 +360,13 @@ export component ContextMenu inherits Rectangle {
     }
     
     width: min(root.menu-max-width, content.preferred-width);
-    background: Theme.card;
-    border-radius: 12px;
+    background: Theme.desktop ? Theme.frost-surface : Theme.card;
+    border-radius: Theme.desktop ? Theme.frost-radius : 12px;
     border-width: 1px;
-    border-color: Theme.line.with-alpha(0.25);
-    backdrop-blur: 16px;
-    drop-shadow-blur: 20px;
-    drop-shadow-offset-y: 8px;
+    border-color: Theme.desktop ? Theme.frost-border : Theme.line.with-alpha(0.25);
+    backdrop-blur: Theme.desktop ? Theme.frost-blur : 16px;
+    drop-shadow-blur: Theme.desktop ? 0px : 20px;
+    drop-shadow-offset-y: Theme.desktop ? 0px : 8px;
     drop-shadow-color: #00000055;
     
     content := VerticalLayout {

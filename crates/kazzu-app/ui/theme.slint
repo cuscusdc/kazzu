@@ -8,6 +8,22 @@ export global MotionCurve {
 }
 
 export global Theme {
+    // Material Immersive Frost: sidebar é a referência das superfícies desktop.
+    in-out property <bool> desktop: false;
+    out property <length> frost-radius: 24px;
+    out property <length> frost-icon-size: 22px;
+    out property <length> frost-body-size: 14px;
+    out property <length> frost-blur: root.blur-supported && !root.reduce-transparency ? 16px : 0px;
+    out property <color> frost-border: root.text.with-alpha(0.12);
+    out property <color> frost-surface: root.reduce-transparency || !root.blur-supported ? root.card : root.card.with-alpha(root.dark ? 0.78 : 0.88);
+    out property <color> frost-layer: root.reduce-transparency || !root.blur-supported ? root.card : root.card.with-alpha(root.dark ? 0.48 : 0.64);
+    out property <color> frost-hover: root.text.with-alpha(0.08);
+    out property <color> frost-selected: root.sidebar-accent.with-alpha(root.dark ? 0.18 : 0.14);
+    out property <duration> frost-transition: root.motion-enabled ? 600ms : 0ms;
+    in-out property <bool> cover-accent-available: false;
+    in-out property <color> cover-accent-dark: #ffa154;
+    in-out property <color> cover-accent-light: #ab4b01;
+    out property <color> sidebar-accent: root.cover-accent-available ? (root.dark ? root.cover-accent-dark : root.cover-accent-light) : root.accent;
     in-out property <float> glass-opacity: 0.38;
     in-out property <int> track-index;
     in-out property <bool> dark: true;

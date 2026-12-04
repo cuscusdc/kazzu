@@ -101,6 +101,7 @@ impl MobileAppearance {
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Config {
+    pub sidebar_expanded: bool,
     pub glass_style: i32,
     pub color_palette: i32,
     pub artwork_background: bool,
@@ -127,6 +128,7 @@ pub struct Config {
 impl Default for Config {
     fn default() -> Self {
         Self {
+            sidebar_expanded: false,
             glass_style: 1,
             color_palette: 0,
             artwork_background: true,
@@ -237,7 +239,7 @@ mod tests {
     fn roundtrip_and_partial_files() {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub/config.toml");
-        let mut cfg = Config { theme: ThemePref::Light, color_palette: 4, reduce_motion: Some(true), ..Config::default() };
+        let mut cfg = Config { sidebar_expanded: true, theme: ThemePref::Light, color_palette: 4, reduce_motion: Some(true), ..Config::default() };
         cfg.push_recent_search("aurora");
         cfg.save(&path).unwrap();
         assert_eq!(Config::load(&path).unwrap(), cfg);
@@ -246,6 +248,7 @@ mod tests {
         std::fs::write(&path, "theme = \"dark\"\n").unwrap();
         let loaded = Config::load(&path).unwrap();
         assert_eq!(loaded.theme, ThemePref::Dark);
+        assert!(!loaded.sidebar_expanded);
         assert_eq!(loaded.volume, 1.0);
     }
 

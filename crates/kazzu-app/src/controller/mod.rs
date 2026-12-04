@@ -2197,6 +2197,11 @@ impl<V: View> Controller<V> {
     }
 
     /// Pede a gravação da configuração ao worker (nenhum I/O na thread de UI).
+    pub fn set_sidebar_expanded(&mut self, expanded: bool) {
+        self.cfg.sidebar_expanded = expanded;
+        self.save_config();
+    }
+
     fn save_config(&mut self) {
         self.cfg_dirty = false;
         if let Some(path) = &self.cfg_path {

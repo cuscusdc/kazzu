@@ -108,9 +108,9 @@ component PlaylistGrid inherits Rectangle {
         if root.wide && !root.compact : TouchArea { clicked => { Session.open-playlist(parent.entry.title); } }
         if !root.wide || root.compact : Rectangle {
             border-radius: Theme.radius-tile; clip: true;
-            backdrop-blur: 5px;
-            background: @linear-gradient(145deg, Theme.text.with-alpha(0.10), Theme.card.with-alpha(0.62));
-            border-width: 1px; border-color: Theme.line.with-alpha(0.20);
+            backdrop-blur: root.wide ? 0px : 5px;
+            background: root.wide ? Theme.frost-layer : @linear-gradient(145deg, Theme.text.with-alpha(0.10), Theme.card.with-alpha(0.62));
+            border-width: 1px; border-color: root.wide ? Theme.frost-border : Theme.line.with-alpha(0.20);
             Cover { x: 0px; width: self.height; tone: item.entry.tone; glyph: item.entry.glyph; border-radius: 0px; }
             Text {
                 x: parent.height + 10px; width: parent.width - self.x - 8px;

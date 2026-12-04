@@ -1,0 +1,24 @@
+import { Theme } from "theme.slint";
+import { ImmersiveFrostSidebar } from "immersive-frost-sidebar.slint";
+
+export component ImmersiveFrostPreview inherits Window {
+    private property <int> selection: 0;
+    private property <bool> sidebar-expanded: false;
+    title: "Kazzu — Immersive Frost (protótipo)";
+    preferred-width: 1100px; preferred-height: 700px;
+    background: #101019;
+    Rectangle {
+        background: @linear-gradient(135deg, #343249, #12141d 55%, #342b39);
+        Rectangle { x: 0px; y: 120px; width: 340px; height: 260px; border-radius: 130px; background: @linear-gradient(135deg, #72608a99, #37606a88); }
+        Image { x: parent.width - 420px; y: 50px; width: 360px; height: 360px; source: @image-url("assets/cover-teardrop.svg"); opacity: 0.24; }
+        sidebar := ImmersiveFrostSidebar { x: 12px; y: 12px; height: parent.height - 24px; selected: root.selection; expanded: root.sidebar-expanded; expansion-changed(value) => { root.sidebar-expanded = value; } navigate(index) => { root.selection = index; } animate width { duration: Theme.motion-enabled ? (self.expanded ? 240ms : 220ms) : 0ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); } }
+        Rectangle {
+            x: sidebar.x + sidebar.width + 24px; y: 60px;
+            width: max(0px, parent.width - self.x - 36px); height: parent.height - 100px;
+            background: transparent;
+            Text { text: "KAZZU / DESKTOP"; color: #c4b9d0; font-size: 12px; letter-spacing: 2px; }
+            Text { y: 38px; text: sidebar.selected == 0 ? "Início" : sidebar.selected == 1 ? "Explorar" : sidebar.selected == 2 ? "Biblioteca" : sidebar.selected == 3 ? "Playlists" : "Perfil e configurações"; color: #faf7ff; font-size: 36px; font-weight: 700; }
+            Text { y: 100px; width: parent.width; text: "Sua música, seu espaço."; color: #d5cdda; font-size: 16px; }
+        }
+    }
+}

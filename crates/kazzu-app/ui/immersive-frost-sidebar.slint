@@ -1,0 +1,122 @@
+import { Theme } from "theme.slint";
+
+component FrostItem inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <angle> icon-rotation: 0deg;
+    in property <bool> selected;
+    in property <bool> expanded;
+    in property <color> accent: Theme.accent;
+    callback activated();
+    callback hover-changed(bool);
+    private property <bool> hovered: tap.has-hover;
+    changed hovered => { root.hover-changed(root.hovered); }
+    background: transparent;
+    height: 44px;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.activated(); }
+    Rectangle {
+        x: 2px; y: 10px; width: 3px; height: 24px; border-radius: 2px;
+        background: root.accent;
+        opacity: root.selected ? 1 : 0;
+        drop-shadow-blur: 16px; drop-shadow-color: root.accent.with-alpha(0.85);
+        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+        animate drop-shadow-color { duration: Theme.motion-enabled ? 600ms : 0ms; }
+    }
+    Image {
+        x: 21px; y: 11px; width: Theme.frost-icon-size; height: Theme.frost-icon-size;
+        source: root.icon; transform-rotation: root.icon-rotation;
+        colorize: root.selected ? root.accent : Theme.text;
+        animate colorize { duration: Theme.motion-enabled ? 300ms : 0ms; }
+    }
+    Text {
+        x: 64px; y: 0px; width: max(0px, parent.width - 76px); height: parent.height;
+        text: root.label; font-size: Theme.frost-body-size; font-weight: root.selected ? 700 : 500;
+        color: root.selected ? Theme.text : Theme.text-2; vertical-alignment: center;
+        opacity: root.expanded ? max(0, min(1, (root.width - 104px) / 80px)) : 0;
+    }
+    Rectangle {
+        x: 12px; y: 4px; width: 40px; height: 36px; border-radius: 18px;
+        background: keyboard.has-focus ? Theme.text.with-alpha(0.16) : tap.pressed ? root.accent.with-alpha(0.20) : tap.has-hover ? Theme.text.with-alpha(0.08) : transparent;
+        animate background { duration: Theme.motion-enabled ? 160ms : 0ms; }
+    }
+    tap := TouchArea { clicked => { keyboard.focus(); root.activated(); } }
+    keyboard := FocusScope {
+        focus-on-click: false;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.activated(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component ImmersiveFrostSidebar inherits Rectangle {
+    in property <bool> blur-supported: true;
+    in property <color> accent: Theme.accent;
+    callback expansion-changed(bool);
+    in property <bool> expanded: false;
+    in property <int> selected: 0;
+    callback navigate(int);
+    private property <string> tooltip-label: "";
+    private property <length> tooltip-y: 0px;
+    width: root.expanded ? 240px : 64px;
+    background: transparent;
+    clip: false;
+    Rectangle {
+        width: root.width; height: root.height; clip: true;
+    Rectangle {
+        width: parent.width; height: parent.height; border-radius: Theme.frost-radius;
+        background: !root.blur-supported ? Theme.card : Theme.frost-surface;
+        border-width: 1px; border-color: Theme.frost-border;
+        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+        backdrop-blur: root.blur-supported ? Theme.frost-blur : 0px;
+    }
+    // Reflexos amplos e suaves, limitados ao contorno arredondado do vidro.
+    Rectangle {
+        x: 1px; y: 1px; width: max(0px, parent.width - 2px); height: parent.height - 2px;
+        border-radius: 23px;
+        background: @linear-gradient(145deg, root.accent.with-alpha(Theme.dark ? 0.15 : 0.08) 0%, #ffffff08 22%, transparent 55%, root.accent.with-alpha(0.10) 100%);
+        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+    }
+    Rectangle {
+        // A marca e o nome formam um único conjunto centralizado à medida que a barra abre.
+        property <float> reveal: max(0, min(1, (root.width - 64px) / 176px));
+        width: 24px + 100px * self.reveal; height: 32px;
+        x: (parent.width - self.width) / 2; y: 20px;
+        background: transparent;
+        Image {
+            x: 0px; y: 4px; width: 24px; height: 24px;
+            source: @image-url("assets/mark.svg"); colorize: root.accent;
+        }
+        Image {
+            x: 32px; y: 1px; width: 92px; height: 30px;
+            source: @image-url("assets/word.svg"); colorize: Theme.text;
+            opacity: max(0, min(1, (root.width - 130px) / 65px));
+        }
+    }
+    FrostItem {
+        x: 0px; y: 58px; width: parent.width;
+        label: root.expanded ? "Recolher menu" : "Expandir menu";
+        icon: @image-url("assets/chev.svg");
+        accent: root.accent; expanded: false; icon-rotation: root.expanded ? 180deg : 0deg;
+        activated => { root.expansion-changed(!root.expanded); }
+        hover-changed(over) => { if over { root.tooltip-label = self.label; root.tooltip-y = 58px; } else if root.tooltip-label == self.label { root.tooltip-label = ""; } }
+    }
+    VerticalLayout {
+        x: 0px; y: max(110px, (parent.height - 176px) / 2); width: parent.width; height: 176px;
+        FrostItem { accent: root.accent; label: "Início"; icon: @image-url("assets/home.svg"); selected: root.selected == 0; expanded: root.expanded; activated => { root.navigate(0); } hover-changed(over) => { if over { root.tooltip-label = "Início"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 0px; } else if root.tooltip-label == "Início" { root.tooltip-label = ""; } } }
+        FrostItem { accent: root.accent; label: "Explorar"; icon: @image-url("assets/compass.svg"); selected: root.selected == 1; expanded: root.expanded; activated => { root.navigate(1); } hover-changed(over) => { if over { root.tooltip-label = "Explorar"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 44px; } else if root.tooltip-label == "Explorar" { root.tooltip-label = ""; } } }
+        FrostItem { accent: root.accent; label: "Biblioteca"; icon: @image-url("assets/library.svg"); selected: root.selected == 2; expanded: root.expanded; activated => { root.navigate(2); } hover-changed(over) => { if over { root.tooltip-label = "Biblioteca"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 88px; } else if root.tooltip-label == "Biblioteca" { root.tooltip-label = ""; } } }
+        FrostItem { accent: root.accent; label: "Playlists"; icon: @image-url("assets/queue.svg"); selected: root.selected == 3; expanded: root.expanded; activated => { root.navigate(3); } hover-changed(over) => { if over { root.tooltip-label = "Playlists"; root.tooltip-y = max(110px, (root.height - 176px) / 2) + 132px; } else if root.tooltip-label == "Playlists" { root.tooltip-label = ""; } } }
+    }
+    FrostItem { accent: root.accent; x: 0; y: max(0px, parent.height - 64px); width: parent.width; label: "Perfil e configurações"; icon: @image-url("assets/user.svg"); selected: root.selected == 4; expanded: root.expanded; activated => { root.navigate(4); } hover-changed(over) => { if over { root.tooltip-label = "Perfil e configurações"; root.tooltip-y = max(0px, root.height - 64px); } else if root.tooltip-label == "Perfil e configurações" { root.tooltip-label = ""; } } }
+    }
+    if !root.expanded && !root.tooltip-label.is-empty : Rectangle {
+        x: root.width + 10px; y: root.tooltip-y + 8px;
+        width: tooltip-text.preferred-width + 16px; height: 28px;
+        border-radius: 8px; background: Theme.card;
+        border-width: 1px; border-color: Theme.line.with-alpha(0.3);
+        tooltip-text := Text { x: 8px; width: parent.width - 16px; height: parent.height; text: root.tooltip-label; color: Theme.text; font-size: 12px; vertical-alignment: center; }
+    }
+}

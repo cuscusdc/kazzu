@@ -152,6 +152,7 @@ impl App {
         if !opts.software_renderer {
             watch_frames(&window, sink.clone());
         }
+        window.set_sidebar_expanded(cfg.sidebar_expanded);
         window.global::<ui::AppState>().set_glass_style(cfg.glass_style);
         window.global::<ui::AppState>().set_color_palette(cfg.color_palette);
         window.global::<ui::AppState>().set_artwork_background(cfg.artwork_background);
@@ -285,6 +286,7 @@ fn tab_of(t: ui::Tab) -> NavTab {
 /// Liga os callbacks de `AppState` ao controller.
 fn wire(window: &ui::AppWindow, ctrl: &Rc<RefCell<Controller<SlintView>>>) {
     let s = window.global::<ui::AppState>();
+    window.on_sidebar_expansion_changed(cb!(ctrl, |c, expanded| c.set_sidebar_expanded(expanded)));
     let weak = window.as_weak();
 
     // navegação (estado de tela vive no Slint; o controller só precisa saber a aba e se há detalhe)

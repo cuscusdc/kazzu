@@ -2,12 +2,12 @@ import { Theme, MotionCurve } from "theme.slint";
 import { MotionTokens } from "motion.slint";
 import { Session, Page, Sheet } from "state.slint";
 import { Catalog } from "catalog.slint";
-import { Control, Glass, Label, EntryRow, SearchField, IconMorph } from "components.slint";
+import { Control, Glass, FrostSurface, Label, EntryRow, SearchField, IconMorph } from "components.slint";
 import { Home, Explore, Library, Search, PlaylistPage } from "browse.slint";
 import { MiniPlayer, Player, PlayerSheet, ProfileMenu } from "player.slint";
 import { Together, Replay, ReplayStory, Settings } from "pages.slint";
 import { ScrollView, Palette } from "std-widgets.slint";
-import { Sidebar, SidebarFrame } from "sidebar.slint";
+import { ImmersiveFrostSidebar } from "immersive-frost-sidebar.slint";
 import { AppState, Tab, RepeatMode, SearchState, ThemeMode, DetailKind, LoadState, Track, Album, Highlight, Artist, Playlist, Collection, FolderChoice, ProviderRow, LyricsState, LyricsLine, OptionalServices, OutputDevice } from "theme/app-contract.slint";
 
 export { Session, Page, Sheet, Theme }
@@ -73,6 +73,7 @@ export component AppWindow inherits Window {
         if self.preview == "collapsed" { Session.collapsed = true; }
     }
     private property <bool> wide: self.width >= Theme.wide-breakpoint;
+    changed wide => { Theme.desktop = root.wide; }
     private property <Sheet> visible-sheet: Sheet.none;
     private property <bool> sheet-open: Session.sheet != Sheet.none && Session.sheet != Sheet.profile;
     private property <Sheet> requested-sheet: Session.sheet;
@@ -90,10 +91,10 @@ export component AppWindow inherits Window {
     animate profile-reveal { duration: Theme.motion-medium; easing: MotionCurve.enter; }
     animate player-reveal { duration: Theme.motion-slow; easing: Session.expanded ? MotionCurve.enter : MotionCurve.response; }
     animate message-reveal { duration: Theme.motion-medium; easing: MotionCurve.response; }
-    private property <float> collapse: !self.wide ? 0 : (Session.collapsed || root.preview-collapsed) ? 1 : 0;
-    animate collapse { duration: root.preview-collapsed ? 0ms : MotionTokens.collapse; easing: MotionCurve.enter; }
-    private property <length> rail: !self.wide ? 0px : Theme.rail-w - (Theme.rail-w - 64px) * root.collapse;
-    animate rail { duration: root.preview-collapsed ? 0ms : MotionTokens.collapse; easing: MotionCurve.enter; }
+    in-out property <bool> sidebar-expanded: false;
+    callback sidebar-expansion-changed(bool);
+    private property <length> rail: root.wide ? (root.sidebar-expanded ? 264px : 88px) : 0px;
+    animate rail { duration: Theme.motion-enabled ? (root.sidebar-expanded ? 240ms : 220ms) : 0ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
     private property <length> top: self.safe-area-insets.top;
     private property <length> bottom: self.safe-area-insets.bottom;
     private property <length> left: self.safe-area-insets.left;
@@ -117,7 +118,7 @@ export component AppWindow inherits Window {
         Theme.amoled = root.theme-mode == 2;
         Theme.dark = root.theme-mode == 1 || root.theme-mode == 2 || (root.theme-mode == 3 && root.system-dark);
     }
-    init => { root.apply-theme(); keys.focus(); if root.sheet-open { root.visible-sheet = root.requested-sheet; } }
+    init => { Theme.desktop = root.wide; root.apply-theme(); keys.focus(); if root.sheet-open { root.visible-sheet = root.requested-sheet; } }
     Timer {
         running: Session.playing || Session.sleep-seconds > 0;
         interval: 1s;
@@ -178,21 +179,22 @@ export component AppWindow inherits Window {
                 opacity: root.wide ? 0.085 : 0.12;
             }
         }
-        if root.wide && root.collapse > 0.001 : SidebarFrame {
-            x: root.left; y: root.top;
-            width: max(0px, parent.width - root.left - root.right);
-            height: max(0px, parent.height - root.top - root.bottom);
-            collapse: root.collapse;
-            z: -101;
-        }
-        if root.wide : Sidebar {
-            x: root.left; y: root.top;
-            width: root.rail;
-            height: max(0px, parent.height - root.top - root.bottom);
-            collapse: root.collapse;
-            rail: root.rail;
-            show-explore: Session.show-explore;
-            page: Session.page;
+        if root.wide : ImmersiveFrostSidebar {
+            z: 1;
+            x: root.left + 12px; y: root.top + 12px;
+            width: root.rail - 24px;
+            height: max(0px, parent.height - root.top - root.bottom - 24px);
+            accent: Theme.sidebar-accent;
+            expanded: root.sidebar-expanded;
+            selected: Session.page == Page.home ? 0 : Session.page == Page.explore ? 1 : Session.page == Page.library ? (Session.library-filter == 1 ? 3 : 2) : Session.page == Page.playlist ? 3 : Session.page == Page.settings || Session.sheet == Sheet.profile ? 4 : -1;
+            expansion-changed(expanded) => { root.sidebar-expanded = expanded; root.sidebar-expansion-changed(expanded); }
+            navigate(index) => {
+                if index == 0 { Session.go(Page.home); AppState.navigate(Tab.home); }
+                if index == 1 { Session.go(Page.explore); AppState.navigate(Tab.explore); }
+                if index == 2 { Session.library-filter = 0; Session.go(Page.library); AppState.navigate(Tab.library); }
+                if index == 3 { Session.library-filter = 1; Session.go(Page.library); AppState.navigate(Tab.library); }
+                if index == 4 { Session.go(Page.settings); AppState.navigate(Tab.settings); }
+            }
         }
         Rectangle {
             x: root.left + root.rail + (root.wide ? 40px : Theme.pad); y: root.top + 20px;
@@ -261,33 +263,37 @@ export component AppWindow inherits Window {
             y: parent.height - root.bottom - self.height - (root.wide ? 24px : 76px);
             width: root.wide ? min(1220px, parent.width - root.left - root.rail - root.right - 80px) : parent.width - root.left - root.rail - root.right - 24px;
             wide: root.wide;
+            demo: root.preview-desktop;
         }
         if !root.wide : HorizontalLayout {
             x: root.left + 12px; y: parent.height - root.bottom - self.height - 12px;
             width: parent.width - root.left - root.right - 24px; height: 56px; spacing: 8px;
-            Glass {
+            FrostSurface {
+                width: max(0px, root.width - root.left - root.right - 88px);
                 border-radius: 24px;
                 HorizontalLayout {
                     padding: 4px; spacing: 2px;
                     for index in 3 : Rectangle {
+                        width: max(0px, (parent.width - 12px) / 3);
                         border-radius: self.height / 2;
                         animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
-                        background: Session.page == root.destinations[index].page ? Theme.accent-container : transparent;
+                        background: Session.page == root.destinations[index].page ? Theme.sidebar-accent.with-alpha(Theme.dark ? 0.18 : 0.14) : transparent;
                         accessible-role: button;
                         accessible-label: root.destinations[index].title;
                         accessible-action-default => { Session.go(root.destinations[index].page); }
-                        VerticalLayout {
-                            alignment: center; spacing: 2px;
-                            Image { height: 20px; source: root.destinations[index].icon; colorize: Theme.text; }
-                            Label { height: 14px; font-size: 10px; text: root.destinations[index].title; horizontal-alignment: center; }
+                        Image {
+                            x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                            width: 22px; height: 22px; source: root.destinations[index].icon;
+                            colorize: Session.page == root.destinations[index].page ? Theme.sidebar-accent : Theme.text;
+                            animate colorize { duration: Theme.motion-medium; }
                         }
                         TouchArea { clicked => { Session.go(root.destinations[index].page); } }
                     }
                 }
             }
-            Glass {
+            FrostSurface {
                 width: 56px; height: 56px; border-radius: 28px;
-                Control { icon-only: true; label: "Pesquisar"; icon: @image-url("assets/search.svg"); clicked => { Session.go(Page.search); } }
+                Control { icon-only: true; circle: true; tint-only: true; active: Session.page == Page.search; label: "Pesquisar"; icon: @image-url("assets/search.svg"); clicked => { Session.go(Page.search); } }
             }
         }
         if root.player-reveal > 0 : Player {
