@@ -1,0 +1,1273 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Kazzu Design System — Documentação Visual Interativa</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --ds-bg: #0a0b0e;
+    --ds-surface: #16171a;
+    --ds-card: #201f1d;
+    --ds-ink: #fdf6ec;
+    --ds-ink-2: #fdf6ecc2;
+    --ds-muted: #d1cec7;
+    --ds-accent: #ff6b00;
+    --kazzu-accent: #ff6b00;
+    --ds-accent-2: #ffa858;
+    --ds-border: #2b2d30;
+    --ds-divider: rgba(253,246,236,0.075);
+    --ds-glass: rgba(32,31,29,0.86);
+    --ds-glass-border: rgba(255,255,255,0.75);
+    --ds-radius-card: 16px;
+    --ds-radius-pill: 999px;
+    --ds-shadow: #00000050;
+    --ds-font: 'Inter', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    --ds-font-display: 'Inter Display', system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+  }
+  html, body { background: var(--ds-bg); color: var(--ds-ink); font-family: var(--ds-font); height: 100%; overflow-x: hidden; }
+  body { line-height: 1.5; }
+  a { color: var(--ds-accent-2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+
+  /* ===== LAYOUT ===== */
+  .ds-shell { display: flex; flex-direction: column; min-height: 100vh; }
+  ds-header {
+    background: linear-gradient(180deg, #161410df, #161410b8);
+    border-bottom: 1px solid var(--ds-divider);
+    padding: 16px 24px;
+    position: sticky; top: 0; z-index: 100;
+    backdrop-filter: blur(12px);
+  }
+  ds-header .brand { display: flex; align-items: center; gap: 12px; }
+  ds-header .mark { width: 24px; height: 24px; border-radius: 6px; background: var(--ds-accent); }
+  ds-header h1 { font-family: var(--ds-font-display); font-size: 28px; font-weight: 800; letter-spacing: -0.5px; }
+  ds-header p.sub { font-size: 13px; color: var(--ds-muted); margin-top: 4px; }
+
+  ds-nav { display: flex; gap: 8px; overflow-x: auto; padding: 12px 24px; border-bottom: 1px solid var(--ds-divider); background: var(--ds-surface); }
+  ds-nav button {
+    background: transparent; border: 1px solid var(--ds-divider); color: var(--ds-ink-2);
+    padding: 8px 16px; border-radius: 8px; font-size: 13px; cursor: pointer; white-space: nowrap;
+    transition: all 0.2s var(--ds-ease-response);
+  }
+  ds-nav button:hover { background: rgba(255,107,0,0.15); border-color: var(--ds-accent); color: var(--ds-ink); }
+  ds-nav button.active { background: var(--ds-accent); color: #1a0a06; border-color: var(--ds-accent); }
+
+  ds-main { flex: 1; overflow-y: auto; padding: 0; }
+
+  /* ===== SECTIONS ===== */
+  ds-section { padding: 32px 24px; max-width: 1200px; margin: 0 auto; }
+  ds-section h2 { font-family: var(--ds-font-display); font-size: 22px; font-weight: 800; margin-bottom: 8px; display: flex; align-items: center; gap: 10px; }
+  ds-section h2 .idx { width: 28px; height: 28px; border-radius: var(--ds-radius-pill); background: var(--ds-accent); color: #1a0a06; font-weight: 800; font-size: 14px; display: grid; place-items: center; flex-shrink: 0; }
+  ds-section .lead { font-size: 14px; color: var(--ds-muted); margin-bottom: 24px; }
+
+  ds-card {
+    background: var(--ds-glass);
+    border: 1px solid var(--ds-glass-border);
+    border-radius: var(--ds-radius-card);
+    backdrop-filter: blur(12px);
+    padding: 20px;
+    margin-bottom: 16px;
+    position: relative;
+    transition: transform 0.24s var(--ds-ease-spring-soft), box-shadow 0.24s var(--ds-ease-response);
+  }
+  ds-card:hover { transform: translateY(-2px); }
+  ds-card .card-head { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 14px; }
+  ds-card .card-title { font-size: 15px; font-weight: 750; color: var(--ds-ink); }
+  ds-card .card-tag { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 6px; background: rgba(255,107,0,0.15); color: var(--ds-accent-2); }
+  ds-card .card-body { font-size: 13px; color: var(--ds-ink-2); margin-bottom: 14px; line-height: 1.55; }
+
+  ds-demo {
+    display: grid; grid-template-columns: 1fr; gap: 14px;
+    background: var(--ds-surface); border: 1px solid var(--ds-divider); border-radius: var(--ds-radius-card);
+    padding: 16px; margin-top: 10px;
+  }
+  @media (min-width: 740px) { ds-demo { grid-template-columns: 1fr 1fr; } }
+
+  .demo-preview { border-radius: 12px; overflow: hidden; border: 1px solid var(--ds-divider); background: #101112; min-height: 180px; display: flex; align-items: center; justify-content: center; }
+  .demo-controls { display: flex; flex-direction: column; gap: 10px; }
+
+  .control-row { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+  .control-row label { color: var(--ds-ink-2); min-width: 110px; }
+  .control-row input[type=range] { flex: 1; accent-color: var(--ds-accent); }
+  .control-row input[type=color] { border: none; background: none; width: 32px; height: 32px; border-radius: 8px; cursor: pointer; }
+  .control-row select, .control-row input[type=text] {
+    background: #101112; border: 1px solid var(--ds-divider); color: var(--ds-ink);
+    padding: 6px 10px; border-radius: 6px; font-size: 12px;
+  }
+  .control-row button {
+    background: var(--ds-accent); color: #1a0a06; border: none; border-radius: 6px;
+    padding: 6px 14px; font-size: 12px; font-weight: 700; cursor: pointer;
+  }
+  .control-row button.secondary { background: transparent; border: 1px solid var(--ds-divider); color: var(--ds-ink-2); }
+
+  .value-badge {
+    font-family: 'Courier New', monospace; font-size: 11px; background: #101112;
+    border: 1px solid var(--ds-divider); color: var(--ds-accent-2);
+    padding: 2px 8px; border-radius: 4px; white-space: nowrap;
+  }
+
+  /* ===== TOKEN TABLE ===== */
+  .token-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .token-table th {
+    text-align: left; color: var(--ds-muted); font-weight: 600; font-size: 11px;
+    padding: 10px 12px; border-bottom: 1px solid var(--ds-divider);
+  }
+  .token-table td { padding: 10px 12px; border-bottom: 1px solid var(--ds-divider); vertical-align: top; }
+  .token-table tr:hover { background: rgba(255,107,0,0.04); }
+  .token-name { font-weight: 700; color: var(--ds-ink); font-size: 13px; }
+  .token-value { font-family: 'Courier New', monospace; color: var(--ds-accent-2); font-size: 12px; }
+  .token-slint { font-size: 11px; color: var(--ds-muted); font-family: 'Courier New', monospace; }
+  .token-status { font-size: 10px; font-weight: 700; text-transform: uppercase; padding: 1px 6px; border-radius: 4px; }
+  .status-impl { background: rgba(16,200,128,0.15); color: #68ca80; }
+  .status-decl { background: rgba(255,119,112,0.15); color: #f97770; }
+
+  /* ===== COLOR SWATCHES ===== */
+  .color-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 14px; margin-top: 10px; }
+  .color-swatch {
+    border-radius: 10px; overflow: hidden; border: 1px solid var(--ds-divider);
+    background: #101112; display: flex; flex-direction: column;
+  }
+  .color-swatch .swatch-top { height: 80px; position: relative; }
+  .color-swatch .swatch-body { padding: 12px; }
+  .color-swatch .name { font-size: 12px; font-weight: 700; color: var(--ds-ink); margin-bottom: 2px; }
+  .color-swatch .value { font-family: 'Courier New', monospace; font-size: 11px; color: var(--ds-muted); }
+  .copy-btn {
+    position: absolute; top: 8px; right: 8px; background: rgba(0,0,0,0.6);
+    border: 1px solid var(--ds-divider); color: var(--ds-ink); width: 26px; height: 26px;
+    border-radius: 6px; font-size: 11px; cursor: pointer; display: grid; place-items: center;
+  }
+  .copy-btn:hover { background: var(--ds-accent); color: #1a0a06; }
+
+  /* ===== TYPOGRAPHY SCALE ===== */
+  .type-scale { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 16px; margin-top: 10px; }
+  .type-item { padding: 16px; background: #101112; border: 1px solid var(--ds-divider); border-radius: 10px; }
+  .type-item .sample { font-weight: 800; margin-bottom: 6px; }
+  .type-item .meta { font-size: 11px; color: var(--ds-muted); font-family: 'Courier New', monospace; }
+  .type-item .weight { font-size: 10px; font-weight: 700; color: var(--ds-accent-2); margin-top: 4px; }
+
+  /* ===== RADIUS / SHAPES ===== */
+  .radius-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 14px; margin-top: 10px; }
+  .radius-item { aspect-ratio: 1; border-radius: var(--r); border: 2px solid var(--ds-accent); background: rgba(255,107,0,0.1); display: flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; color: var(--ds-accent-2); }
+  .radius-label { font-size: 12px; color: var(ds-ink); margin-top: 6px; font-family: 'Courier New', monospace; }
+
+  /* ===== SHADOWS ===== */
+  .shadow-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 10px; }
+  .shadow-item { height: 120px; border-radius: 12px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 24px; position: relative; }
+  .shadow-item .cast { width: 80px; height: 80px; border-radius: 50%; background: var(--ds-accent); }
+  .shadow-label { position: absolute; bottom: 8px; font-size: 11px; color: var(--ds-muted); font-family: 'Courier New', monospace; }
+
+  /* ===== ICONS ===== */
+  .icon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 16px; margin-top: 10px; }
+  .icon-item { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 14px; background: #101112; border: 1px solid var(--ds-divider); border-radius: 10px; }
+  .icon-item img { width: 32px; height: 32px; filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3)); }
+  .icon-name { font-size: 11px; color: var(--ds-ink-2); font-family: 'Courier New', monospace; text-align: center; }
+
+  /* ===== COMPONENTS LIST ===== */
+  .comp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
+  .comp-item { background: #101112; border: 1px solid var(--ds-divider); border-radius: 8px; padding: 12px; font-size: 12px; }
+  .comp-item .comp-name { font-weight: 700; color: var(--ds-ink); margin-bottom: 4px; }
+  .comp-item .comp-file { font-size: 10px; color: var(--ds-muted); font-family: 'Courier New', monospace; }
+  .comp-tag { display: inline-block; font-size: 9px; font-weight: 800; padding: 1px 6px; border-radius: 4px; margin-right: 6px; }
+  .tag-mobile { background: rgba(16,200,128,0.15); color: #68ca80; }
+  .tag-desktop { background: rgba(99,102,241,0.15); color: #a78bfa; }
+  .tag-shared { background: rgba(255,107,0,0.15); color: var(--ds-accent-2); }
+
+  /* ===== BREAKPOINTS ===== */
+  .bp-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; margin-top: 10px; }
+  .bp-item { background: #101112; border: 1px solid var(--ds-divider); border-radius: 10px; padding: 16px; }
+  .bp-item .bp-name { font-size: 13px; font-weight: 700; color: var(--ds-ink); margin-bottom: 4px; }
+  .bp-item .bp-val { font-family: 'Courier New', monospace; font-size: 11px; color: var(--ds-accent-2); margin-bottom: 10px; display: block; }
+  .bp-visual { height: 60px; border-radius: 8px; background: linear-gradient(90deg, var(--ds-accent), var(--ds-accent-2)); position: relative; overflow: hidden; }
+  .bp-marker { position: absolute; width: 4px; height: 100%; background: #fff; }
+
+  /* ===== INTERACTIVE STATES ===== */
+  .states-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 10px; }
+  .state-item { padding: 20px; border-radius: 10px; border: 1px solid var(--ds-divider); text-align: center; }
+  .state-item .state-name { font-size: 12px; font-weight: 700; color: var(--ds-ink); margin-bottom: 12px; display: block; }
+  .state-badge { font-family: 'Courier New', monospace; font-size: 10px; color: var(--ds-muted); margin-top: 8px; display: block; }
+
+  /* ===== EASING VISUALIZER ===== */
+  .ease-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 16px; margin-top: 10px; }
+  .ease-item { background: #101112; border: 1px solid var(--ds-divider); border-radius: 10px; padding: 16px; }
+  .ease-item .ease-name { font-size: 12px; font-weight: 700; color: var(--ds-ink); margin-bottom: 8px; font-family: 'Courier New', monospace; }
+  .ease-item .ease-val { font-size: 11px; color: var(--ds-muted); margin-bottom: 14px; }
+  .ease-canvas { width: 100%; height: 100px; border: 1px solid var(--ds-divider); border-radius: 8px; background: #0a0b0e; position: relative; overflow: hidden; }
+  .ease-line { position: absolute; left: 0; top: 50%; width: 0%; height: 2px; background: var(--ds-accent); transition: width 1s var(--ds-ease-response); }
+
+  /* ===== GLASS CONTROLS ===== */
+  .glass-demo { width: 260px; height: 160px; border-radius: 16px; border: 1px solid var(--ds-glass-border); background: var(--ds-glass); backdrop-filter: blur(var(--ds-glass-blur, 12px)); position: relative; overflow: hidden; display: flex; align-items: center; justify-content: center; color: var(--ds-ink); font-weight: 700; font-size: 16px; }
+  .glass-bg { position: absolute; inset: 0; background: url('data:image/svg+xml;utf8,<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400"><defs><radialGradient id="g" cx="50%" cy="50%" r="50%"><stop offset="0%" stop-color="%23ff6b00" stop-opacity="0.3"/><stop offset="100%" stop-color="%23ff6b00" stop-opacity="0"/></radialGradient></defs><circle cx="200" cy="200" r="180" fill="url(%23g)"/></svg>') no-repeat center center; background-size: cover; opacity: 0.6; z-index: 0; }
+  .glass-content { position: relative; z-index: 1; }
+
+  /* ===== FOOTER ===== */
+  ds-footer { border-top: 1px solid var(--ds-divider); padding: 24px; background: var(--ds-surface); font-size: 12px; color: var(--ds-muted); }
+  ds-footer .note { font-size: 11px; color: #8a8a8a; font-style: italic; margin-top: 8px; }
+
+  /* ===== UTILS ===== */
+  .hidden { display: none !important; }
+  .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .badge { font-size: 10px; font-weight: 800; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; }
+  .badge-impl { background: rgba(16,200,128,0.15); color: #68ca80; }
+  .badge-decl { background: rgba(255,119,112,0.15); color: #f97770; }
+  .muted { color: var(--ds-muted); }
+  .accent { color: var(--ds-accent-2); }
+  .copy-notice { position: fixed; top: 20px; right: 20px; background: var(--ds-accent); color: #1a0a06; padding: 10px 16px; border-radius: 8px; font-size: 13px; font-weight: 700; transform: translateY(-120%); transition: transform 0.3s var(--ds-ease-spring); pointer-events: none; z-index: 9999; }
+  .copy-notice.show { transform: translateY(0); }
+
+  /* easing curves */
+  :root { --ds-ease-response: cubic-bezier(0.2, 0.8, 0.2, 1); --ds-ease-spring-soft: cubic-bezier(0.4, 1.2, 0.5, 1); --ds-ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1); }
+
+  @media (max-width: 739px) {
+    ds-nav { padding: 10px 16px; }
+    ds-section { padding: 20px 16px; }
+  }
+</style>
+</head>
+<body>
+
+<ds-shell>
+  <ds-header>
+    <div class="brand">
+      <div class="mark"></div>
+      <div>
+        <h1>Kazzu Design System</h1>
+        <p class="sub">Documentação visual interativa do Design System do Kazzu Universal (Slint 1.19, v0.6.0) — Extraído exclusivamente de <code>crates/kazzu-app/ui</code> na branch <code>main</code></p>
+      </div>
+    </div>
+  </ds-header>
+
+  <ds-nav id="main-nav">
+    <button onclick="ds.go('ambiente')" id="nav-ambiente">Ambiente</button>
+    <button onclick="ds.go('cores-paleta')" id="nav-cores-paleta">Cores / Paleta</button>
+    <button onclick="ds.go('tipografia')" id="nav-tipografia">Tipografia</button>
+    <button onclick="ds.go('espacamento-geometria')" id="nav-geometria">Geometria</button>
+    <button onclick="ds.go('vidro')" id="nav-vidro">Glassmorphism</button>
+    <button onclick="ds.go('granulado')" id="nav-granulado">Granulado</button>
+    <button onclick="ds.go('background')" id="nav-background">Background</button>
+    <button onclick="ds.go('sombras')" id="nav-sombras">Elevação</button>
+    <button onclick="ds.go('animacoes')" id="nav-animacoes">Animações</button>
+    <button onclick="ds.go('icones')" id="nav-icones">Iconografia</button>
+    <button onclick="ds.go('componentes')" id="nav-componentes">Componentes</button>
+    <button onclick="ds.go('estados')" id="nav-estados">Estados</button>
+    <button onclick="ds.go('responsividade')" id="nav-resp">Responsividade</button>
+  </ds-nav>
+
+  <ds-main>
+    <!-- AMBIENTE -->
+    <ds-section id="sec-ambiente">
+      <h2><span class="idx">1</span>Ambiente &amp; Modo</h2>
+      <p class="lead">Tokens de ambiente controlados pelo Rust e sincronizados com o tema do sistema. Derivados em tempo de execução no Slint.</p>
+      <table class="token-table">
+        <thead><tr><th style="width:22%">Token</th><th style="width:34%">Valor (dark)</th><th style="width:18%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">dark</td><td class="token-value">true</td><td class="token-slint">theme/tokens.slint:9</td><td><span class="token-status status-impl">implementado</span></td><td>Modo escuro ativo.</td></tr>
+          <tr><td class="token-name">oled</td><td class="token-value">false</td><td class="token-slint">theme/tokens.slint:10</td><td><span class="token-status status-impl">implementado</span></td><td>AMOLED: preto absoluto em superfícies.</td></tr>
+          <tr><td class="token-name">quality</td><td class="token-value">1</td><td class="token-slint">theme/tokens.slint:11</td><td><span class="token-status status-impl">implementado</span></td><td>Nível de qualidade (1=12px blur, 2=24px, 3=32px).</td></tr>
+          <tr><td class="token-name">reduce-transparency</td><td class="token-value">false</td><td class="token-slint">theme/tokens.slint:12</td><td><span class="token-status status-impl">implementado</span></td><td>Desativa transparência (vidro → sólido).</td></tr>
+          <tr><td class="token-name">reduce-motion</td><td class="token-value">false</td><td class="token-slint">theme/tokens.slint:13</td><td><span class="token-status status-impl">implementado</span></td><td>Reduz ou desativa animações.</td></tr>
+          <tr><td class="token-name">blur-supported</td><td class="token-value">true</td><td class="token-slint">theme/tokens.slint:14</td><td><span class="token-status status-impl">implementado</span></td><td>Indica suporte a backdrop-blur.</td></tr>
+          <tr><td class="token-name">glass-on</td><td class="token-value">quality &gt; 0 && blur-supported && !reduce-transparency</td><td class="token-slint">theme/tokens.slint:16</td><td><span class="token-status status-impl">implementado</span></td><td>Derivado: vidro ativado.</td></tr>
+          <tr><td class="token-name">compact</td><td class="token-value">window-w &lt; 600px</td><td class="token-slint">theme/tokens.slint:17</td><td><span class="token-status status-impl">implementado</span></td><td>Layout compacto (mobile).</td></tr>
+          <tr><td class="token-name">wide</td><td class="token-value">window-w &gt;= 1100px</td><td class="token-slint">theme/tokens.slint:18</td><td><span class="token-status status-impl">implementado</span></td><td>Layout wide.</td></tr>
+          <tr><td class="token-name">gutter</td><td class="token-value">16px / 20px / 32px</td><td class="token-slint">theme/tokens.slint:19</td><td><span class="token-status status-impl">implementado</span></td><td>Margem lateral adaptativa.</td></tr>
+        </tbody>
+      </table>
+    </ds-section>
+
+    <!-- CORES / PALETA -->
+    <ds-section id="sec-cores-paleta">
+      <h2><span class="idx">2</span>Cores &amp; Material You 3 Expressive</h2>
+      <p class="lead">Paleta dinâmica com 6 cores primárias (Solar, Cyber, Ametista, Esmeralda, Cobalto, Ouro) e cores de superfície por tema (dark/light/oled).</p>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:24px 0 12px; color:var(--ds-ink);">Paleta Primária</h3>
+      <div class="color-grid">
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#ff6b00;"></div>
+          <div class="swatch-body">
+            <div class="name">palette-solar</div>
+            <div class="value">#ff6b00</div>
+            <button class="copy-btn" onclick="ds.copy('#ff6b00', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#ff3377;"></div>
+          <div class="swatch-body">
+            <div class="name">palette-cyber</div>
+            <div class="value">#ff3377</div>
+            <button class="copy-btn" onclick="ds.copy('#ff3377', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#9d4edd;"></div>
+          <div class="swatch-body">
+            <div class="name">palette-ametista</div>
+            <div class="value">#9d4edd</div>
+            <button class="copy-btn" onclick="ds.copy('#9d4edd', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#10b981;"></div>
+          <div class="swatch-body">
+            <div class="name">palette-esmeralda</div>
+            <div class="value">#10b981</div>
+            <button class="copy-btn" onclick="ds.copy('#10b981', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#3a86ff;"></div>
+          <div class="swatch-body">
+            <div class="name">palette-cobalto</div>
+            <div class="value">#3a86ff</div>
+            <button class="copy-btn" onclick="ds.copy('#3a86ff', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#e0a96d;"></div>
+          <div class="swatch-body">
+            <div class="name">palette-ouro</div>
+            <div class="value">#e0a96d</div>
+            <button class="copy-btn" onclick="ds.copy('#e0a96d', this)">⧉</button>
+          </div>
+        </div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:24px 0 12px; color:var(--ds-ink);">Cores Secundárias de Acento (por paleta)</h3>
+      <div class="color-grid">
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#ffa858;"></div>
+          <div class="swatch-body">
+            <div class="name">accent-secondary (idx 0)</div>
+            <div class="value">#ffa858</div>
+            <button class="copy-btn" onclick="ds.copy('#ffa858', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#ff7fa8;"></div>
+          <div class="swatch-body">
+            <div class="name">accent-secondary (idx 1)</div>
+            <div class="value">#ff7fa8</div>
+            <button class="copy-btn" onclick="ds.copy('#ff7fa8', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#c77dff;"></div>
+          <div class="swatch-body">
+            <div class="name">accent-secondary (idx 2)</div>
+            <div class="value">#c77dff</div>
+            <button class="copy-btn" onclick="ds.copy('#c77dff', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#00f5d4;"></div>
+          <div class="swatch-body">
+            <div class="name">accent-secondary (idx 3)</div>
+            <div class="value">#00f5d4</div>
+            <button class="copy-btn" onclick="ds.copy('#00f5d4', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#00b4d8;"></div>
+          <div class="swatch-body">
+            <div class="name">accent-secondary (idx 4)</div>
+            <div class="value">#00b4d8</div>
+            <button class="copy-btn" onclick="ds.copy('#00b4d8', this)">⧉</button>
+          </div>
+        </div>
+        <div class="color-swatch">
+          <div class="swatch-top" style="background:#ffd166;"></div>
+          <div class="swatch-body">
+            <div class="name">accent-secondary (idx 5)</div>
+            <div class="value">#ffd166</div>
+            <button class="copy-btn" onclick="ds.copy('#ffd166', this)">⧉</button>
+          </div>
+        </div>
+      </div>
+
+      <table class="token-table">
+        <thead><tr><th style="width:22%">Token</th><th style="width:30%">Valor (dark)</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">accent-primary</td><td class="token-value">[6 cores][clamp(palette,0,5)]</td><td class="token-slint">theme/tokens.slint:29</td><td><span class="token-status status-impl">implementado</span></td><td>Cor primária selecionada pelo índice da paleta.</td></tr>
+          <tr><td class="token-name">accent-secondary</td><td class="token-value">[6 cores][clamp(palette,0,5)]</td><td class="token-slint">theme/tokens.slint:30</td><td><span class="token-status status-impl">implementado</span></td><td>Cor secundária selecionada pelo índice da paleta.</td></tr>
+          <tr><td class="token-name">palette-base</td><td class="token-value">[6 cores base][clamp(palette,0,5)]</td><td class="token-slint">theme/tokens.slint:31</td><td><span class="token-status status-impl">implementado</span></td><td>Cor base de fundo.</td></tr>
+          <tr><td class="token-name">accent-light</td><td class="token-value">[6 cores claro][clamp(palette,0,5)]</td><td class="token-slint">theme/tokens.slint:32</td><td><span class="token-status status-impl">implementado</span></td><td>Destaque claro (modo claro).</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Cores de Superfície (tema escuro padrão)</h3>
+      <div class="color-grid">
+        <div class="color-swatch"><div class="swatch-top" style="background:#120a05;"></div><div class="swatch-body"><div class="name">paper</div><div class="value">#120a05</div><button class="copy-btn" onclick="ds.copy('#120a05', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#16171a;"></div><div class="swatch-body"><div class="name">paper-2</div><div class="value">#16171a</div><button class="copy-btn" onclick="ds.copy('#16171a', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#25262a;"></div><div class="swatch-body"><div class="name">paper-3</div><div class="value">#25262a</div><button class="copy-btn" onclick="ds.copy('#25262a', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#fdf6ec;"></div><div class="swatch-body"><div class="name">ink</div><div class="value">#fdf6ec</div><button class="copy-btn" onclick="ds.copy('#fdf6ec', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#fdf6ecc2;"></div><div class="swatch-body"><div class="name">ink-2</div><div class="value">#fdf6ecc2</div><button class="copy-btn" onclick="ds.copy('#fdf6ecc2', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#fdf6ec94;"></div><div class="swatch-body"><div class="name">muted</div><div class="value">#fdf6ec94</div><button class="copy-btn" onclick="ds.copy('#fdf6ec94', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#2b2d30;"></div><div class="swatch-body"><div class="name">rule</div><div class="value">#2b2d30</div><button class="copy-btn" onclick="ds.copy('#2b2d30', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#ff6b00;"></div><div class="swatch-body"><div class="name">accent</div><div class="value">accent-primary</div><button class="copy-btn" onclick="ds.copy('#ff6b00', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#f97770;"></div><div class="swatch-body"><div class="name">error</div><div class="value">#f97770</div><button class="copy-btn" onclick="ds.copy('#f97770', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#68ca80;"></div><div class="swatch-body"><div class="name">success</div><div class="value">#68ca80</div><button class="copy-btn" onclick="ds.copy('#68ca80', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#f2f3f6;"></div><div class="swatch-body"><div class="name">primary</div><div class="value">#f2f3f6</div><button class="copy-btn" onclick="ds.copy('#f2f3f6', this)">⧉</button></div></div>
+        <div class="color-swatch"><div class="swatch-top" style="background:#0a0b0e;"></div><div class="swatch-body"><div class="name">primary-ink</div><div class="value">#0a0b0e</div><button class="copy-btn" onclick="ds.copy('#0a0b0e', this)">⧉</button></div></div>
+      </div>
+
+      <p class="muted" style="margin-top:16px; font-size:12px;">Material You 3 Expressive: 40 esquemas de cor (20 light + 20 dark) gerados dinamicamente a partir da cor da capa da música (catalog.slint:13-66). O índice da paleta (0-5) seleciona entre 6 cores primárias fixas.</p>
+    </ds-section>
+
+    <!-- TIPOGRAFIA -->
+    <ds-section id="sec-tipografia">
+      <h2><span class="idx">3</span>Tipografia</h2>
+      <p class="lead">Famílias Inter (corpo) e Inter Display (títulos), tamanhos, pesos e hierarquia visual.</p>
+
+      <div style="margin-bottom:20px;">
+        <div class="row" style="margin-bottom:12px;">
+          <span class="badge badge-shared">font</span>
+          <span class="value-badge">"Inter"</span>
+          <span class="muted" style="font-size:12px;">theme/tokens.slint:83 — Importado: Inter-Regular, Inter-SemiBold, Inter-Bold, InterDisplay-Bold</span>
+        </div>
+        <div class="row" style="margin-bottom:12px;">
+          <span class="badge badge-shared">font-display</span>
+          <span class="value-badge">"Inter Display"</span>
+          <span class="muted" style="font-size:12px;">theme/tokens.slint:84 — Títulos/exibição</span>
+        </div>
+        <div class="row">
+          <span class="badge badge-shared">default-font-family</span>
+          <span class="value-badge">"Roboto Flex"</span>
+          <span class="muted" style="font-size:12px;">app.slint:51 — Família padrão da janela</span>
+        </div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:24px 0 12px; color:var(--ds-ink);">Escala de Tamanhos (tokens v5)</h3>
+      <div class="type-scale">
+        <div class="type-item"><div class="sample" style="font-size:12px;">text-xs · 12px</div><div class="meta">theme/tokens.slint:85</div><div class="weight">Extra-pequeno</div></div>
+        <div class="type-item"><div class="sample" style="font-size:13px;">text-sm · 13px</div><div class="meta">theme/tokens.slint:86</div><div class="weight">Pequeno</div></div>
+        <div class="type-item"><div class="sample" style="font-size:15px;">text-md · 15px</div><div class="meta">theme/tokens.slint:87</div><div class="weight">Base</div></div>
+        <div class="type-item"><div class="sample" style="font-size:17px;">text-lg · 17px</div><div class="meta">theme/tokens.slint:88</div><div class="weight">Grande</div></div>
+        <div class="type-item"><div class="sample" style="font-size:22px;">text-xl · 22px</div><div class="meta">theme/tokens.slint:89</div><div class="weight">Extra-grande</div></div>
+        <div class="type-item"><div class="sample" style="font-size:28px;">text-xxl · 28px</div><div class="meta">theme/tokens.slint:90</div><div class="weight">XX-grande</div></div>
+        <div class="type-item"><div class="sample" style="font-size:34px;">text-xxxl · 34px</div><div class="meta">theme/tokens.slint:91</div><div class="weight">XXX-grande</div></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">KazzuStyle (componentes)</h3>
+      <div class="type-scale">
+        <div class="type-item"><div class="sample" style="font-size:14px;">body · 14px</div><div class="meta">theme.slint:101</div><div class="weight">Corpo padrão</div></div>
+        <div class="type-item"><div class="sample" style="font-size:12px;">small · 12px</div><div class="meta">theme.slint:102</div><div class="weight">Texto pequeno</div></div>
+        <div class="type-item"><div class="sample" style="font-size:11px;">caption · 11px</div><div class="meta">theme.slint:103</div><div class="weight">Legenda</div></div>
+        <div class="type-item"><div class="sample" style="font-size:22px;">section-title · 22px</div><div class="meta">theme.slint:104</div><div class="weight">Título de seção</div></div>
+        <div class="type-item"><div class="sample" style="font-size:28px;">page-title · 28px (desktop 30px)</div><div class="meta">theme.slint:105</div><div class="weight">Título de página</div></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Pesos</h3>
+      <div class="type-scale">
+        <div class="type-item"><div class="sample" style="font-weight:650;">weight-medium · 650</div><div class="meta">theme.slint:106</div><div class="weight">SemiBold</div></div>
+        <div class="type-item"><div class="sample" style="font-weight:750;">weight-strong · 750</div><div class="meta">theme.slint:107</div><div class="weight">Bold</div></div>
+        <div class="type-item"><div class="sample" style="font-weight:800;">weight-title · 800</div><div class="meta">theme.slint:108</div><div class="weight">ExtraBold</div></div>
+      </div>
+    </ds-section>
+
+    <!-- ESPAÇAMENTO / GEOMETRIA -->
+    <ds-section id="sec-espacamento-geometria">
+      <h2><span class="idx">4</span>Espaçamento &amp; Geometria</h2>
+      <p class="lead">Tokens de espaço, raios de borda, dimensões de controle e proporções.</p>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:20px 0 12px; color:var(--ds-ink);">Espaçamento (s-*)</h3>
+      <div class="type-scale">
+        <div class="type-item"><div class="sample">s-xxxs · 2px</div><div class="meta">theme/tokens.slint:94</div><div class="weight">XXExtra-pequeno</div></div>
+        <div class="type-item"><div class="sample">s-xxs · 4px</div><div class="meta">theme/tokens.slint:95</div><div class="weight">XExtra-pequeno</div></div>
+        <div class="type-item"><div class="sample">s-xs · 8px</div><div class="meta">theme/tokens.slint:96</div><div class="weight">Extra-pequeno</div></div>
+        <div class="type-item"><div class="sample">s-sm · 12px</div><div class="meta">theme/tokens.slint:97</div><div class="weight">Pequeno</div></div>
+        <div class="type-item"><div class="sample">s-md · 16px</div><div class="meta">theme/tokens.slint:98</div><div class="weight">Médio</div></div>
+        <div class="type-item"><div class="sample">s-lg · 20px</div><div class="meta">theme/tokens.slint:99</div><div class="weight">Grande</div></div>
+        <div class="type-item"><div class="sample">s-xl · 24px</div><div class="meta">theme/tokens.slint:100</div><div class="weight">Extra-grande</div></div>
+        <div class="type-item"><div class="sample">s-xxl · 32px</div><div class="meta">theme/tokens.slint:101</div><div class="weight">XX-grande</div></div>
+        <div class="type-item"><div class="sample">s-xxxl · 48px</div><div class="meta">theme/tokens.slint:102</div><div class="weight">XXX-grande</div></div>
+        <div class="type-item"><div class="sample">s-xxxxl · 64px</div><div class="meta">theme/tokens.slint:103</div><div class="weight">Máximo</div></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">KazzuStyle Espaçamento</h3>
+      <div class="type-scale">
+        <div class="type-item"><div class="sample">space-xs · 4px</div><div class="meta">theme.slint:91</div><div class="weight">Extra-pequeno</div></div>
+        <div class="type-item"><div class="sample">space-sm · 8px</div><div class="meta">theme.slint:92</div><div class="weight">Pequeno</div></div>
+        <div class="type-item"><div class="sample">space-md · 12px</div><div class="meta">theme.slint:93</div><div class="weight">Médio</div></div>
+        <div class="type-item"><div class="sample">space-lg · 16px</div><div class="meta">theme.slint:94</div><div class="weight">Grande</div></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Raios (r-*)</h3>
+      <div class="radius-grid">
+        <div class="radius-item" style="--r:8px;">8px</div><div class="radius-label">r-thumb · theme/tokens.slint:104</div>
+        <div class="radius-item" style="--r:12px;">12px</div><div class="radius-label">r-cover · theme/tokens.slint:105</div>
+        <div class="radius-item" style="--r:14px;">14px</div><div class="radius-label">r-group · theme/tokens.slint:106</div>
+        <div class="radius-item" style="--r:16px;">16px</div><div class="radius-label">r-plate · theme/tokens.slint:107</div>
+        <div class="radius-item" style="--r:22px;">22px</div><div class="radius-label">r-card · theme/tokens.slint:108</div>
+        <div class="radius-item" style="--r:32px;">32px</div><div class="radius-label">r-sheet · theme/tokens.slint:109</div>
+        <div class="radius-item" style="--r:999px;">999px</div><div class="radius-label">r-pill · theme/tokens.slint:110</div>
+        <div class="radius-item" style="--r:6px;">6px</div><div class="radius-label">radius-control · theme.slint:95</div>
+        <div class="radius-item" style="--r:6px;">6px</div><div class="radius-label">radius-row · theme.slint:96</div>
+        <div class="radius-item" style="--r:20px;">20px</div><div class="radius-label">radius-dock mobile · theme.slint:97</div>
+        <div class="radius-item" style="--r:0px;">0px</div><div class="radius-label">radius-dock desktop · theme.slint:97</div>
+        <div class="radius-item" style="--r:10px;">10px</div><div class="radius-label">frost-radius · theme.slint:13</div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Dimensões de Controle</h3>
+      <table class="token-table">
+        <thead><tr><th style="width:25%">Token</th><th style="width:30%">Valor</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">tap</td><td class="token-value">48px</td><td class="token-slint">theme/tokens.slint:111</td><td><span class="token-status status-impl">implementado</span></td><td>Área mínima de toque.</td></tr>
+          <tr><td class="token-name">row-h</td><td class="token-value">64px</td><td class="token-slint">theme/tokens.slint:112</td><td><span class="token-status status-impl">implementado</span></td><td>Altura de linha de lista.</td></tr>
+          <tr><td class="token-name">bar-h</td><td class="token-value">64px</td><td class="token-slint">theme/tokens.slint:113</td><td><span class="token-status status-impl">implementado</span></td><td>Altura de barra.</td></tr>
+          <tr><td class="token-name">orb</td><td class="token-value">64px</td><td class="token-slint">theme/tokens.slint:114</td><td><span class="token-status status-impl">implementado</span></td><td>Tamanho do orb de controle.</td></tr>
+          <tr><td class="token-name">mini-h</td><td class="token-value">60px</td><td class="token-slint">theme/tokens.slint:115</td><td><span class="token-status status-impl">implementado</span></td><td>Altura do miniplayer.</td></tr>
+          <tr><td class="token-name">header-h</td><td class="token-value">48px</td><td class="token-slint">theme/tokens.slint:116</td><td><span class="token-status status-impl">implementado</span></td><td>Altura de cabeçalho.</td></tr>
+          <tr><td class="token-name">control-h</td><td class="token-value">48px</td><td class="token-slint">theme/tokens.slint:117</td><td><span class="token-status status-impl">implementado</span></td><td>Altura de controle.</td></tr>
+          <tr><td class="token-name">control-s-h</td><td class="token-value">36px</td><td class="token-slint">theme/tokens.slint:118</td><td><span class="token-status status-impl">implementado</span></td><td>Altura de controle pequeno.</td></tr>
+          <tr><td class="token-name">island-height</td><td class="token-value">58px / 64px</td><td class="token-slint">theme/tokens.slint:36; theme.slint:57</td><td><span class="token-status status-impl">implementado</span></td><td>Altura da ilha de navegação.</td></tr>
+          <tr><td class="token-name">island-radius</td><td class="token-value">22px</td><td class="token-slint">theme/tokens.slint:37</td><td><span class="token-status status-impl">implementado</span></td><td>Raio da ilha.</td></tr>
+          <tr><td class="token-name">rail-w</td><td class="token-value">232px (ajustável 200-300px)</td><td class="token-slint">theme.slint:59; state.slint:84</td><td><span class="token-status status-impl">implementado</span></td><td>Largura da sidebar desktop.</td></tr>
+          <tr><td class="token-name">pad</td><td class="token-value">16px</td><td class="token-slint">theme.slint:60</td><td><span class="token-status status-impl">implementado</span></td><td>Padding padrão.</td></tr>
+          <tr><td class="token-name">wide-breakpoint</td><td class="token-value">740px</td><td class="token-slint">theme.slint:61</td><td><span class="token-status status-impl">implementado</span></td><td>Breakpoint layout desktop.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Formas Expressivas (Material You 3)</h3>
+      <p class="muted" style="margin-bottom:12px;">Controlado por <code>Theme.expressive-shapes</code> (configuração "Formas expressivas", estado: <strong>declarado no catálogo, não ativado por padrão</code>).</p>
+      <table class="token-table">
+        <thead><tr><th style="width:25%">Token</th><th style="width:30%">Padrão</th><th style="width:30%">Expressivo</th><th style="width:15%">Slint</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">radius-card</td><td class="token-value">16px</td><td class="token-value">24px</td><td class="token-slint">theme.slint:55</td></tr>
+          <tr><td class="token-name">radius-tile</td><td class="token-value">10px</td><td class="token-value">16px</td><td class="token-slint">theme.slint:56</td></tr>
+        </tbody>
+      </table>
+    </ds-section>
+
+    <!-- VIDRO / GLASSMORPHISM -->
+    <ds-section id="sec-vidro">
+      <h2><span class="idx">5</span>Glassmorphism</h2>
+      <p class="lead">Vidro dinâmico com blur, transparência, reflexos, bordas e profundidade. Implementado com <code>backdrop-blur</code> do Slint 1.19.</p>
+
+      <ds-demo>
+        <div class="demo-preview">
+          <div class="glass-demo">
+            <div class="glass-bg"></div>
+            <div class="glass-content">Kazzu Glass</div>
+          </div>
+        </div>
+        <div class="demo-controls">
+          <div class="control-row">
+            <label>Blur (px)</label>
+            <input type="range" id="glass-blur" min="0" max="40" value="12">
+            <span class="value-badge" id="glass-blur-val">12px</span>
+          </div>
+          <div class="control-row">
+            <label>Opacidade vidro</label>
+            <input type="range" id="glass-opacity" min="0" max="100" value="86">
+            <span class="value-badge" id="glass-opacity-val">0.86</span>
+          </div>
+          <div class="control-row">
+            <label>Borda</label>
+            <input type="color" id="glass-border" value="#ffffff75">
+            <span class="value-badge" id="glass-border-val">#ffffff75</span>
+          </div>
+          <div class="control-row">
+            <label>Raio</label>
+            <input type="range" id="glass-radius" min="0" max="48" value="16">
+            <span class="value-badge" id="glass-radius-val">16px</span>
+          </div>
+          <div class="control-row">
+            <button onclick="ds.applyGlass()">Aplicar ao preview</button>
+            <button class="secondary" onclick="ds.resetGlass()">Resetar</button>
+          </div>
+        </div>
+      </ds-demo>
+
+      <table class="token-table">
+        <thead><tr><th style="width:24%">Token</th><th style="width:28%">Valor (dark)</th><th style="width:18%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">glass-fill-hi</td><td class="token-value">#ffffff29</td><td class="token-slint">theme/tokens.slint:33</td><td><span class="token-status status-impl">implementado</span></td><td>Preenchimento vidro alta opacidade.</td></tr>
+          <tr><td class="token-name">glass-fill-mid</td><td class="token-value">#ffffff0a</td><td class="token-slint">theme/tokens.slint:34</td><td><span class="token-status status-impl">implementado</span></td><td>Preenchimento vidro médio.</td></tr>
+          <tr><td class="token-name">glass-fill-lo</td><td class="token-value">#ffffff14</td><td class="token-slint">theme/tokens.slint:35</td><td><span class="token-status status-impl">implementado</span></td><td>Preenchimento vidro baixo.</td></tr>
+          <tr><td class="token-name">glass-tint</td><td class="token-value">#343539bd</td><td class="token-slint">theme/tokens.slint:57</td><td><span class="token-status status-impl">implementado</span></td><td>Tinta do vidro (fundo translúcido).</td></tr>
+          <tr><td class="token-name">glass-tint-sheet</td><td class="token-value">#313336c2</td><td class="token-slint">theme/tokens.slint:58</td><td><span class="token-status status-impl">implementado</span></td><td>Tinta do vidro em sheets.</td></tr>
+          <tr><td class="token-name">glass-solid</td><td class="token-value">#16171a</td><td class="token-slint">theme/tokens.slint:59</td><td><span class="token-status status-impl">implementado</span></td><td>Vidro sólido (fallback sem transparência).</td></tr>
+          <tr><td class="token-name">glass-edge-hi</td><td class="token-value">#ffffff75</td><td class="token-slint">theme/tokens.slint:60</td><td><span class="token-status status-impl">implementado</span></td><td>Borda vidro alta visibilidade.</td></tr>
+          <tr><td class="token-name">glass-edge-lo</td><td class="token-value">#ffffff1a</td><td class="token-slint">theme/tokens.slint:61</td><td><span class="token-status status-impl">implementado</span></td><td>Borda vidro baixa visibilidade.</td></tr>
+          <tr><td class="token-name">glass-sheen</td><td class="token-value">#ffffff24</td><td class="token-slint">theme/tokens.slint:62</td><td><span class="token-status status-impl">implementado</span></td><td>Brilho/reflexo da superfície de vidro.</td></tr>
+          <tr><td class="token-name">glass-shadow</td><td class="token-value">#00000180</td><td class="token-slint">theme/tokens.slint:63</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra de profundidade do vidro.</td></tr>
+          <tr><td class="token-name">glass-blur</td><td class="token-value">12px / 24px / 32px</td><td class="token-slint">theme/tokens.slint:64</td><td><span class="token-status status-impl">implementado</span></td><td>Blur por nível de qualidade.</td></tr>
+          <tr><td class="token-name">glass-blur-sheet</td><td class="token-value">16px / 28px / 40px</td><td class="token-slint">theme/tokens.slint:65</td><td><span class="token-status status-impl">implementado</span></td><td>Blur vidro em sheets.</td></tr>
+          <tr><td class="token-name">glass-blur-console</td><td class="token-value">24px</td><td class="token-slint">theme/tokens.slint:66</td><td><span class="token-status status-impl">implementado</span></td><td>Blur vidro console.</td></tr>
+          <tr><td class="token-name">glass-blur-kazzu-style</td><td class="token-value">min(12px, frost-blur)</td><td class="token-slint">theme.slint:88</td><td><span class="token-status status-impl">implementado</span></td><td>Blur KazzuStyle.</td></tr>
+          <tr><td class="token-name">glass-opacity</td><td class="token-value">0.38 (ajustável 0-100%)</td><td class="token-slint">theme.slint:27; state.slint:83</td><td><span class="token-status status-impl">implementado</span></td><td>Opacidade base do vidro.</td></tr>
+          <tr><td class="token-name">frost-blur</td><td class="token-value">16px (ou 0px se sem suporte)</td><td class="token-slint">theme.slint:16</td><td><span class="token-status status-impl">implementado</span></td><td>Blur Immersive Frost (sidebar desktop).</td></tr>
+          <tr><td class="token-name">frost-surface</td><td class="token-value">card.with-alpha(0.78 dark / 0.88 light)</td><td class="token-slint">theme.slint:18</td><td><span class="token-status status-impl">implementado</span></td><td>Superfície frost.</td></tr>
+          <tr><td class="token-name">frost-border</td><td class="token-value">text.with-alpha(0.12)</td><td class="token-slint">theme.slint:17</td><td><span class="token-status status-impl">implementado</span></td><td>Borda frost.</td></tr>
+          <tr><td class="token-name">glass-sheen-gradient</td><td class="token-value">linear-gradient(145deg, text.alpha(0.10), transparent 55%)</td><td class="token-slint">components.slint:33</td><td><span class="token-status status-impl">implementado</span></td><td>Gradiente de brilho (sheen) do Glass.</td></tr>
+          <tr><td class="token-name">glass-reflection-intensity</td><td class="token-value">0.4</td><td class="token-slint">motion.slint:206</td><td><span class="token-status status-impl">implementado</span></td><td>Intensidade reflexo cursor no vidro.</td></tr>
+          <tr><td class="token-name">glass-reflection-width/height</td><td class="token-value">120px / 3px</td><td class="token-slint">motion.slint:207-208</td><td><span class="token-status status-impl">implementado</span></td><td>Dimensões do reflexo de cursor.</td></tr>
+          <tr><td class="token-name">cursor-reflection-bg</td><td class="token-value">linear-gradient(90deg, transparent, text.alpha(0.4), transparent)</td><td class="token-slint">motion.slint:218</td><td><span class="token-status status-impl">implementado</span></td><td>Gradiente do reflexo de cursor.</td></tr>
+        </tbody>
+      </table>
+
+      <p class="muted" style="margin-top:16px; font-size:12px;"><strong>Diferenciação:</strong> O vidro é <strong>implementado</strong> com backdrop-blur do Slint 1.19. A refração óptica do shader <code>kazzu-liquid-glass</code> existe apenas na antiga demo Universal com FemtoVG (<code>vendor/femtovg/KAZZU.md</code>), <strong>não</strong> no app principal nem no Skia (README.md:23).</p>
+    </ds-section>
+
+    <!-- GRANULADO -->
+    <ds-section id="sec-granulado">
+      <h2><span class="idx">6</span>Granulado (Textura de Grão)</h2>
+      <p class="lead">Textura de filme antigo sobre o app, gerada por <code>grain.png</code> com tiling repetido. Opacidade controlada pela configuração <code>grain</code> (0-100%).</p>
+
+      <ds-demo>
+        <div class="demo-preview" style="background:#101112;">
+          <div style="width:100%; height:100%; background-image: url('data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAQAAAAECAYAAACp8Z5+AAAAAklEQVR4nGMAAQAABQABDQniceAAAAAASUVORK5CYII='); opacity: var(--grain-opacity, 0.012); border-radius: 12px; border: 1px solid var(--ds-divider);"></div>
+          <div style="position:absolute; top:12px; left:12px; right:12px; bottom:12px; border-radius:12px; border:1px solid rgba(255,255,255,0.08); pointer-events:none;"></div>
+        </div>
+        <div class="demo-controls">
+          <div class="control-row">
+            <label>Intensidade / opacidade</label>
+            <input type="range" id="grain-opacity" min="0" max="100" value="20">
+            <span class="value-badge" id="grain-opacity-val">0.012 (20%)</span>
+          </div>
+          <div class="control-row">
+            <label>Escala da textura</label>
+            <input type="range" id="grain-scale" min="1" max="4" value="1">
+            <span class="value-badge" id="grain-scale-val">1×</span>
+          </div>
+          <div class="control-row">
+            <button onclick="ds.applyGrain()">Aplicar</button>
+          </div>
+        </div>
+      </ds-demo>
+
+      <table class="token-table">
+        <thead><tr><th style="width:24%">Token</th><th style="width:30%">Valor</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">grain-opacity</td><td class="token-value">dark ? 0.012 : 0.009 (0% se reduce-transparency)</td><td class="token-slint">theme.slint:89</td><td><span class="token-status status-impl">implementado</span></td><td>Opacidade da textura de grão. Controlada por setting(18).</td></tr>
+          <tr><td class="token-name">grain-texture</td><td class="token-value">assets/grain.png (tiling repeat)</td><td class="token-slint">backdrop.slint:33-36</td><td><span class="token-status status-impl">implementado</span></td><td>Imagem de grão com tiling horizontal e vertical.</td></tr>
+          <tr><td class="token-name">grain-dynamic-scale</td><td class="token-value">clamp(setting(18,20)/20, 0, 2)</td><td class="token-slint">backdrop.slint:36</td><td><span class="token-status status-impl">implementado</span></td><td>Escala dinâmica baseada na configuração de grão (0-100%).</td></tr>
+        </tbody>
+      </table>
+    </ds-section>
+
+    <!-- BACKGROUND -->
+    <ds-section id="sec-background">
+      <h2><span class="idx">7</span>Background (Fundo)</h2>
+      <p class="lead">Formas geométricas (blobs), gradientes, posicionamento e desfoque de fundo. Implementado pelo componente <code>KazzuBackdrop</code>.</p>
+
+      <ds-demo>
+        <div class="demo-preview" style="background:radial-gradient(circle at 30% 20%, rgba(255,107,0,0.20), transparent 45%), radial-gradient(circle at 80% 80%, rgba(157,78,237,0.105), transparent 40%);">
+          <div style="width:100%; height:100%; opacity:0.055; pointer-events:none;"></div>
+        </div>
+        <div class="demo-controls">
+          <div class="control-row">
+            <label>Blob 1 opacidade</label>
+            <input type="range" id="blob1-opacity" min="0" max="50" value="20">
+            <span class="value-badge" id="blob1-opacity-val">0.20</span>
+          </div>
+          <div class="control-row">
+            <label>Blob 2 opacidade</label>
+            <input type="range" id="blob2-opacity" min="0" max="30" value="10">
+            <span class="value-badge" id="blob2-opacity-val">0.105</span>
+          </div>
+          <div class="control-row">
+            <label>Blob 3 opacidade</label>
+            <input type="range" id="blob3-opacity" min="0" max="20" value="5">
+            <span class="value-badge" id="blob3-opacity-val">0.055</span>
+          </div>
+          <div class="control-row">
+            <label>Cor ambiente</label>
+            <input type="color" id="ambient-color" value="#ff6b00">
+            <span class="value-badge" id="ambient-color-val">#ff6b00</span>
+          </div>
+        </div>
+      </ds-demo>
+
+      <table class="token-table">
+        <thead><tr><th style="width:24%">Token</th><th style="width:30%">Valor</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">blob-1</td><td class="token-value">max(520px, vmax*0.62), opacidade 0.20 dark / 0.15 light</td><td class="token-slint">backdrop.slint:9-17</td><td><span class="token-status status-impl">implementado</span></td><td>Blob grande superior direito, colorizado por tom ambiente.</td></tr>
+          <tr><td class="token-name">blob-2</td><td class="token-value">max(380px, vmax*0.46), opacidade 0.105 dark / 0.08 light</td><td class="token-slint">backdrop.slint:18-23</td><td><span class="token-status status-impl">implementado</span></td><td>Blob médio inferior esquerdo.</td></tr>
+          <tr><td class="token-name">blob-3</td><td class="token-value">max(200px, vmax*0.24), opacidade 0.055</td><td class="token-slint">backdrop.slint:24-29</td><td><span class="token-status status-impl">implementado</span></td><td>Blob pequeno inferior direito.</td></tr>
+          <tr><td class="token-name">grain</td><td class="token-value">grain.png, tiling repeat, opacidade dinâmica</td><td class="token-slint">backdrop.slint:30-37</td><td><span class="token-status status-impl">implementado</span></td><td>Textura de grão sobre o fundo.</td></tr>
+          <tr><td class="token-name">ambient-color</td><td class="token-value">KazzuStyle.accent (ou Theme.accent se dyn-color)</td><td class="token-slint">backdrop.slint:7</td><td><span class="token-status status-impl">implementado</span></td><td>Cor ambiente que tinge os blobs.</td></tr>
+          <tr><td class="token-name">canvas</td><td class="token-value">amoled ? black : bg.mix(neutral, 0.62)</td><td class="token-slint">theme.slint:68</td><td><span class="token-status status-impl">implementado</span></td><td>Tela de fundo principal.</td></tr>
+          <tr><td class="token-name">background-animation</td><td class="token-value">dur: atmosphere (560ms), easing: response</td><td class="token-slint">app.slint:53</td><td><span class="token-status status-impl">implementado</span></td><td>Animação de transição de fundo da janela.</td></tr>
+        </tbody>
+      </table>
+
+      <p class="muted" style="margin-top:16px; font-size:12px;">Posicionamento dos blobs: blob-1 na direita superior (x: parent.width - width + vmax*0.18, y: -vmax*0.22), blob-2 na esquerda inferior (x: -vmax*0.14, y: parent.height - height + vmax*0.16), blob-3 na direita inferior (x: parent.width*0.86 - width).</p>
+    </ds-section>
+
+    <!-- SOMBRAS / ELEVAÇÃO -->
+    <ds-section id="sec-sombras">
+      <h2><span class="idx">8</span>Elevação &amp; Sombras</h2>
+      <p class="lead">Sombras condicionais (desktop vs mobile), elevação por hover e profundidade de camadas.</p>
+
+      <ds-demo>
+        <div class="demo-preview">
+          <div class="shadow-grid" style="margin:0; padding:20px; background:transparent; border:none;">
+            <div class="shadow-item" style="--blur:0; --oy:0; --color:#00000000;">
+              <div class="cast"></div>
+              <span class="shadow-label">Desktop (blur 0)</span>
+            </div>
+            <div class="shadow-item" style="--blur:16; --oy:6; --color:#00000038;">
+              <div class="cast"></div>
+              <span class="shadow-label">Mobile (blur 16, offset 6)</span>
+            </div>
+            <div class="shadow-item" style="--blur:12; --oy:4; --color:#00000045;">
+              <div class="cast"></div>
+              <span class="shadow-label">EntryRow hover</span>
+            </div>
+            <div class="shadow-item" style="--blur:8; --oy:5; --color:#00000050;">
+              <div class="cast"></div>
+              <span class="shadow-label">Grid cover hover</span>
+            </div>
+            <div class="shadow-item" style="--blur:16; --oy:6; --color:#00000042;">
+              <div class="cast"></div>
+              <span class="shadow-label">Stage player</span>
+            </div>
+            <div class="shadow-item" style="--blur:20; --oy:8; --color:#00000038;">
+              <div class="cast"></div>
+              <span class="shadow-label">Sidebar frame</span>
+            </div>
+          </div>
+        </div>
+        <div class="demo-controls">
+          <div class="control-row">
+            <label>Blur</label>
+            <input type="range" id="shadow-blur" min="0" max="32" value="16">
+            <span class="value-badge" id="shadow-blur-val">16px</span>
+          </div>
+          <div class="control-row">
+            <label>Offset Y</label>
+            <input type="range" id="shadow-offset" min="0" max="16" value="6">
+            <span class="value-badge" id="shadow-offset-val">6px</span>
+          </div>
+          <div class="control-row">
+            <label>Cor</label>
+            <input type="color" id="shadow-color" value="#00000038">
+            <span class="value-badge" id="shadow-color-val">#00000038</span>
+          </div>
+        </div>
+      </ds-demo>
+
+      <table class="token-table">
+        <thead><tr><th style="width:24%">Token</th><th style="width:28%">Valor</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">glass-drop-shadow</td><td class="token-value">blur: 0px desktop / 16px mobile; offset-y: 0px / 6px; color: #00000038</td><td class="token-slint">components.slint:41-43</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do componente Glass.</td></tr>
+          <tr><td class="token-name">entry-row-drop-shadow</td><td class="token-value">blur: 12px hover; offset-y: 4px hover; color: #00000045</td><td class="token-slint">components.slint:290-292</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do EntryRow no hover (apenas mobile).</td></tr>
+          <tr><td class="token-name">cover-grid-drop-shadow</td><td class="token-value">blur: 8px hover; offset-y: 5px hover; color: #00000050</td><td class="token-slint">browse.slint:73-75</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do grid de capas no hover.</td></tr>
+          <tr><td class="token-name">stage-drop-shadow</td><td class="token-value">blur: 16px (se blur suportado); offset-y: 6px; color: #00000042</td><td class="token-slint">player.slint:529-530</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do Stage (capa do player).</td></tr>
+          <tr><td class="token-name">sidebar-frame-drop-shadow</td><td class="token-value">blur: 20px; offset-y: 8px; color: #00000038</td><td class="token-slint">sidebar.slint:18-20</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do moldura da sidebar.</td></tr>
+          <tr><td class="token-name">tooltip-drop-shadow</td><td class="token-value">blur: 8px; offset-y: 3px; color: #00000040</td><td class="token-slint">motion.slint:335-337</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do tooltip animado.</td></tr>
+          <tr><td class="token-name">context-menu-drop-shadow</td><td class="token-value">blur: 0px desktop / 20px mobile; offset-y: 0px / 8px; color: #00000055</td><td class="token-slint">motion.slint:369-371</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do menu de contexto.</td></tr>
+          <tr><td class="token-name">profile-menu-drop-shadow</td><td class="token-value">blur: 0px desktop / 22px mobile; offset-y: 0px / 8px; color: #00000055</td><td class="token-slint">player.slint:811-813</td><td><span class="token-status status-impl">implementado</span></td><td>Sombra do menu de perfil.</td></tr>
+          <tr><td class="token-name">hover-lift</td><td class="token-value">distance: 4px; scale: 1.02; shadow-blur: 16px; shadow-offset: 6px; shadow-color: #00000050</td><td class="token-slint">motion.slint:45-76</td><td><span class="token-status status-impl">implementado</span></td><td>Elevação no hover (HoverLift component).</td></tr>
+        </tbody>
+      </table>
+    </ds-section>
+
+    <!-- ANIMAÇÕES -->
+    <ds-section id="sec-animacoes">
+      <h2><span class="idx">9</span>Animações &amp; Transições</h2>
+      <p class="lead">Durações, curvas de easing e transições. Controladas por <code>MotionTokens.speed</code> (0-1) e <code>Theme.motion-enabled</code>.</p>
+
+      <ds-demo>
+        <div class="demo-preview">
+          <div class="ease-grid" style="margin:0; padding:20px; background:transparent; border:none;">
+            <div class="ease-item">
+              <div class="ease-name">response</div>
+              <div class="ease-val">cubic-bezier(0.2, 0.8, 0.2, 1)</div>
+              <div class="ease-canvas"><div class="ease-line" id="ease-response"></div></div>
+            </div>
+            <div class="ease-item">
+              <div class="ease-name">enter</div>
+              <div class="ease-val">cubic-bezier(0.16, 1, 0.3, 1)</div>
+              <div class="ease-canvas"><div class="ease-line" id="ease-enter"></div></div>
+            </div>
+            <div class="ease-item">
+              <div class="ease-name">spring</div>
+              <div class="ease-val">cubic-bezier(0.34, 1.35, 0.64, 1)</div>
+              <div class="ease-canvas"><div class="ease-line" id="ease-spring"></div></div>
+            </div>
+            <div class="ease-item">
+              <div class="ease-name">spring-soft</div>
+              <div class="ease-val">cubic-bezier(0.4, 1.2, 0.5, 1)</div>
+              <div class="ease-canvas"><div class="ease-line" id="ease-spring-soft"></div></div>
+            </div>
+            <div class="ease-item">
+              <div class="ease-name">elastic</div>
+              <div class="ease-val">cubic-bezier(0.5, 1.6, 0.5, 1)</div>
+              <div class="ease-canvas"><div class="ease-line" id="ease-elastic"></div></div>
+            </div>
+            <div class="ease-item">
+              <div class="ease-name">morph</div>
+              <div class="ease-val">cubic-bezier(0.4, 0.0, 0.2, 1)</div>
+              <div class="ease-canvas"><div class="ease-line" id="ease-morph"></div></div>
+            </div>
+          </div>
+        </div>
+        <div class="demo-controls">
+          <div class="control-row">
+            <label>Velocidade (speed)</label>
+            <input type="range" id="anim-speed" min="0" max="150" value="100">
+            <span class="value-badge" id="anim-speed-val">1.0×</span>
+          </div>
+          <div class="control-row">
+            <label>Duração base</label>
+            <input type="range" id="anim-dur" min="0" max="1000" value="240">
+            <span class="value-badge" id="anim-dur-val">240ms</span>
+          </div>
+          <div class="control-row">
+            <button onclick="ds.playAnim()">Reproduzir animação</button>
+          </div>
+        </div>
+      </ds-demo>
+
+      <table class="token-table">
+        <thead><tr><th style="width:24%">Token</th><th style="width:30%">Valor</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">dur-micro / dur-short / dur-long</td><td class="token-value">120ms / 220ms / 420ms (120ms se reduce-motion)</td><td class="token-slint">theme/tokens.slint:121-123</td><td><span class="token-status status-impl">implementado</span></td><td>Durações v5.</td></tr>
+          <tr><td class="token-name">motion-fast / medium / slow</td><td class="token-value">160ms / 240ms / 360ms (0ms se !motion-enabled)</td><td class="token-slint">theme.slint:39-41</td><td><span class="token-status status-impl">implementado</span></td><td>Durações do Theme.</td></tr>
+          <tr><td class="token-name">motion-tokens</td><td class="token-value">instant 0ms, micro 80ms, fast 160ms, medium 240ms, slow 360ms, xslow 500ms, stagger-base 24ms, stagger-max 200ms, hover 120ms, press 80ms, focus 100ms, reveal 300ms, morph 400ms, page 360ms, sheet 400ms, collapse 320ms, chromatic 600ms (todos × speed)</td><td class="token-slint">motion.slint:25-43</td><td><span class="token-status status-impl">implementado</span></td><td>Tokens de duração centralizados.</td></tr>
+          <tr><td class="token-name">curves</td><td class="token-value">response, enter, spring, spring-soft, spring-firm, elastic, morph, decel, accel, standard, emphasized (cubic-bezier)</td><td class="token-slint">motion.slint:5-18; theme.slint:5-8</td><td><span class="token-status status-impl">implementado</span></td><td>Curvas de easing.</td></tr>
+          <tr><td class="token-name">feedback</td><td class="token-value">140ms (ou 0ms)</td><td class="token-slint">theme.slint:111</td><td><span class="token-status status-impl">implementado</span></td><td>Feedback de interação.</td></tr>
+          <tr><td class="token-name">atmosphere</td><td class="token-value">560ms (ou 0ms)</td><td class="token-slint">theme.slint:112</td><td><span class="token-status status-impl">implementado</span></td><td>Transição de atmosfera/fundo.</td></tr>
+          <tr><td class="token-name">frost-transition</td><td class="token-value">600ms (ou 0ms)</td><td class="token-slint">theme.slint:22</td><td><span class="token-status status-impl">implementado</span></td><td>Transição de estado do frost.</td></tr>
+        </tbody>
+      </table>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Componentes de Animação</h3>
+      <div class="comp-grid">
+        <div class="comp-item"><div class="comp-name">HoverLift</div><div class="comp-file">motion.slint:45</div><span class="comp-tag tag-mobile">mobile</span><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">StaggerReveal</div><div class="comp-file">motion.slint:78</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">CoverZoom</div><div class="comp-file">motion.slint:105</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">IconMorph</div><div class="comp-file">motion.slint:132</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">HeartPop</div><div class="comp-file">motion.slint:167</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">GlassReflection</div><div class="comp-file">motion.slint:203</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">AnimatedTooltip</div><div class="comp-file">motion.slint:310</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">ContextMenu</div><div class="comp-file">motion.slint:346</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">SkeletonShimmer</div><div class="comp-file">motion.slint:286</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">SheetTransition</div><div class="comp-file">motion.slint:393</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">DragFeedback</div><div class="comp-file">motion.slint:256</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">PageTransition</div><div class="comp-file">motion.slint:380</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">SidebarAnimation</div><div class="comp-file">motion.slint:237</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">ChromaticTransition</div><div class="comp-file">motion.slint:193</div><span class="comp-tag tag-shared">shared</span></div>
+      </div>
+    </ds-section>
+
+    <!-- ICONOGRAFIA -->
+    <ds-section id="sec-icones">
+      <h2><span class="idx">10</span>Iconografia</h2>
+      <p class="lead">Ícones SVG usados na interface, dimensões e espessuras. Gerados a partir do HTML de referência (generate-data.mjs).</p>
+
+      <div class="icon-grid">
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12h14'/%3E%3Cpath d='M12 5l7 7-7 7'/%3E%3C/svg%3E" alt="play"><div class="icon-name">play.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='4' width='12' height='16' rx='2' ry='2'/%3E%3C/svg%3E" alt="pause"><div class="icon-name">pause.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L3 14h9l-10 12'/%3E%3C/svg%3E" alt="next"><div class="icon-name">next.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 2H3l10 12h-8'/%3E%3C/svg%3E" alt="prev"><div class="icon-name">prev.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 2L2 7l10 5 10-5-10-5z'/%3E%3Cpath d='M2 17l10 5 10-5'/%3E%3Cpath d='M12 22l10-5'/%3E%3C/svg%3E" alt="shuffle"><div class="icon-name">shuffle.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17 17v5h-5'/%3E%3Cpath d='M3 17v5h5'/%3E%3C/svg%3E" alt="repeat"><div class="icon-name">repeat.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6.5l4 4-4 4'/%3E%3C/svg%3E" alt="heart"><div class="icon-name">heart.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='white' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6.5l4 4-4 4'/%3E%3C/svg%3E" alt="heart-filled"><div class="icon-name">heart-filled.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='1'/%3E%3Ccircle cx='12' cy='12' r='4'/%3E%3C/svg%3E" alt="more"><div class="icon-name">more.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='11'/%3E%3Cpath d='M21.12 14.13A10 10 0 0 0 22 2c0-1.11-.09-2.2-.27-3.22'/%3E%3C/svg%3E" alt="search"><div class="icon-name">search.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 6H6m24 0H22m-8-2V4m0 0L4 12m8 8 8-8'/%3E%3C/svg%3E" alt="share"><div class="icon-name">share.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 5h14v14H5z'/%3E%3C/svg%3E" alt="volume"><div class="icon-name">volume.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 12a9 9 0 0 1-9 9m9-9a9 9 0 0 0-9-9m9 9H3'/%3E%3C/svg%3E" alt="device"><div class="icon-name">device.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M13 2L3 14h9l-10 12'/%3E%3C/svg%3E" alt="timer"><div class="icon-name">timer.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3C/svg%3E" alt="archive"><div class="icon-name">archive.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4'/%3E%3C/svg%3E" alt="download"><div class="icon-name">download.svg</div></div>
+        <div class="icon-item"><img src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 6L6 18M6 6l12 12'/%3E%3C/svg%3E" alt="close"><div class="icon-name">close.svg</div></div>
+      </div>
+
+      <table class="token-table">
+        <thead><tr><th style="width:24%">Token</th><th style="width:30%">Valor</th><th style="width:20%">Slint</th><th style="width:12%">Status</th><th>Descrição</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">icon-size</td><td class="token-value">22px desktop / 20px mobile</td><td class="token-slint">theme.slint:99</td><td><span class="token-status status-impl">implementado</span></td><td>Tamanho de ícone padrão.</td></tr>
+          <tr><td class="token-name">nav-icon-size</td><td class="token-value">18px</td><td class="token-slint">theme.slint:100</td><td><span class="token-status status-impl">implementado</span></td><td>Tamanho de ícone de navegação.</td></tr>
+          <tr><td class="token-name">frost-icon-size</td><td class="token-value">18px</td><td class="token-slint">theme.slint:14</td><td><span class="token-status status-impl">implementado</span></td><td>Tamanho de ícone frost (sidebar desktop).</td></tr>
+          <tr><td class="token-name">glyph-size</td><td class="token-value">20px padrão</td><td class="token-slint">components.slint:120</td><td><span class="token-status status-impl">implementado</span></td><td>Tamanho do glifo no componente Control.</td></tr>
+          <tr><td class="token-name">icon-stroke</td><td class="token-value">1.75px</td><td class="token-slint">generate-data.mjs:14</td><td><span class="token-status status-impl">implementado</span></td><td>Espessura do traço dos SVGs gerados.</td></tr>
+          <tr><td class="token-name">icon-fill</td><td class="token-value">white para play/pause/next/prev, none para os demais</td><td class="token-slint">generate-data.mjs:13</td><td><span class="token-status status-impl">implementado</span></td><td>Preenchimento dos ícones de transporte.</td></tr>
+        </tbody>
+      </table>
+
+      <p class="muted" style="margin-top:16px; font-size:12px;">Total de ícones: 72 SVG na pasta assets/ + 11 ícones desktop em assets/desktop/. Capas de álbum: 27 SVGs geométricos gerados pelo gerador.</p>
+    </ds-section>
+
+    <!-- COMPONENTES -->
+    <ds-section id="sec-componentes">
+      <h2><span class="idx">11</span>Componentes Visuais</h2>
+      <p class="lead">Todos os componentes visuais encontrados na pasta <code>crates/kazzu-app/ui</code>, organizados por plataforma.</p>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:20px 0 12px; color:var(--ds-ink);">Compartilhados (Mobile + Desktop)</h3>
+      <div class="comp-grid">
+        <div class="comp-item"><div class="comp-name">Brand</div><div class="comp-file">app.slint:38</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Glass</div><div class="comp-file">components.slint:20</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">FrostSurface</div><div class="comp-file">components.slint:60</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">ChromeSurface</div><div class="comp-file">components.slint:76</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">InsetSurface</div><div class="comp-file">components.slint:88</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">SelectionMark</div><div class="comp-file">components.slint:95</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Control</div><div class="comp-file">components.slint:105</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">ChromeControl</div><div class="comp-file">components.slint:210</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Section</div><div class="comp-file">components.slint:219</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Cover</div><div class="comp-file">components.slint:227</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">EntryRow</div><div class="comp-file">components.slint:274</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">ChromeRow</div><div class="comp-file">components.slint:331</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">SliderBar</div><div class="comp-file">components.slint:336</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">SearchField</div><div class="comp-file">components.slint:370</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Label</div><div class="comp-file">components.slint:6</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">KazzuBackdrop</div><div class="comp-file">backdrop.slint:4</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">AppWindow</div><div class="comp-file">app.slint:45</div><span class="comp-tag tag-shared">shared</span></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Exclusivos Mobile</h3>
+      <div class="comp-grid">
+        <div class="comp-item"><div class="comp-name">MiniPlayer</div><div class="comp-file">player.slint:100</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayButton</div><div class="comp-file">player.slint:10</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">LikeButton</div><div class="comp-file">player.slint:36</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Transport</div><div class="comp-file">player.slint:41</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Progress</div><div class="comp-file">player.slint:55</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">MiniPlayback</div><div class="comp-file">player.slint:63</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">VolumeButtons</div><div class="comp-file">player.slint:76</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">MiniTrack</div><div class="comp-file">player.slint:84</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Stage</div><div class="comp-file">player.slint:173</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayerGlyph</div><div class="comp-file">player.slint:213</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayerLower</div><div class="comp-file">player.slint:226</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayerTrackInfo</div><div class="comp-file">player.slint:316</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayerLyrics</div><div class="comp-file">player.slint:366</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Player</div><div class="comp-file">player.slint:406</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayerActionPanel</div><div class="comp-file">player.slint:573</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlayerSheet</div><div class="comp-file">player.slint:719</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">ProfileMenu</div><div class="comp-file">player.slint:796</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">MenuRow</div><div class="comp-file">player-menu.slint:8</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">MenuTile</div><div class="comp-file">player-menu.slint:29</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">MenuGroup</div><div class="comp-file">player-menu.slint:52</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Home</div><div class="comp-file">browse.slint:156</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Explore</div><div class="comp-file">browse.slint:189</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Library</div><div class="comp-file">browse.slint:245</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Search</div><div class="comp-file">browse.slint:273</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlaylistPage</div><div class="comp-file">browse.slint:299</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Settings</div><div class="comp-file">pages.slint:241</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Together</div><div class="comp-file">pages.slint:7</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Replay</div><div class="comp-file">replay.slint:73</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">ReplayStory</div><div class="comp-file">replay.slint:125</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Chips</div><div class="comp-file">browse.slint:7</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">SongGrid</div><div class="comp-file">browse.slint:30</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlaylistGrid</div><div class="comp-file">browse.slint:110</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">SongList</div><div class="comp-file">browse.slint:208</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">Sidebar</div><div class="comp-file">sidebar.slint:74</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">SidebarFrame</div><div class="comp-file">sidebar.slint:11</div><span class="comp-tag tag-mobile">mobile</span></div>
+        <div class="comp-item"><div class="comp-name">PlaylistRow</div><div class="comp-file">sidebar.slint:27</div><span class="comp-tag tag-mobile">mobile</span></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Exclusivos Desktop</h3>
+      <div class="comp-grid">
+        <div class="comp-item"><div class="comp-name">DesktopShell</div><div class="comp-file">desktop-shell.slint:319</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskButton</div><div class="comp-file">desktop-components.slint:28</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskChromeButton</div><div class="comp-file">desktop-components.slint:120</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskNavButton</div><div class="comp-file">desktop-components.slint:125</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskTab</div><div class="comp-file">desktop-components.slint:130</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskToggle</div><div class="comp-file">desktop-components.slint:134</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskHeading</div><div class="comp-file">desktop-components.slint:152</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskCover</div><div class="comp-file">desktop-components.slint:158</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskCard</div><div class="comp-file">desktop-components.slint:163</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskShelf</div><div class="comp-file">desktop-components.slint:200</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskStrip</div><div class="comp-file">desktop-components.slint:211</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskTrack</div><div class="comp-file">desktop-components.slint:222</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskTransport</div><div class="comp-file">desktop-shell.slint:13</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskProgress</div><div class="comp-file">desktop-shell.slint:33</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskPlaybackBar</div><div class="comp-file">desktop-shell.slint:49</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskAside</div><div class="comp-file">desktop-shell.slint:156</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskDialog</div><div class="comp-file">desktop-shell.slint:284</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DesktopNowPlaying</div><div class="comp-file">desktop-now-playing.slint:18</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskNotice</div><div class="comp-file">desktop-pages.slint:7</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskResults</div><div class="comp-file">desktop-pages.slint:14</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskBrowse</div><div class="comp-file">desktop-pages.slint:81</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskLibrary</div><div class="comp-file">desktop-pages.slint:171</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskDetail</div><div class="comp-file">desktop-pages.slint:238</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">DeskSettings</div><div class="comp-file">desktop-pages.slint:322</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">ImmersiveFrostSidebar</div><div class="comp-file">immersive-frost-sidebar.slint:58</div><span class="comp-tag tag-desktop">desktop</span></div>
+        <div class="comp-item"><div class="comp-name">FrostItem</div><div class="comp-file">immersive-frost-sidebar.slint:4</div><span class="comp-tag tag-desktop">desktop</span></div>
+      </div>
+
+      <h3 style="font-family:var(--ds-font-display); font-size:16px; font-weight:800; margin:32px 0 12px; color:var(--ds-ink);">Globais / Estilos</h3>
+      <div class="comp-grid">
+        <div class="comp-item"><div class="comp-name">Theme</div><div class="comp-file">theme.slint:10</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">KazzuStyle</div><div class="comp-file">theme.slint:66</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">MotionCurve</div><div class="comp-file">motion.slint:7</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">MotionTokens</div><div class="comp-file">motion.slint:21</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Catalog</div><div class="comp-file">catalog.slint:12</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Session</div><div class="comp-file">state.slint:8</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">AppState</div><div class="comp-file">theme/app-contract.slint:50</div><span class="comp-tag tag-shared">shared</span></div>
+        <div class="comp-item"><div class="comp-name">Metrics</div><div class="comp-file">app.slint:24</div><span class="comp-tag tag-shared">shared</span></div>
+      </div>
+    </ds-section>
+
+    <!-- ESTADOS INTERATIVOS -->
+    <ds-section id="sec-estados">
+      <h2><span class="idx">12</span>Estados Interativos</h2>
+      <p class="lead">Hover, pressed, selected, focused e disabled — implementados em todos os controles interativos via <code>TouchArea</code> e <code>FocusScope</code>.</p>
+
+      <ds-demo>
+        <div class="demo-preview">
+          <div class="states-grid" style="margin:0; padding:20px; background:transparent; border:none;">
+            <div class="state-item" style="background:rgba(255,107,0,0.09); border-color:rgba(255,107,0,0.3);">
+              <span class="state-name">Hover</span>
+              <div style="width:32px; height:32px; border-radius:8px; background:var(--ds-accent); margin:0 auto 8px; transform:scale(1.02);"></div>
+              <span class="state-badge">tap.has-hover</span>
+            </div>
+            <div class="state-item" style="background:rgba(255,107,0,0.15); border-color:rgba(255,107,0,0.5);">
+              <span class="state-name">Pressed</span>
+              <div style="width:32px; height:32px; border-radius:8px; background:var(--ds-accent); margin:0 auto 8px; transform:scale(0.89);"></div>
+              <span class="state-badge">tap.pressed</span>
+            </div>
+            <div class="state-item" style="background:rgba(255,107,0,0.22); border-color:var(--ds-accent);">
+              <span class="state-name">Selected</span>
+              <div style="width:32px; height:32px; border-radius:8px; background:var(--ds-accent); margin:0 auto 8px;"></div>
+              <span class="state-badge">selected</span>
+            </div>
+            <div class="state-item" style="border:2px solid var(--ds-accent); background:rgba(255,107,0,0.08);">
+              <span class="state-name">Focused</span>
+              <div style="width:32px; height:32px; border-radius:8px; background:#201f1d; margin:0 auto 8px;"></div>
+              <span class="state-badge">keyboard.has-focus</span>
+            </div>
+            <div class="state-item" style="opacity:0.45; background:#101112; border-color:#2b2d30;">
+              <span class="state-name">Disabled</span>
+              <div style="width:32px; height:32px; border-radius:8px; background:#2b2d30; margin:0 auto 8px; opacity:0.6;"></div>
+              <span class="state-badge">enabled == false</span>
+            </div>
+          </div>
+        </div>
+        <div class="demo-controls">
+          <div class="control-row">
+            <label>Hover opacity</label>
+            <input type="range" id="state-hover" min="0" max="50" value="9">
+            <span class="value-badge" id="state-hover-val">0.09</span>
+          </div>
+          <div class="control-row">
+            <label>Pressed opacity</label>
+            <input type="range" id="state-pressed" min="0" max="50" value="15">
+            <span class="value-badge" id="state-pressed-val">0.15</span>
+          </div>
+          <div class="control-row">
+            <label>Selected opacity</label>
+            <input type="range" id="state-selected" min="0" max="50" value="22">
+            <span class="value-badge" id="state-selected-val">0.22</span>
+          </div>
+          <div class="control-row">
+            <label>Disabled opacity</label>
+            <input type="range" id="state-disabled" min="0" max="100" value="45">
+            <span class="value-badge" id="state-disabled-val">0.45</span>
+          </div>
+        </div>
+      </ds-demo>
+
+      <table class="token-table">
+        <thead><tr><th style="width:20%">Estado</th><th style="width:26%">Token / Propriedade</th><th style="width:22%">Slint</th><th style="width:14%">Status</th><th>Efeito Visual</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">Hover</td><td class="token-value">tap.has-hover</td><td class="token-slint">components.slint (Control, EntryRow, etc.)</td><td><span class="token-status status-impl">implementado</span></td><td>Cor hover (text.alpha 0.09 dark / 0.07 light), elevação, scale 1.02, sombra.</td></tr>
+          <tr><td class="token-name">Pressed</td><td class="token-value">tap.pressed</td><td class="token-slint">components.slint (Control, EntryRow, etc.)</td><td><span class="token-status status-impl">implementado</span></td><td>Cor pressed (text.alpha 0.15 dark / 0.12 light), scale reduzido (0.89 ícone / 0.96 linha).</td></tr>
+          <tr><td class="token-name">Selected</td><td class="token-value">selected</td><td class="token-slint">components.slint (Control, SelectionMark, EntryRow)</td><td><span class="token-status status-impl">implementado</span></td><td>Cor selected (accent.alpha 0.22 dark / 0.15 light), marca de seleção (2px × 18px).</td></tr>
+          <tr><td class="token-name">Focused</td><td class="token-value">keyboard.has-focus</td><td class="token-slint">components.slint (Control, ChromeControl, DeskButton)</td><td><span class="token-status status-impl">implementado</span></td><td>Borda de foco 2px cor accent, estilos de foco nos controles.</td></tr>
+          <tr><td class="token-name">Disabled</td><td class="token-value">enabled == false</td><td class="token-slint">components.slint:144 (opacity 0.45); desktop-components.slint:79 (opacity 0.42)</td><td><span class="token-status status-impl">implementado</span></td><td>Opacidade reduzida 0.45 (mobile) / 0.42 (desktop), interação bloqueada.</td></tr>
+          <tr><td class="token-name">Selected Hover</td><td class="token-value">selected + hover</td><td class="token-slint">theme.slint:85</td><td><span class="token-status status-impl">implementado</span></td><td>accent.alpha 0.27 dark / 0.19 light.</td></tr>
+          <tr><td class="token-name">Selected Pressed</td><td class="token-value">selected + pressed</td><td class="token-slint">theme.slint:86</td><td><span class="token-status status-impl">implementado</span></td><td>accent.alpha 0.32 dark / 0.23 light.</td></tr>
+          <tr><td class="token-name">Layer Hover</td><td class="token-value">layer-hover</td><td class="token-slint">theme.slint:83</td><td><span class="token-status status-impl">implementado</span></td><td>surface.mix(text, 0.90).</td></tr>
+          <tr><td class="token-name">Layer Pressed</td><td class="token-value">layer-pressed</td><td class="token-slint">theme.slint:84</td><td><span class="token-status status-impl">implementado</span></td><td>surface.mix(text, 0.84).</td></tr>
+        </tbody>
+      </table>
+
+      <p class="muted" style="margin-top:16px; font-size:12px;">Todos os estados usam animação de <code>background</code> com duração <code>KazzuStyle.feedback</code> (140ms) e easing <code>MotionCurve.response</code>.</p>
+    </ds-section>
+
+    <!-- RESPONSIVIDADE -->
+    <ds-section id="sec-responsividade">
+      <h2><span class="idx">13</span>Responsividade</h2>
+      <p class="lead">Comportamento em desktop e mobile. O app troca de layout em 900px (conforme README.md:3). Breakpoints do Slint: compact &lt; 600px, wide &gt;= 1100px, desktop &gt;= 740px.</p>
+
+      <div class="bp-grid">
+        <div class="bp-item">
+          <div class="bp-name">Mobile</div>
+          <span class="bp-val">window-w &lt; 600px</span>
+          <div class="bp-visual"><div class="bp-marker" style="left:50%;"></div></div>
+          <ul style="font-size:12px; color:var(--ds-ink-2); margin-top:10px;">
+            <li>Coluna única, miniplayer inferior</li>
+            <li>Navegação inferior (3 destinos + busca)</li>
+            <li>Sidebar colapsada por padrão</li>
+            <li>radius-dock: 20px</li>
+            <li>icon-size: 20px</li>
+            <li>page-title: 28px</li>
+            <li>blur: 12px (qualidade 1)</li>
+            <li>drop-shadow: ativo em componentes</li>
+          </ul>
+        </div>
+        <div class="bp-item">
+          <div class="bp-name">Desktop</div>
+          <span class="bp-val">width &gt;= 740px</span>
+          <div class="bp-visual"><div class="bp-marker" style="left:74%;"></div></div>
+          <ul style="font-size:12px; color:var(--ds-ink-2); margin-top:10px;">
+            <li>Sidebar lateral (232px / 64px colapsada)</li>
+            <li>Barra superior (44px)</li>
+            <li>Painel lateral direito (Tocando agora)</li>
+            <li>Miniplayer superior</li>
+            <li>Playback bar inferior</li>
+            <li>radius-dock: 0px</li>
+            <li>icon-size: 22px</li>
+            <li>page-title: 30px</li>
+            <li>drop-shadow: 0px em superfícies (usam vidro)</li>
+          </ul>
+        </div>
+        <div class="bp-item">
+          <div class="bp-name">Wide</div>
+          <span class="bp-val">window-w &gt;= 1100px</span>
+          <div class="bp-visual"><div class="bp-marker" style="left:100%;"></div></div>
+          <ul style="font-size:12px; color:var(--ds-ink-2); margin-top:10px;">
+            <li>Layout wide completo</li>
+            <li>gutter: 32px</li>
+            <li>Painel now-playing expansível</li>
+            <li>Sidebar expandida por padrão</li>
+          </ul>
+        </div>
+        <div class="bp-item">
+          <div class="bp-name">Transition</div>
+          <span class="bp-val">900px</span>
+          <div class="bp-visual"><div class="bp-marker" style="left:90%;"></div></div>
+          <ul style="font-size:12px; color:var(--ds-ink-2); margin-top:10px;">
+            <li>Troca de modo telefone/PC (README.md:3)</li>
+            <li>Animação de rail: 220-240ms</li>
+            <li>Curva: cubic-bezier(0.22, 1.0, 0.36, 1.0)</td>
+          </ul>
+        </div>
+      </div>
+
+      <table class="token-table">
+        <thead><tr><th style="width:20%">Token</th><th style="width:30%">Mobile</th><th style="width:30%">Desktop</th><th style="width:20%">Slint</th></tr></thead>
+        <tbody>
+          <tr><td class="token-name">compact / wide</td><td class="token-value">window-w &lt; 600px</td><td class="token-value">window-w &gt;= 1100px</td><td class="token-slint">theme/tokens.slint:17-18</td></tr>
+          <tr><td class="token-name">desktop layout</td><td class="token-value">—</td><td class="token-value">width &gt;= 740px</td><td class="token-slint">theme.slint:61</td></tr>
+          <tr><td class="token-name">gutter</td><td class="token-value">16px (&lt;368) / 20px (&lt;600)</td><td class="token-value">32px (&gt;=600)</td><td class="token-slint">theme/tokens.slint:19</td></tr>
+          <tr><td class="token-name">radius-dock</td><td class="token-value">20px</td><td class="token-value">0px</td><td class="token-slint">theme.slint:97</td></tr>
+          <tr><td class="token-name">icon-size</td><td class="token-value">20px</td><td class="token-value">22px</td><td class="token-slint">theme.slint:99</td></tr>
+          <tr><td class="token-name">page-title</td><td class="token-value">28px</td><td class="token-value">30px</td><td class="token-slint">theme.slint:105</td></tr>
+          <tr><td class="token-name">backdrop-blur (componentes)</td><td class="token-value">12px / 16px / 24px</td><td class="token-value">frost-blur 16px</td><td class="token-slint">components.slint:40; theme.slint:16</td></tr>
+          <tr><td class="token-name">drop-shadow</td><td class="token-value">ativo (16px blur)</td><td class="token-value">0px (vidro)</td><td class="token-slint">components.slint:41-42</td></tr>
+        </tbody>
+      </table>
+
+      <p class="muted" style="margin-top:16px; font-size:12px;">Layout mobile: min-width 320px, min-height 480px, preferred 390×844. Layout desktop: preferred 1366×844 (ou 1200×750 no preview desktop).</p>
+    </ds-section>
+  </ds-main>
+
+  <ds-footer>
+    <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:12px;">
+      <div>
+        <strong>Kazzu Design System</strong> v0.6.0 — Slint 1.19<br>
+        Extraído exclusivamente de <code>~/kazzu/crates/kazzu-app/ui</code> na branch <code>main</code><br>
+        Nenhum token, componente ou efeito foi inventado. Todos derivados dos arquivos Slint originais.
+      </div>
+      <div>
+        <a href="kazzu-design-tokens.json" style="color:var(--ds-accent-2);">kazzu-design-tokens.json</a> ·
+        <a href="kazzu-design-tokens.css" style="color:var(--ds-accent-2);">kazzu-design-tokens.css</a>
+      </div>
+    </div>
+    <p class="note">Este HTML é autossuficiente, funciona offline e não depende de bibliotecas externas. Valores copiáveis e localização exata de cada token no código Slint estão incluídos em cada seção.</p>
+  </ds-footer>
+</ds-shell>
+
+<div class="copy-notice" id="copy-notice">Copiado para a área de transferência!</div>
+
+<script>
+const ds = {
+  go: function(id) {
+    document.querySelectorAll('ds-section').forEach(s => s.classList.add('hidden'));
+    document.querySelectorAll('ds-nav button').forEach(b => b.classList.remove('active'));
+    const sec = document.getElementById('sec-' + id);
+    const btn = document.getElementById('nav-' + id);
+    if (sec) sec.classList.remove('hidden');
+    if (btn) btn.classList.add('active');
+    sec && sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  },
+  copy: function(text, btn) {
+    navigator.clipboard.writeText(text).then(() => {
+      const notice = document.getElementById('copy-notice');
+      notice.classList.add('show');
+      setTimeout(() => notice.classList.remove('show'), 1800);
+      const orig = btn.textContent;
+      btn.textContent = '✓';
+      setTimeout(() => btn.textContent = orig, 1000);
+    });
+  },
+  applyGlass: function() {
+    const blur = document.getElementById('glass-blur').value + 'px';
+    const opacity = (document.getElementById('glass-opacity').value / 100).toFixed(2);
+    const border = document.getElementById('glass-border').value;
+    const radius = document.getElementById('glass-radius').value + 'px';
+    const preview = document.querySelector('.glass-demo');
+    preview.style.backdropFilter = 'blur(' + blur + ')';
+    preview.style.background = 'rgba(255,255,255,' + opacity + ')';
+    preview.style.borderColor = border;
+    preview.style.borderRadius = radius;
+    document.getElementById('glass-blur-val').textContent = blur;
+    document.getElementById('glass-opacity-val').textContent = opacity;
+    document.getElementById('glass-border-val').textContent = border;
+    document.getElementById('glass-radius-val').textContent = radius;
+  },
+  resetGlass: function() {
+    document.getElementById('glass-blur').value = 12;
+    document.getElementById('glass-opacity').value = 86;
+    document.getElementById('glass-border').value = '#ffffff75';
+    document.getElementById('glass-radius').value = 16;
+    this.applyGlass();
+  },
+  applyGrain: function() {
+    const val = document.getElementById('grain-opacity').value;
+    const scale = document.getElementById('grain-scale').value;
+    const opacity = (val / 100 * 0.06).toFixed(3);
+    document.getElementById('grain-opacity-val').textContent = opacity + ' (' + val + '%)';
+    document.getElementById('grain-scale-val').textContent = scale + '×';
+  },
+  playAnim: function() {
+    document.querySelectorAll('.ease-line').forEach(el => {
+      el.style.width = '0%';
+      setTimeout(() => el.style.width = '100%', 50);
+    });
+  }
+};
+
+// Range value updates
+document.querySelectorAll('input[type=range]').forEach(input => {
+  input.addEventListener('input', function() {
+    const id = this.id;
+    const val = this.value;
+    const display = document.getElementById(id + '-val');
+    if (display) {
+      if (id === 'glass-blur') display.textContent = val + 'px';
+      else if (id === 'glass-opacity') display.textContent = (val/100).toFixed(2);
+      else if (id === 'glass-border') display.textContent = document.getElementById('glass-border').value;
+      else if (id === 'glass-radius') display.textContent = val + 'px';
+      else if (id === 'grain-opacity') display.textContent = (val/100*0.06).toFixed(3) + ' (' + val + '%)';
+      else if (id === 'grain-scale') display.textContent = val + '×';
+      else if (id === 'blob1-opacity') display.textContent = (val/100).toFixed(2);
+      else if (id === 'blob2-opacity') display.textContent = (val/100).toFixed(3);
+      else if (id === 'blob3-opacity') display.textContent = (val/100).toFixed(3);
+      else if (id === 'ambient-color') display.textContent = document.getElementById('ambient-color').value;
+      else if (id === 'shadow-blur') display.textContent = val + 'px';
+      else if (id === 'shadow-offset') display.textContent = val + 'px';
+      else if (id === 'shadow-color') display.textContent = document.getElementById('shadow-color').value;
+      else if (id === 'state-hover') display.textContent = (val/100).toFixed(2);
+      else if (id === 'state-pressed') display.textContent = (val/100).toFixed(2);
+      else if (id === 'state-selected') display.textContent = (val/100).toFixed(2);
+      else if (id === 'state-disabled') display.textContent = (val/100).toFixed(2);
+      else if (id === 'anim-speed') display.textContent = (val/100).toFixed(2) + '×';
+      else if (id === 'anim-dur') display.textContent = val + 'ms';
+    }
+  });
+});
+
+// Initialize
+ds.applyGlass();
+ds.go('ambiente');
+</script>
+
+</body>
+</html>

@@ -1,0 +1,1967 @@
+{
+  "$schema": "https://kazzu.app/design-system/v1/schema.json",
+  "name": "Kazzu Design System",
+  "version": "0.6.0",
+  "description": "Design tokens do Kazzu Universal (Slint 1.19), extraídos exclusivamente da pasta crates/kazzu-app/ui na branch main. Fonte de referência para implementações e IAs.",
+  "source": {
+    "folder": "crates/kazzu-app/ui",
+    "branch": "main",
+    "files": [
+      "theme/tokens.slint",
+      "theme.slint",
+      "components.slint",
+      "motion.slint",
+      "desktop-components.slint",
+      "backdrop.slint",
+      "app.slint",
+      "catalog.slint",
+      "sidebar.slint",
+      "player.slint",
+      "desktop-shell.slint",
+      "desktop-now-playing.slint",
+      "desktop-pages.slint",
+      "browse.slint",
+      "pages.slint",
+      "player-panel.slint",
+      "player-menu.slint",
+      "replay.slint",
+      "replay-state.slint",
+      "animation-gallery.slint",
+      "uso.slint",
+      "SIDEBAR_CORRECAO.md",
+      "README.md",
+      "slint-project.json",
+      "preview.sh",
+      "generate-data.mjs",
+      "desktop-preview-state.slint.inc",
+      "desktop-preview.slint",
+      "immersive-frost-sidebar.slint",
+      "immersive-frost-preview.slint"
+    ],
+    "slint-edition": "1.19",
+    "app-version": "Kazzu 0.6.0"
+  },
+  "meta": {
+    "locale": "pt-BR",
+    "text-direction": "ltr",
+    "default-font-family": "Roboto Flex",
+    "breakpoint-mobile": 600,
+    "breakpoint-desktop": 740,
+    "breakpoint-wide": 1100,
+    "color-scheme": ["light", "dark", "oled", "auto"],
+    "reduce-motion-supported": true,
+    "reduce-transparency-supported": true,
+    "blur-supported": true,
+    "glass-by-default": true
+  },
+  "tokens": {
+    "ambiente": {
+      "dark": {
+        "type": "boolean",
+        "value": true,
+        "slint": "theme/tokens.slint:9",
+        "status": "implemented",
+        "description": "Modo escuro ativo. Controlado pelo Rust e sincronizado com o tema do sistema."
+      },
+      "oled": {
+        "type": "boolean",
+        "value": false,
+        "slint": "theme/tokens.slint:10",
+        "status": "implemented",
+        "description": "AMOLED: preto absoluto (#000000) em superfícies."
+      },
+      "quality": {
+        "type": "integer",
+        "value": 1,
+        "slint": "theme/tokens.slint:11",
+        "status": "implemented",
+        "description": "Nível de qualidade visual. Controla intensidade do blur (1=12px, 2=24px, 3=32px)."
+      },
+      "reduce-transparency": {
+        "type": "boolean",
+        "value": false,
+        "slint": "theme/tokens.slint:12",
+        "status": "implemented",
+        "description": "Desativa transparência. Substitui vidro por superfícies sólidas."
+      },
+      "reduce-motion": {
+        "type": "boolean",
+        "value": false,
+        "slint": "theme/tokens.slint:13",
+        "status": "implemented",
+        "description": "Reduz ou desativa animações. Durações colapsam para 0ms ou 120ms."
+      },
+      "blur-supported": {
+        "type": "boolean",
+        "value": true,
+        "slint": "theme/tokens.slint:14",
+        "status": "implemented",
+        "description": "Indica se o backend suporta backdrop-blur."
+      },
+      "glass-on": {
+        "type": "boolean",
+        "value": "quality > 0 && blur-supported && !reduce-transparency",
+        "slint": "theme/tokens.slint:16",
+        "status": "implemented",
+        "description": "Derivado: vidro ativado quando qualidade > 0, blur suportado e transparência não reduzida."
+      },
+      "compact": {
+        "type": "boolean",
+        "value": "window-w < 600px",
+        "slint": "theme/tokens.slint:17",
+        "status": "implemented",
+        "description": "Layout compacto (mobile) quando largura < 600px."
+      },
+      "wide": {
+        "type": "boolean",
+        "value": "window-w >= 1100px",
+        "slint": "theme/tokens.slint:18",
+        "status": "implemented",
+        "description": "Layout wide quando largura >= 1100px."
+      },
+      "gutter": {
+        "type": "length",
+        "value": "window-w < 368px ? 16px : window-w < 600px ? 20px : 32px",
+        "slint": "theme/tokens.slint:19",
+        "status": "implemented",
+        "description": "Margem lateral adaptativa: 16px (<368px), 20px (<600px), 32px (>=600px)."
+      }
+    },
+    "cores-paleta-material-you": {
+      "palette-solar": {
+        "type": "color",
+        "value": "#ff6b00",
+        "slint": "theme/tokens.slint:23",
+        "status": "implemented",
+        "description": "Cor primária da paleta Solar (laranja vibrante)."
+      },
+      "palette-cyber": {
+        "type": "color",
+        "value": "#ff3377",
+        "slint": "theme/tokens.slint:24",
+        "status": "implemented",
+        "description": "Cor primária da paleta Cyber (rosa neon)."
+      },
+      "palette-ametista": {
+        "type": "color",
+        "value": "#9d4edd",
+        "slint": "theme/tokens.slint:25",
+        "status": "implemented",
+        "description": "Cor primária da paleta Ametista (roxo)."
+      },
+      "palette-esmeralda": {
+        "type": "color",
+        "value": "#10b981",
+        "slint": "theme/tokens.slint:26",
+        "status": "implemented",
+        "description": "Cor primária da paleta Esmeralda (verde)."
+      },
+      "palette-cobalto": {
+        "type": "color",
+        "value": "#3a86ff",
+        "slint": "theme/tokens.slint:27",
+        "status": "implemented",
+        "description": "Cor primária da paleta Cobalto (azul)."
+      },
+      "palette-ouro": {
+        "type": "color",
+        "value": "#e0a96d",
+        "slint": "theme/tokens.slint:28",
+        "status": "implemented",
+        "description": "Cor primária da paleta Ouro (âmbar)."
+      },
+      "accent-primary": {
+        "type": "color",
+        "value": "[#ff6b00, #ff3377, #9d4edd, #10b981, #3a86ff, #e0a96d][clamp(palette, 0, 5)]",
+        "slint": "theme/tokens.slint:29",
+        "status": "implemented",
+        "description": "Cor de destaque primária selecionada pelo índice da paleta (0-5)."
+      },
+      "accent-secondary": {
+        "type": "color",
+        "value": "[#ffa858, #ff7fa8, #c77dff, #00f5d4, #00b4d8, #ffd166][clamp(palette, 0, 5)]",
+        "slint": "theme/tokens.slint:30",
+        "status": "implemented",
+        "description": "Cor de destaque secundária selecionada pelo índice da paleta (0-5)."
+      },
+      "palette-base": {
+        "type": "color",
+        "value": "[#120a05, #160710, #11071c, #041410, #070e1c, #0a0a0c][clamp(palette, 0, 5)]",
+        "slint": "theme/tokens.slint:31",
+        "status": "implemented",
+        "description": "Cor base de fundo selecionada pelo índice da paleta (0-5)."
+      },
+      "accent-light": {
+        "type": "color",
+        "value": "[#a33e00, #b50d49, #7122a9, #047657, #1d58b0, #83501d][clamp(palette, 0, 5)]",
+        "slint": "theme/tokens.slint:32",
+        "status": "implemented",
+        "description": "Cor de destaque clara (para modo claro) selecionada pelo índice da paleta (0-5)."
+      }
+    },
+    "cores-superficie": {
+      "paper": {
+        "type": "color",
+        "value": "oled ? #000000 : dark ? palette-base : #f3f4f6",
+        "slint": "theme/tokens.slint:40",
+        "status": "implemented",
+        "description": "Superfície principal (paper). Preto absoluto em AMOLED, palette-base no escuro, #f3f4f6 no claro."
+      },
+      "paper-2": {
+        "type": "color",
+        "value": "dark ? #16171a : #fcfdfe",
+        "slint": "theme/tokens.slint:41",
+        "status": "implemented",
+        "description": "Superfície secundária ligeiramente elevada."
+      },
+      "paper-3": {
+        "type": "color",
+        "value": "dark ? #25262a : #e5e6e9",
+        "slint": "theme/tokens.slint:42",
+        "status": "implemented",
+        "description": "Superfície terciária."
+      },
+      "ink": {
+        "type": "color",
+        "value": "dark ? #fdf6ec : #0f1217",
+        "slint": "theme/tokens.slint:43",
+        "status": "implemented",
+        "description": "Texto principal (tinta). Off-white quente no escuro, quase preto no claro."
+      },
+      "ink-2": {
+        "type": "color",
+        "value": "dark ? #fdf6ecc2 : #4d5057",
+        "slint": "theme/tokens.slint:44",
+        "status": "implemented",
+        "description": "Texto secundário com opacidade."
+      },
+      "muted": {
+        "type": "color",
+        "value": "dark ? #fdf6ec94 : #696c72",
+        "slint": "theme/tokens.slint:45",
+        "status": "implemented",
+        "description": "Texto muted/desativado."
+      },
+      "rule": {
+        "type": "color",
+        "value": "dark ? #2b2d30 : #d8d9dc",
+        "slint": "theme/tokens.slint:46",
+        "status": "implemented",
+        "description": "Linha divisória / regra visual."
+      },
+      "accent": {
+        "type": "color",
+        "value": "dark ? accent-primary : accent-light",
+        "slint": "theme/tokens.slint:47",
+        "status": "implemented",
+        "description": "Cor de destaque ativa (primária no escuro, clara no claro)."
+      },
+      "accent-ink": {
+        "type": "color",
+        "value": "dark ? #1a0a06 : #fffaf5",
+        "slint": "theme/tokens.slint:48",
+        "status": "implemented",
+        "description": "Texto sobre fundo de destaque (alto contraste)."
+      },
+      "focus": {
+        "type": "color",
+        "value": "dark ? accent-secondary : accent-light",
+        "slint": "theme/tokens.slint:49",
+        "status": "implemented",
+        "description": "Cor de foco de acessibilidade."
+      },
+      "error": {
+        "type": "color",
+        "value": "dark ? #f97770 : #b7191c",
+        "slint": "theme/tokens.slint:50",
+        "status": "implemented",
+        "description": "Cor de erro."
+      },
+      "success": {
+        "type": "color",
+        "value": "dark ? #68ca80 : #146d34",
+        "slint": "theme/tokens.slint:51",
+        "status": "implemented",
+        "description": "Cor de sucesso."
+      },
+      "bubble": {
+        "type": "color",
+        "value": "dark ? #595b5f : #fcfdfe",
+        "slint": "theme/tokens.slint:52",
+        "status": "implemented",
+        "description": "Cor de bolha/avatar."
+      },
+      "primary": {
+        "type": "color",
+        "value": "dark ? #f2f3f6 : #0f1217",
+        "slint": "theme/tokens.slint:53",
+        "status": "implemented",
+        "description": "Cor primária de superfície invertida."
+      },
+      "primary-ink": {
+        "type": "color",
+        "value": "dark ? #0a0b0e : #fbfcfd",
+        "slint": "theme/tokens.slint:54",
+        "status": "implemented",
+        "description": "Texto sobre superfície primária invertida."
+      }
+    },
+    "vidro-glassmorphism": {
+      "glass-fill-hi": {
+        "type": "color",
+        "value": "dark ? #ffffff29 : #ffffffcc",
+        "slint": "theme/tokens.slint:33",
+        "status": "implemented",
+        "description": "Preenchimento de vidro alta opacidade."
+      },
+      "glass-fill-mid": {
+        "type": "color",
+        "value": "dark ? #ffffff0a : #ffffff66",
+        "slint": "theme/tokens.slint:34",
+        "status": "implemented",
+        "description": "Preenchimento de vidro opacidade média."
+      },
+      "glass-fill-lo": {
+        "type": "color",
+        "value": "dark ? #ffffff14 : #ffffff99",
+        "slint": "theme/tokens.slint:35",
+        "status": "implemented",
+        "description": "Preenchimento de vidro baixa opacidade."
+      },
+      "glass-tint": {
+        "type": "color",
+        "value": "dark ? #343539bd : #fbfcfd8a",
+        "slint": "theme/tokens.slint:57",
+        "status": "implemented",
+        "description": "Tinta do vidro (fundo translúcido)."
+      },
+      "glass-tint-sheet": {
+        "type": "color",
+        "value": "dark ? #313336c2 : #f9fafb9e",
+        "slint": "theme/tokens.slint:58",
+        "status": "implemented",
+        "description": "Tinta do vidro em sheets/panels."
+      },
+      "glass-solid": {
+        "type": "color",
+        "value": "dark ? #16171a : #fcfdfe",
+        "slint": "theme/tokens.slint:59",
+        "status": "implemented",
+        "description": "Vidro sólido (fallback sem transparência)."
+      },
+      "glass-edge-hi": {
+        "type": "color",
+        "value": "dark ? #ffffff75 : #ffffffe6",
+        "slint": "theme/tokens.slint:60",
+        "status": "implemented",
+        "description": "Borda de vidro alta visibilidade."
+      },
+      "glass-edge-lo": {
+        "type": "color",
+        "value": "dark ? #ffffff1a : #0f121714",
+        "slint": "theme/tokens.slint:61",
+        "status": "implemented",
+        "description": "Borda de vidro baixa visibilidade."
+      },
+      "glass-sheen": {
+        "type": "color",
+        "value": "dark ? #ffffff24 : #ffffff8c",
+        "slint": "theme/tokens.slint:62",
+        "status": "implemented",
+        "description": "Brilho/reflexo da superfície de vidro."
+      },
+      "glass-shadow": {
+        "type": "color",
+        "value": "dark ? #00000180 : #0f121729",
+        "slint": "theme/tokens.slint:63",
+        "status": "implemented",
+        "description": "Sombra de profundidade do vidro."
+      },
+      "glass-blur": {
+        "type": "length",
+        "value": "quality == 1 ? 12px : quality == 2 ? 24px : 32px",
+        "slint": "theme/tokens.slint:64",
+        "status": "implemented",
+        "description": "Raio de blur do vidro padrão por nível de qualidade."
+      },
+      "glass-blur-sheet": {
+        "type": "length",
+        "value": "quality == 1 ? 16px : quality == 2 ? 28px : 40px",
+        "slint": "theme/tokens.slint:65",
+        "status": "implemented",
+        "description": "Raio de blur do vidro em sheets por nível de qualidade."
+      },
+      "glass-blur-console": {
+        "type": "length",
+        "value": "24px",
+        "slint": "theme/tokens.slint:66",
+        "status": "implemented",
+        "description": "Raio de blur do vidro no console."
+      },
+      "glass-blur-kazzu-style": {
+        "type": "length",
+        "value": "min(12px, Theme.frost-blur)",
+        "slint": "theme.slint:88",
+        "status": "implemented",
+        "description": "Blur do KazzuStyle (mínimo entre 12px e frost-blur)."
+      },
+      "glass-opacity": {
+        "type": "float",
+        "value": 0.38,
+        "slint": "theme.slint:27",
+        "status": "implemented",
+        "description": "Opacidade base do vidro (controlada pela configuração 'transp')."
+      },
+      "frost-blur": {
+        "type": "length",
+        "value": "root.blur-supported && !root.reduce-transparency ? 16px : 0px",
+        "slint": "theme.slint:16",
+        "status": "implemented",
+        "description": "Blur da superfície Immersive Frost (sidebar/desktop)."
+      },
+      "frost-surface": {
+        "type": "color",
+        "value": "root.reduce-transparency || !root.blur-supported ? root.card : root.card.with-alpha(root.dark ? 0.78 : 0.88)",
+        "slint": "theme.slint:18",
+        "status": "implemented",
+        "description": "Superfície frost com ou sem transparência."
+      },
+      "frost-layer": {
+        "type": "color",
+        "value": "root.reduce-transparency || !root.blur-supported ? root.card : root.card.with-alpha(root.dark ? 0.48 : 0.64)",
+        "slint": "theme.slint:19",
+        "status": "implemented",
+        "description": "Camada frost subjacente."
+      },
+      "frost-border": {
+        "type": "color",
+        "value": "root.text.with-alpha(0.12)",
+        "slint": "theme.slint:17",
+        "status": "implemented",
+        "description": "Borda da superfície frost."
+      },
+      "frost-hover": {
+        "type": "color",
+        "value": "root.text.with-alpha(0.08)",
+        "slint": "theme.slint:20",
+        "status": "implemented",
+        "description": "Estado hover do frost."
+      },
+      "frost-selected": {
+        "type": "color",
+        "value": "root.sidebar-accent.with-alpha(root.dark ? 0.18 : 0.14)",
+        "slint": "theme.slint:21",
+        "status": "implemented",
+        "description": "Estado selecionado do frost."
+      },
+      "frost-transition": {
+        "type": "duration",
+        "value": "root.motion-enabled ? 600ms : 0ms",
+        "slint": "theme.slint:22",
+        "status": "implemented",
+        "description": "Duração da transição de estado do frost."
+      },
+      "glass-reflection-intensity": {
+        "type": "float",
+        "value": 0.4,
+        "slint": "motion.slint:206",
+        "status": "implemented",
+        "description": "Intensidade do reflexo de cursor no vidro (GlassReflection)."
+      },
+      "glass-reflection-width": {
+        "type": "length",
+        "value": "120px",
+        "slint": "motion.slint:207",
+        "status": "implemented",
+        "description": "Largura do reflexo de cursor."
+      },
+      "glass-reflection-height": {
+        "type": "length",
+        "value": "3px",
+        "slint": "motion.slint:208",
+        "status": "implemented",
+        "description": "Altura da linha de reflexo."
+      },
+      "cursor-reflection-bg": {
+        "type": "color",
+        "value": "@linear-gradient(90deg, transparent, Theme.text.with-alpha(root.reflection-intensity), transparent)",
+        "slint": "motion.slint:218",
+        "status": "implemented",
+        "description": "Gradiente do reflexo de cursor (rastreamento de mouse)."
+      },
+      "glass-sheen-gradient": {
+        "type": "color",
+        "value": "@linear-gradient(145deg, Theme.text.with-alpha(0.10), transparent 55%)",
+        "slint": "components.slint:33",
+        "status": "implemented",
+        "description": "Gradiente de brilho (sheen) do componente Glass."
+      }
+    },
+    "midia-sobre-capes": {
+      "media-ink": {
+        "type": "color",
+        "value": "#f9fafc",
+        "slint": "theme/tokens.slint:69",
+        "status": "implemented",
+        "description": "Texto sobre capas de mídia."
+      },
+      "media-plate": {
+        "type": "color",
+        "value": "#0c0d0f99",
+        "slint": "theme/tokens.slint:70",
+        "status": "implemented",
+        "description": "Placa/fundo sobre capas."
+      },
+      "media-console": {
+        "type": "color",
+        "value": "#08090b",
+        "slint": "theme/tokens.slint:71",
+        "status": "implemented",
+        "description": "Console de mídia."
+      },
+      "media-scrim": {
+        "type": "color",
+        "value": "#0303044c",
+        "slint": "theme/tokens.slint:72",
+        "status": "implemented",
+        "description": "Scrim (escurecimento) sobre mídia."
+      },
+      "media-well": {
+        "type": "color",
+        "value": "#0303044c",
+        "slint": "theme/tokens.slint:73",
+        "status": "implemented",
+        "description": "Poço de mídia (mesmo que scrim)."
+      },
+      "media-track": {
+        "type": "color",
+        "value": "#ffffff42",
+        "slint": "theme/tokens.slint:74",
+        "status": "implemented",
+        "description": "Faixa de progresso de mídia."
+      },
+      "media-edge-hi": {
+        "type": "color",
+        "value": "#ffffff57",
+        "slint": "theme/tokens.slint:75",
+        "status": "implemented",
+        "description": "Borda alta de mídia."
+      },
+      "media-edge-lo": {
+        "type": "color",
+        "value": "#ffffff0f",
+        "slint": "theme/tokens.slint:76",
+        "status": "implemented",
+        "description": "Borda baixa de mídia."
+      },
+      "media-accent": {
+        "type": "color",
+        "value": "accent-secondary",
+        "slint": "theme/tokens.slint:77",
+        "status": "implemented",
+        "description": "Destaque de mídia (segue accent-secondary)."
+      },
+      "media-shadow": {
+        "type": "color",
+        "value": "#00000166",
+        "slint": "theme/tokens.slint:78",
+        "status": "implemented",
+        "description": "Sombra de mídia."
+      },
+      "media-dim-min": {
+        "type": "float",
+        "value": 0.24,
+        "slint": "theme/tokens.slint:79",
+        "status": "implemented",
+        "description": "Escurecimento mínimo de mídia."
+      },
+      "media-dim-max": {
+        "type": "float",
+        "value": 0.64,
+        "slint": "theme/tokens.slint:80",
+        "status": "implemented",
+        "description": "Escurecimento máximo de mídia."
+      }
+    },
+    "tipografia": {
+      "font": {
+        "type": "string",
+        "value": "Inter",
+        "slint": "theme/tokens.slint:83",
+        "status": "implemented",
+        "description": "Família de fonte principal (Inter). Importada: Inter-Regular, Inter-SemiBold, Inter-Bold, InterDisplay-Bold."
+      },
+      "font-display": {
+        "type": "string",
+        "value": "Inter Display",
+        "slint": "theme/tokens.slint:84",
+        "status": "implemented",
+        "description": "Família de fonte para títulos/exibição (Inter Display Bold)."
+      },
+      "default-font-family": {
+        "type": "string",
+        "value": "Roboto Flex",
+        "slint": "app.slint:51",
+        "status": "implemented",
+        "description": "Família padrão da janela (definida em app.slint)."
+      },
+      "text-xs": {
+        "type": "length",
+        "value": "12px",
+        "slint": "theme/tokens.slint:85",
+        "status": "implemented",
+        "description": "Tamanho de texto extra-pequeno."
+      },
+      "text-sm": {
+        "type": "length",
+        "value": "13px",
+        "slint": "theme/tokens.slint:86",
+        "status": "implemented",
+        "description": "Tamanho de texto pequeno."
+      },
+      "text-md": {
+        "type": "length",
+        "value": "15px",
+        "slint": "theme/tokens.slint:87",
+        "status": "implemented",
+        "description": "Tamanho de texto médio (base)."
+      },
+      "text-lg": {
+        "type": "length",
+        "value": "17px",
+        "slint": "theme/tokens.slint:88",
+        "status": "implemented",
+        "description": "Tamanho de texto grande."
+      },
+      "text-xl": {
+        "type": "length",
+        "value": "22px",
+        "slint": "theme/tokens.slint:89",
+        "status": "implemented",
+        "description": "Tamanho de texto extra-grande."
+      },
+      "text-xxl": {
+        "type": "length",
+        "value": "28px",
+        "slint": "theme/tokens.slint:90",
+        "status": "implemented",
+        "description": "Tamanho de texto extra-extra-grande."
+      },
+      "text-xxxl": {
+        "type": "length",
+        "value": "34px",
+        "slint": "theme/tokens.slint:91",
+        "status": "implemented",
+        "description": "Tamanho de texto extra-extra-extra-grande."
+      },
+      "kazzu-body": {
+        "type": "length",
+        "value": "14px",
+        "slint": "theme.slint:101",
+        "status": "implemented",
+        "description": "Tamanho do corpo do texto (KazzuStyle)."
+      },
+      "kazzu-small": {
+        "type": "length",
+        "value": "12px",
+        "slint": "theme.slint:102",
+        "status": "implemented",
+        "description": "Texto pequeno (KazzuStyle)."
+      },
+      "kazzu-caption": {
+        "type": "length",
+        "value": "11px",
+        "slint": "theme.slint:103",
+        "status": "implemented",
+        "description": "Legenda/rótulo pequeno (KazzuStyle)."
+      },
+      "kazzu-section-title": {
+        "type": "length",
+        "value": "22px",
+        "slint": "theme.slint:104",
+        "status": "implemented",
+        "description": "Título de seção (KazzuStyle)."
+      },
+      "kazzu-page-title": {
+        "type": "length",
+        "value": "Theme.desktop ? 30px : 28px",
+        "slint": "theme.slint:105",
+        "status": "implemented",
+        "description": "Título de página: 30px desktop, 28px mobile."
+      },
+      "weight-medium": {
+        "type": "integer",
+        "value": 650,
+        "slint": "theme.slint:106",
+        "status": "implemented",
+        "description": "Peso médio (SemiBold)."
+      },
+      "weight-strong": {
+        "type": "integer",
+        "value": 750,
+        "slint": "theme.slint:107",
+        "status": "implemented",
+        "description": "Peso forte (Bold)."
+      },
+      "weight-title": {
+        "type": "integer",
+        "value": 800,
+        "slint": "theme.slint:108",
+        "status": "implemented",
+        "description": "Peso de título (ExtraBold)."
+      }
+    },
+    "espacamento-geometria": {
+      "s-xxxs": {
+        "type": "length",
+        "value": "2px",
+        "slint": "theme/tokens.slint:94",
+        "status": "implemented",
+        "description": "Espaçamento extra-extra-extra-pequeno."
+      },
+      "s-xxs": {
+        "type": "length",
+        "value": "4px",
+        "slint": "theme/tokens.slint:95",
+        "status": "implemented",
+        "description": "Espaçamento extra-extra-pequeno."
+      },
+      "s-xs": {
+        "type": "length",
+        "value": "8px",
+        "slint": "theme/tokens.slint:96",
+        "status": "implemented",
+        "description": "Espaçamento extra-pequeno."
+      },
+      "s-sm": {
+        "type": "length",
+        "value": "12px",
+        "slint": "theme/tokens.slint:97",
+        "status": "implemented",
+        "description": "Espaçamento pequeno."
+      },
+      "s-md": {
+        "type": "length",
+        "value": "16px",
+        "slint": "theme/tokens.slint:98",
+        "status": "implemented",
+        "description": "Espaçamento médio."
+      },
+      "s-lg": {
+        "type": "length",
+        "value": "20px",
+        "slint": "theme/tokens.slint:99",
+        "status": "implemented",
+        "description": "Espaçamento grande."
+      },
+      "s-xl": {
+        "type": "length",
+        "value": "24px",
+        "slint": "theme/tokens.slint:100",
+        "status": "implemented",
+        "description": "Espaçamento extra-grande."
+      },
+      "s-xxl": {
+        "type": "length",
+        "value": "32px",
+        "slint": "theme/tokens.slint:101",
+        "status": "implemented",
+        "description": "Espaçamento extra-extra-grande."
+      },
+      "s-xxxl": {
+        "type": "length",
+        "value": "48px",
+        "slint": "theme/tokens.slint:102",
+        "status": "implemented",
+        "description": "Espaçamento extra-extra-extra-grande."
+      },
+      "s-xxxxl": {
+        "type": "length",
+        "value": "64px",
+        "slint": "theme/tokens.slint:103",
+        "status": "implemented",
+        "description": "Espaçamento máximo."
+      },
+      "kazzu-space-xs": {
+        "type": "length",
+        "value": "4px",
+        "slint": "theme.slint:91",
+        "status": "implemented",
+        "description": "Espaçamento extra-pequeno (KazzuStyle)."
+      },
+      "kazzu-space-sm": {
+        "type": "length",
+        "value": "8px",
+        "slint": "theme.slint:92",
+        "status": "implemented",
+        "description": "Espaçamento pequeno (KazzuStyle)."
+      },
+      "kazzu-space-md": {
+        "type": "length",
+        "value": "12px",
+        "slint": "theme.slint:93",
+        "status": "implemented",
+        "description": "Espaçamento médio (KazzuStyle)."
+      },
+      "kazzu-space-lg": {
+        "type": "length",
+        "value": "16px",
+        "slint": "theme.slint:94",
+        "status": "implemented",
+        "description": "Espaçamento grande (KazzuStyle)."
+      },
+      "radius-thumb": {
+        "type": "length",
+        "value": "8px",
+        "slint": "theme/tokens.slint:104",
+        "status": "implemented",
+        "description": "Raio para controles tipo polegar/thumb."
+      },
+      "radius-cover": {
+        "type": "length",
+        "value": "12px",
+        "slint": "theme/tokens.slint:105",
+        "status": "implemented",
+        "description": "Raio para capas de álbum."
+      },
+      "radius-group": {
+        "type": "length",
+        "value": "14px",
+        "slint": "theme/tokens.slint:106",
+        "status": "implemented",
+        "description": "Raio para grupos."
+      },
+      "radius-plate": {
+        "type": "length",
+        "value": "16px",
+        "slint": "theme/tokens.slint:107",
+        "status": "implemented",
+        "description": "Raio para placas."
+      },
+      "radius-card": {
+        "type": "length",
+        "value": "root.expressive-shapes ? 24px : 16px (ajustável por configuração radius, base 100%)",
+        "slint": "theme.slint:55; state.slint:75,85",
+        "status": "implemented",
+        "description": "Raio de cards: 24px com Formas Expressivas, 16px padrão. Ajustável por slider de arredondamento (50-150%)."
+      },
+      "radius-tile": {
+        "type": "length",
+        "value": "root.expressive-shapes ? 16px : 10px (ajustável por configuração radius, base 100%)",
+        "slint": "theme.slint:56; state.slint:75,85",
+        "status": "implemented",
+        "description": "Raio de tiles: 16px com Formas Expressivas, 10px padrão. Ajustável por slider de arredondamento (50-150%)."
+      },
+      "radius-sheet": {
+        "type": "length",
+        "value": "32px",
+        "slint": "theme/tokens.slint:109",
+        "status": "implemented",
+        "description": "Raio de sheets/panels modais."
+      },
+      "radius-pill": {
+        "type": "length",
+        "value": "999px",
+        "slint": "theme/tokens.slint:110",
+        "status": "implemented",
+        "description": "Raio de pílula (completamente arredondado)."
+      },
+      "radius-control": {
+        "type": "length",
+        "value": "6px",
+        "slint": "theme.slint:95",
+        "status": "implemented",
+        "description": "Raio de controles (KazzuStyle)."
+      },
+      "radius-row": {
+        "type": "length",
+        "value": "6px",
+        "slint": "theme.slint:96",
+        "status": "implemented",
+        "description": "Raio de linhas/rows (KazzuStyle)."
+      },
+      "radius-dock": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 20px",
+        "slint": "theme.slint:97",
+        "status": "implemented",
+        "description": "Raio do dock/miniplayer: 0px desktop, 20px mobile."
+      },
+      "radius-frost": {
+        "type": "length",
+        "value": "10px",
+        "slint": "theme.slint:13",
+        "status": "implemented",
+        "description": "Raio da superfície Immersive Frost (sidebar desktop)."
+      },
+      "tap": {
+        "type": "length",
+        "value": "48px",
+        "slint": "theme/tokens.slint:111",
+        "status": "implemented",
+        "description": "Área mínima de toque (touch target)."
+      },
+      "row-h": {
+        "type": "length",
+        "value": "64px",
+        "slint": "theme/tokens.slint:112",
+        "status": "implemented",
+        "description": "Altura de linha de lista."
+      },
+      "bar-h": {
+        "type": "length",
+        "value": "64px",
+        "slint": "theme/tokens.slint:113",
+        "status": "implemented",
+        "description": "Altura de barra."
+      },
+      "orb": {
+        "type": "length",
+        "value": "64px",
+        "slint": "theme/tokens.slint:114",
+        "status": "implemented",
+        "description": "Tamanho do orb/círculo de controle."
+      },
+      "mini-h": {
+        "type": "length",
+        "value": "60px",
+        "slint": "theme/tokens.slint:115",
+        "status": "implemented",
+        "description": "Altura do miniplayer."
+      },
+      "header-h": {
+        "type": "length",
+        "value": "48px",
+        "slint": "theme/tokens.slint:116",
+        "status": "implemented",
+        "description": "Altura de cabeçalho."
+      },
+      "control-h": {
+        "type": "length",
+        "value": "48px",
+        "slint": "theme/tokens.slint:117",
+        "status": "implemented",
+        "description": "Altura de controle."
+      },
+      "control-s-h": {
+        "type": "length",
+        "value": "36px",
+        "slint": "theme/tokens.slint:118",
+        "status": "implemented",
+        "description": "Altura de controle pequeno."
+      },
+      "island-height": {
+        "type": "length",
+        "value": "58px (tokens) / 64px (KazzuStyle island-h)",
+        "slint": "theme/tokens.slint:36; theme.slint:57",
+        "status": "implemented",
+        "description": "Altura da ilha (island) de navegação."
+      },
+      "island-radius": {
+        "type": "length",
+        "value": "22px",
+        "slint": "theme/tokens.slint:37",
+        "status": "implemented",
+        "description": "Raio da ilha de navegação."
+      },
+      "island-gap": {
+        "type": "length",
+        "value": "12px",
+        "slint": "theme/tokens.slint:38",
+        "status": "implemented",
+        "description": "Gap entre ilhas."
+      },
+      "island-margin": {
+        "type": "length",
+        "value": "10px",
+        "slint": "theme/tokens.slint:39",
+        "status": "implemented",
+        "description": "Margem da ilha."
+      },
+      "rail-w": {
+        "type": "length",
+        "value": "232px (ajustável por configuração railW, 200-300px)",
+        "slint": "theme.slint:59; state.slint:84",
+        "status": "implemented",
+        "description": "Largura da barra lateral (sidebar) desktop."
+      },
+      "pad": {
+        "type": "length",
+        "value": "16px",
+        "slint": "theme.slint:60",
+        "status": "implemented",
+        "description": "Padding padrão (KazzuStyle)."
+      },
+      "wide-breakpoint": {
+        "type": "length",
+        "value": "740px",
+        "slint": "theme.slint:61",
+        "status": "implemented",
+        "description": "Breakpoint a partir do qual vale o layout desktop."
+      },
+      "selection-thickness": {
+        "type": "length",
+        "value": "2px",
+        "slint": "theme.slint:109",
+        "status": "implemented",
+        "description": "Espessura da marca de seleção."
+      },
+      "selection-length": {
+        "type": "length",
+        "value": "18px",
+        "slint": "theme.slint:110",
+        "status": "implemented",
+        "description": "Comprimento da marca de seleção."
+      },
+      "icon-size": {
+        "type": "length",
+        "value": "Theme.desktop ? 22px : 20px",
+        "slint": "theme.slint:99",
+        "status": "implemented",
+        "description": "Tamanho de ícone: 22px desktop, 20px mobile."
+      },
+      "nav-icon-size": {
+        "type": "length",
+        "value": "18px",
+        "slint": "theme.slint:100",
+        "status": "implemented",
+        "description": "Tamanho de ícone de navegação."
+      },
+      "frost-icon-size": {
+        "type": "length",
+        "value": "18px",
+        "slint": "theme.slint:14",
+        "status": "implemented",
+        "description": "Tamanho de ícone frost."
+      },
+      "frost-body-size": {
+        "type": "length",
+        "value": "14px",
+        "slint": "theme.slint:15",
+        "status": "implemented",
+        "description": "Tamanho do corpo frost."
+      },
+      "surface-radius": {
+        "type": "length",
+        "value": "14px",
+        "slint": "desktop-components.slint:9",
+        "status": "implemented",
+        "description": "Raio de superfície desktop (DesktopStyle)."
+      }
+    },
+    "vidro-kazzu-style": {
+      "canvas": {
+        "type": "color",
+        "value": "Theme.amoled ? black : Theme.bg.mix(root.neutral, 0.62)",
+        "slint": "theme.slint:68",
+        "status": "implemented",
+        "description": "Tela de fundo (canvas) do KazzuStyle."
+      },
+      "neutral": {
+        "type": "color",
+        "value": "Theme.dark ? #101112 : #f4f3f1",
+        "slint": "theme.slint:67",
+        "status": "implemented",
+        "description": "Cor neutra de base."
+      },
+      "surface": {
+        "type": "color",
+        "value": "Theme.card.mix(root.neutral, 0.68)",
+        "slint": "theme.slint:70",
+        "status": "implemented",
+        "description": "Superfície principal do KazzuStyle."
+      },
+      "layer": {
+        "type": "color",
+        "value": "Theme.reduce-transparency || !Theme.blur-supported ? root.surface : root.surface.with-alpha(Theme.dark ? 0.70 : 0.82)",
+        "slint": "theme.slint:71-72",
+        "status": "implemented",
+        "description": "Camada translúcida sobre a superfície."
+      },
+      "glass": {
+        "type": "color",
+        "value": "Theme.reduce-transparency || !Theme.blur-supported ? root.surface : root.surface.with-alpha(clamp((Theme.dark ? 0.86 : 0.91) + (Theme.glass-opacity - 0.38) * 0.24, 0.68, 0.96))",
+        "slint": "theme.slint:73-74",
+        "status": "implemented",
+        "description": "Vidro do KazzuStyle (substitui backdrop-filter). Opacidade ajustável via glass-opacity."
+      },
+      "inset": {
+        "type": "color",
+        "value": "root.surface.mix(root.canvas, 0.42)",
+        "slint": "theme.slint:75",
+        "status": "implemented",
+        "description": "Superfície inset (embutida)."
+      },
+      "divider": {
+        "type": "color",
+        "value": "Theme.text.with-alpha(Theme.dark ? 0.075 : 0.10)",
+        "slint": "theme.slint:76",
+        "status": "implemented",
+        "description": "Linha divisória sutil."
+      },
+      "glass-light": {
+        "type": "color",
+        "value": "Theme.text.with-alpha(Theme.reduce-transparency ? 0 : Theme.dark ? 0.065 : 0.035)",
+        "slint": "theme.slint:77",
+        "status": "implemented",
+        "description": "Vidro claro (borda/interior sutil)."
+      },
+      "glass-accent-light": {
+        "type": "float",
+        "value": "Theme.reduce-transparency ? 0 : Theme.dark ? 0.06 : 0.04",
+        "slint": "theme.slint:78",
+        "status": "implemented",
+        "description": "Fator de brilho de acento no vidro claro."
+      },
+      "edge": {
+        "type": "color",
+        "value": "Theme.text.with-alpha(Theme.dark ? 0.14 : 0.13)",
+        "slint": "theme.slint:79",
+        "status": "implemented",
+        "description": "Borda de elemento."
+      },
+      "hover": {
+        "type": "color",
+        "value": "Theme.text.with-alpha(Theme.dark ? 0.09 : 0.07)",
+        "slint": "theme.slint:80",
+        "status": "implemented",
+        "description": "Cor de fundo no estado hover."
+      },
+      "pressed": {
+        "type": "color",
+        "value": "Theme.text.with-alpha(Theme.dark ? 0.15 : 0.12)",
+        "slint": "theme.slint:81",
+        "status": "implemented",
+        "description": "Cor de fundo no estado pressed."
+      },
+      "selected": {
+        "type": "color",
+        "value": "root.accent.with-alpha(Theme.dark ? 0.22 : 0.15)",
+        "slint": "theme.slint:82",
+        "status": "implemented",
+        "description": "Cor de fundo no estado selecionado."
+      },
+      "selected-hover": {
+        "type": "color",
+        "value": "root.accent.with-alpha(Theme.dark ? 0.27 : 0.19)",
+        "slint": "theme.slint:85",
+        "status": "implemented",
+        "description": "Cor de fundo selecionado + hover."
+      },
+      "selected-pressed": {
+        "type": "color",
+        "value": "root.accent.with-alpha(Theme.dark ? 0.32 : 0.23)",
+        "slint": "theme.slint:86",
+        "status": "implemented",
+        "description": "Cor de fundo selecionado + pressed."
+      },
+      "layer-hover": {
+        "type": "color",
+        "value": "root.surface.mix(Theme.text, 0.90)",
+        "slint": "theme.slint:83",
+        "status": "implemented",
+        "description": "Camada no estado hover."
+      },
+      "layer-pressed": {
+        "type": "color",
+        "value": "root.surface.mix(Theme.text, 0.84)",
+        "slint": "theme.slint:84",
+        "status": "implemented",
+        "description": "Camada no estado pressed."
+      },
+      "artwork-caption": {
+        "type": "brush",
+        "value": "@linear-gradient(90deg, #161410df, #161410b8)",
+        "slint": "theme.slint:87",
+        "status": "implemented",
+        "description": "Gradiente de legenda sobre obra de arte."
+      },
+      "grain-opacity": {
+        "type": "float",
+        "value": "Theme.reduce-transparency ? 0 : Theme.dark ? 0.012 : 0.009",
+        "slint": "theme.slint:89",
+        "status": "implemented",
+        "description": "Opacidade da textura de grão (grain.png). Controlada pela configuração 'grain' (0-100%)."
+      },
+      "feedback": {
+        "type": "duration",
+        "value": "Theme.motion-enabled ? 140ms : 0ms",
+        "slint": "theme.slint:111",
+        "status": "implemented",
+        "description": "Duração de feedback de interação (toque/hover)."
+      },
+      "atmosphere": {
+        "type": "duration",
+        "value": "Theme.motion-enabled ? 560ms : 0ms",
+        "slint": "theme.slint:112",
+        "status": "implemented",
+        "description": "Duração de transição de atmosfera/fundo."
+      }
+    },
+    "movimento-animacao": {
+      "dur-micro": {
+        "type": "duration",
+        "value": "120ms",
+        "slint": "theme/tokens.slint:121",
+        "status": "implemented",
+        "description": "Duração micro (tokens v5)."
+      },
+      "dur-short": {
+        "type": "duration",
+        "value": "reduce-motion ? 120ms : 220ms",
+        "slint": "theme/tokens.slint:122",
+        "status": "implemented",
+        "description": "Duração curta (120ms com reduce-motion, 220ms padrão)."
+      },
+      "dur-long": {
+        "type": "duration",
+        "value": "reduce-motion ? 120ms : 420ms",
+        "slint": "theme/tokens.slint:123",
+        "status": "implemented",
+        "description": "Duração longa (120ms com reduce-motion, 420ms padrão)."
+      },
+      "motion-fast": {
+        "type": "duration",
+        "value": "root.motion-enabled ? 160ms : 0ms",
+        "slint": "theme.slint:39",
+        "status": "implemented",
+        "description": "Movimento rápido (Theme)."
+      },
+      "motion-medium": {
+        "type": "duration",
+        "value": "root.motion-enabled ? 240ms : 0ms",
+        "slint": "theme.slint:40",
+        "status": "implemented",
+        "description": "Movimento médio (Theme)."
+      },
+      "motion-slow": {
+        "type": "duration",
+        "value": "root.motion-enabled ? 360ms : 0ms",
+        "slint": "theme.slint:41",
+        "status": "implemented",
+        "description": "Movimento lento (Theme)."
+      },
+      "motion-tokens-instant": {
+        "type": "duration",
+        "value": "0ms",
+        "slint": "motion.slint:25",
+        "status": "implemented",
+        "description": "Instant (MotionTokens)."
+      },
+      "motion-tokens-micro": {
+        "type": "duration",
+        "value": "80ms * speed",
+        "slint": "motion.slint:26",
+        "status": "implemented",
+        "description": "Micro (MotionTokens), escalável por speed."
+      },
+      "motion-tokens-fast": {
+        "type": "duration",
+        "value": "160ms * speed",
+        "slint": "motion.slint:27",
+        "status": "implemented",
+        "description": "Fast (MotionTokens), escalável por speed."
+      },
+      "motion-tokens-medium": {
+        "type": "duration",
+        "value": "240ms * speed",
+        "slint": "motion.slint:28",
+        "status": "implemented",
+        "description": "Medium (MotionTokens), escalável por speed."
+      },
+      "motion-tokens-slow": {
+        "type": "duration",
+        "value": "360ms * speed",
+        "slint": "motion.slint:29",
+        "status": "implemented",
+        "description": "Slow (MotionTokens), escalável por speed."
+      },
+      "motion-tokens-xslow": {
+        "type": "duration",
+        "value": "500ms * speed",
+        "slint": "motion.slint:30",
+        "status": "implemented",
+        "description": "XSlow (MotionTokens), escalável por speed."
+      },
+      "motion-tokens-stagger-base": {
+        "type": "duration",
+        "value": "24ms * speed",
+        "slint": "motion.slint:32",
+        "status": "implemented",
+        "description": "Delay base do stagger (MotionTokens)."
+      },
+      "motion-tokens-stagger-max": {
+        "type": "duration",
+        "value": "200ms * speed",
+        "slint": "motion.slint:33",
+        "status": "implemented",
+        "description": "Delay máximo do stagger (MotionTokens)."
+      },
+      "motion-tokens-hover": {
+        "type": "duration",
+        "value": "120ms * speed",
+        "slint": "motion.slint:34",
+        "status": "implemented",
+        "description": "Duração de hover (MotionTokens)."
+      },
+      "motion-tokens-press": {
+        "type": "duration",
+        "value": "80ms * speed",
+        "slint": "motion.slint:35",
+        "status": "implemented",
+        "description": "Duração de press (MotionTokens)."
+      },
+      "motion-tokens-focus": {
+        "type": "duration",
+        "value": "100ms * speed",
+        "slint": "motion.slint:36",
+        "status": "implemented",
+        "description": "Duração de foco (MotionTokens)."
+      },
+      "motion-tokens-reveal": {
+        "type": "duration",
+        "value": "300ms * speed",
+        "slint": "motion.slint:37",
+        "status": "implemented",
+        "description": "Duração de reveal (MotionTokens)."
+      },
+      "motion-tokens-morph": {
+        "type": "duration",
+        "value": "400ms * speed",
+        "slint": "motion.slint:38",
+        "status": "implemented",
+        "description": "Duração de morph (MotionTokens)."
+      },
+      "motion-tokens-page": {
+        "type": "duration",
+        "value": "360ms * speed",
+        "slint": "motion.slint:39",
+        "status": "implemented",
+        "description": "Duração de transição de página (MotionTokens)."
+      },
+      "motion-tokens-sheet": {
+        "type": "duration",
+        "value": "400ms * speed",
+        "slint": "motion.slint:40",
+        "status": "implemented",
+        "description": "Duração de abertura/fechamento de sheet (MotionTokens)."
+      },
+      "motion-tokens-collapse": {
+        "type": "duration",
+        "value": "320ms * speed",
+        "slint": "motion.slint:41",
+        "status": "implemented",
+        "description": "Duração de colapso/expansão (MotionTokens)."
+      },
+      "motion-tokens-chromatic": {
+        "type": "duration",
+        "value": "600ms * speed",
+        "slint": "motion.slint:42",
+        "status": "implemented",
+        "description": "Duração de transição cromática (MotionTokens)."
+      },
+      "curve-response": {
+        "type": "easing",
+        "value": "cubic-bezier(0.2, 0.8, 0.2, 1)",
+        "slint": "motion.slint:5; theme.slint:5",
+        "status": "implemented",
+        "description": "Curva response (natural, para entradas/saídas)."
+      },
+      "curve-enter": {
+        "type": "easing",
+        "value": "cubic-bezier(0.16, 1, 0.3, 1)",
+        "slint": "motion.slint:6; theme.slint:6",
+        "status": "implemented",
+        "description": "Curva enter (entrada rápida, desaceleração suave)."
+      },
+      "curve-spring": {
+        "type": "easing",
+        "value": "cubic-bezier(0.34, 1.35, 0.64, 1)",
+        "slint": "motion.slint:7",
+        "status": "implemented",
+        "description": "Curva spring (com leve ultrapassagem)."
+      },
+      "curve-spring-soft": {
+        "type": "easing",
+        "value": "cubic-bezier(0.4, 1.2, 0.5, 1)",
+        "slint": "motion.slint:11",
+        "status": "implemented",
+        "description": "Curva spring-soft."
+      },
+      "curve-spring-firm": {
+        "type": "easing",
+        "value": "cubic-bezier(0.25, 1.4, 0.5, 1)",
+        "slint": "motion.slint:12",
+        "status": "implemented",
+        "description": "Curva spring-firm."
+      },
+      "curve-elastic": {
+        "type": "easing",
+        "value": "cubic-bezier(0.5, 1.6, 0.5, 1)",
+        "slint": "motion.slint:13",
+        "status": "implemented",
+        "description": "Curva elastic (uso: HeartPop)."
+      },
+      "curve-morph": {
+        "type": "easing",
+        "value": "cubic-bezier(0.4, 0.0, 0.2, 1)",
+        "slint": "motion.slint:14",
+        "status": "implemented",
+        "description": "Curva morph (uso: IconMorph)."
+      },
+      "curve-decel": {
+        "type": "easing",
+        "value": "cubic-bezier(0.0, 0.55, 0.45, 1)",
+        "slint": "motion.slint:15",
+        "status": "implemented",
+        "description": "Curva de desaceleração."
+      },
+      "curve-accel": {
+        "type": "easing",
+        "value": "cubic-bezier(0.55, 0.0, 1, 0.45)",
+        "slint": "motion.slint:16",
+        "status": "implemented",
+        "description": "Curva de aceleração."
+      },
+      "curve-standard": {
+        "type": "easing",
+        "value": "cubic-bezier(0.2, 0.0, 0.38, 0.9)",
+        "slint": "motion.slint:17",
+        "status": "implemented",
+        "description": "Curva padrão."
+      },
+      "curve-emphasized": {
+        "type": "easing",
+        "value": "cubic-bezier(0.2, 0.0, 0.0, 1)",
+        "slint": "motion.slint:18",
+        "status": "implemented",
+        "description": "Curva emphasized (uso: SidebarAnimation)."
+      },
+      "hover-lift-distance": {
+        "type": "length",
+        "value": "4px",
+        "slint": "motion.slint:47",
+        "status": "implemented",
+        "description": "Distância de elevação no hover (HoverLift)."
+      },
+      "hover-lift-scale": {
+        "type": "float",
+        "value": "1.02",
+        "slint": "motion.slint:51",
+        "status": "implemented",
+        "description": "Fator de escala no hover (HoverLift)."
+      },
+      "hover-lift-shadow-blur": {
+        "type": "length",
+        "value": "16px",
+        "slint": "motion.slint:48",
+        "status": "implemented",
+        "description": "Blur da sombra no hover (HoverLift)."
+      },
+      "hover-lift-shadow-offset": {
+        "type": "length",
+        "value": "6px",
+        "slint": "motion.slint:49",
+        "status": "implemented",
+        "description": "Offset Y da sombra no hover (HoverLift)."
+      },
+      "hover-lift-shadow-color": {
+        "type": "color",
+        "value": "#00000050",
+        "slint": "motion.slint:50",
+        "status": "implemented",
+        "description": "Cor da sombra no hover (HoverLift)."
+      },
+      "cover-zoom-factor": {
+        "type": "float",
+        "value": "1.06",
+        "slint": "motion.slint:110",
+        "status": "implemented",
+        "description": "Fator de zoom da capa no hover (CoverZoom)."
+      },
+      "cover-zoom-duration": {
+        "type": "duration",
+        "value": "MotionTokens.medium (240ms * speed)",
+        "slint": "motion.slint:111",
+        "status": "implemented",
+        "description": "Duração do zoom da capa (CoverZoom)."
+      },
+      "heart-pop-scale": {
+        "type": "float",
+        "value": "1.25 (favorited) / 1 (default)",
+        "slint": "motion.slint:175",
+        "status": "implemented",
+        "description": "Escala do pop do coração (HeartPop)."
+      },
+      "heart-pop-duration": {
+        "type": "duration",
+        "value": "300ms (enabled) / 0ms (disabled)",
+        "slint": "motion.slint:186",
+        "status": "implemented",
+        "description": "Duração da animação do coração (HeartPop)."
+      },
+      "icon-morph-scale-from": {
+        "type": "float",
+        "value": "1.0",
+        "slint": "motion.slint:138",
+        "status": "implemented",
+        "description": "Escala inicial do morph (IconMorph)."
+      },
+      "icon-morph-scale-to": {
+        "type": "float",
+        "value": "1.15",
+        "slint": "motion.slint:139",
+        "status": "implemented",
+        "description": "Escala final do morph (IconMorph)."
+      },
+      "icon-morph-duration": {
+        "type": "duration",
+        "value": "MotionTokens.morph (400ms * speed)",
+        "slint": "motion.slint:137",
+        "status": "implemented",
+        "description": "Duração do morph de ícone (IconMorph)."
+      },
+      "icon-morph-rotation": {
+        "type": "angle",
+        "value": "180deg (morphed) / 0deg (default)",
+        "slint": "motion.slint:144",
+        "status": "implemented",
+        "description": "Rotação do morph de ícone."
+      },
+      "sidebar-collapse-duration": {
+        "type": "duration",
+        "value": "MotionTokens.collapse (320ms * speed)",
+        "slint": "motion.slint:242",
+        "status": "implemented",
+        "description": "Duração do colapso da sidebar (SidebarAnimation)."
+      },
+      "sidebar-collapsed-width": {
+        "type": "length",
+        "value": "78px",
+        "slint": "motion.slint:241",
+        "status": "implemented",
+        "description": "Largura da sidebar colapsada."
+      },
+      "sidebar-expanded-width": {
+        "type": "length",
+        "value": "232px (Theme.rail-w)",
+        "slint": "theme.slint:59",
+        "status": "implemented",
+        "description": "Largura da sidebar expandida."
+      },
+      "skeleton-cycle": {
+        "type": "duration",
+        "value": "1200ms",
+        "slint": "motion.slint:289",
+        "status": "implemented",
+        "description": "Ciclo do shimmer de esqueleto (SkeletonShimmer)."
+      },
+      "tooltip-duration": {
+        "type": "duration",
+        "value": "MotionTokens.micro (80ms * speed)",
+        "slint": "motion.slint:314",
+        "status": "implemented",
+        "description": "Duração da animação de tooltip (AnimatedTooltip)."
+      },
+      "context-menu-duration": {
+        "type": "duration",
+        "value": "MotionTokens.medium (240ms * speed)",
+        "slint": "motion.slint:350",
+        "status": "implemented",
+        "description": "Duração do menu de contexto (ContextMenu)."
+      },
+      "page-transition-duration": {
+        "type": "duration",
+        "value": "MotionTokens.page (360ms * speed)",
+        "slint": "motion.slint:383",
+        "status": "implemented",
+        "description": "Duração de transição de página (PageTransition)."
+      },
+      "sheet-transition-duration": {
+        "type": "duration",
+        "value": "MotionTokens.sheet (400ms * speed)",
+        "slint": "motion.slint:396",
+        "status": "implemented",
+        "description": "Duração de transição de sheet (SheetTransition)."
+      },
+      "drag-feedback-indicator-duration": {
+        "type": "duration",
+        "value": "MotionTokens.medium (240ms * speed)",
+        "slint": "motion.slint:272",
+        "status": "implemented",
+        "description": "Duração do indicador de drag (DragFeedback)."
+      },
+      "drag-feedback-opacity-duration": {
+        "type": "duration",
+        "value": "MotionTokens.fast (160ms * speed)",
+        "slint": "motion.slint:268",
+        "status": "implemented",
+        "description": "Duração do feedback de opacidade de drag (DragFeedback)."
+      },
+      "drag-lift-scale": {
+        "type": "float",
+        "value": "1.04",
+        "slint": "motion.slint:261",
+        "status": "implemented",
+        "description": "Escala de elevação durante drag (DragFeedback)."
+      }
+    },
+    "sombras-elevacao": {
+      "glass-drop-shadow-blur": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 16px",
+        "slint": "components.slint:41",
+        "status": "implemented",
+        "description": "Blur da sombra do componente Glass: 0px desktop, 16px mobile."
+      },
+      "glass-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 6px",
+        "slint": "components.slint:42",
+        "status": "implemented",
+        "description": "Offset Y da sombra do Glass: 0px desktop, 6px mobile."
+      },
+      "glass-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000038",
+        "slint": "components.slint:43",
+        "status": "implemented",
+        "description": "Cor da sombra do Glass."
+      },
+      "entry-row-drop-shadow-blur": {
+        "type": "length",
+        "value": "!root.refined && !Theme.desktop && tap.has-hover && Theme.motion-enabled ? 12px : 0px",
+        "slint": "components.slint:290",
+        "status": "implemented",
+        "description": "Blur da sombra do EntryRow no hover (12px mobile, 0px desktop)."
+      },
+      "entry-row-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "tap.has-hover && Theme.motion-enabled ? 4px : 0px",
+        "slint": "components.slint:291",
+        "status": "implemented",
+        "description": "Offset Y da sombra do EntryRow no hover (4px mobile, 0px desktop)."
+      },
+      "entry-row-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000045",
+        "slint": "components.slint:292",
+        "status": "implemented",
+        "description": "Cor da sombra do EntryRow."
+      },
+      "cover-grid-drop-shadow-blur": {
+        "type": "length",
+        "value": "Theme.motion-enabled && tile-touch.has-hover ? 8px : 0px",
+        "slint": "browse.slint:73",
+        "status": "implemented",
+        "description": "Blur da sombra do grid de capas no hover (8px)."
+      },
+      "cover-grid-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "tile-touch.has-hover ? 5px : 0px",
+        "slint": "browse.slint:74",
+        "status": "implemented",
+        "description": "Offset Y da sombra do grid de capas no hover (5px)."
+      },
+      "cover-grid-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000050",
+        "slint": "browse.slint:75",
+        "status": "implemented",
+        "description": "Cor da sombra do grid de capas."
+      },
+      "stage-drop-shadow-blur": {
+        "type": "length",
+        "value": "Theme.reduce-transparency || !Theme.blur-supported ? 0px : 16px",
+        "slint": "player.slint:529",
+        "status": "implemented",
+        "description": "Blur da sombra do Stage (player): 16px se blur suportado, 0px caso contrário."
+      },
+      "stage-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "6px",
+        "slint": "player.slint:530",
+        "status": "implemented",
+        "description": "Offset Y da sombra do Stage (player)."
+      },
+      "stage-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000042",
+        "slint": "player.slint:530",
+        "status": "implemented",
+        "description": "Cor da sombra do Stage (player)."
+      },
+      "sidebar-frame-drop-shadow-blur": {
+        "type": "length",
+        "value": "20px",
+        "slint": "sidebar.slint:18",
+        "status": "implemented",
+        "description": "Blur da sombra do SidebarFrame."
+      },
+      "sidebar-frame-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "8px",
+        "slint": "sidebar.slint:19",
+        "status": "implemented",
+        "description": "Offset Y da sombra do SidebarFrame."
+      },
+      "sidebar-frame-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000038",
+        "slint": "sidebar.slint:20",
+        "status": "implemented",
+        "description": "Cor da sombra do SidebarFrame."
+      },
+      "tooltip-drop-shadow-blur": {
+        "type": "length",
+        "value": "8px",
+        "slint": "motion.slint:335",
+        "status": "implemented",
+        "description": "Blur da sombra do tooltip."
+      },
+      "tooltip-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "3px",
+        "slint": "motion.slint:336",
+        "status": "implemented",
+        "description": "Offset Y da sombra do tooltip."
+      },
+      "tooltip-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000040",
+        "slint": "motion.slint:337",
+        "status": "implemented",
+        "description": "Cor da sombra do tooltip."
+      },
+      "context-menu-drop-shadow-blur": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 20px",
+        "slint": "motion.slint:369",
+        "status": "implemented",
+        "description": "Blur da sombra do ContextMenu: 0px desktop, 20px mobile."
+      },
+      "context-menu-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 8px",
+        "slint": "motion.slint:370",
+        "status": "implemented",
+        "description": "Offset Y da sombra do ContextMenu: 0px desktop, 8px mobile."
+      },
+      "context-menu-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000055",
+        "slint": "motion.slint:371",
+        "status": "implemented",
+        "description": "Cor da sombra do ContextMenu."
+      },
+      "profile-menu-drop-shadow-blur": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 22px",
+        "slint": "player.slint:811",
+        "status": "implemented",
+        "description": "Blur da sombra do ProfileMenu: 0px desktop, 22px mobile."
+      },
+      "profile-menu-drop-shadow-offset-y": {
+        "type": "length",
+        "value": "Theme.desktop ? 0px : 8px",
+        "slint": "player.slint:812",
+        "status": "implemented",
+        "description": "Offset Y da sombra do ProfileMenu: 0px desktop, 8px mobile."
+      },
+      "profile-menu-drop-shadow-color": {
+        "type": "color",
+        "value": "#00000055",
+        "slint": "player.slint:813",
+        "status": "implemented",
+        "description": "Cor da sombra do ProfileMenu."
+      }
+    },
+    "catalogo-material-you": {
+      "scheme-count": {
+        "type": "integer",
+        "value": 40,
+        "slint": "catalog.slint:13-66",
+        "status": "implemented",
+        "description": "Quantidade de esquemas de cor (Scheme) gerados por Material You (20 light + 20 dark)."
+      },
+      "song-count": {
+        "type": "integer",
+        "value": 27,
+        "slint": "catalog.slint:67-95",
+        "status": "implemented",
+        "description": "Quantidade de músicas no catálogo de demonstração."
+      },
+      "playlist-count": {
+        "type": "integer",
+        "value": 17,
+        "slint": "catalog.slint:96-127",
+        "status": "implemented",
+        "description": "Quantidade de playlists (all-playlists: 17, playlists: 5, suggested: 8)."
+      },
+      "category-count": {
+        "type": "integer",
+        "value": 10,
+        "slint": "catalog.slint:138-149",
+        "status": "implemented",
+        "description": "Quantidade de categorias de humor/momento."
+      },
+      "replay-sets": {
+        "type": "integer",
+        "value": 5,
+        "slint": "catalog.slint:150-157",
+        "status": "implemented",
+        "description": "Quantidade de conjuntos de dados Replay (períodos de retrospectiva)."
+      },
+      "setting-pages": {
+        "type": "integer",
+        "value": 4,
+        "slint": "catalog.slint:164-231",
+        "status": "implemented",
+        "description": "Páginas de configurações: Geral, Aparência, Layout, Áudio e reprodução."
+      }
+    }
+  },
+  "components": {
+    "mobile": [
+      "Brand", "Glass", "FrostSurface", "ChromeSurface", "InsetSurface", "SelectionMark",
+      "Control", "ChromeControl", "Section", "Cover", "EntryRow", "ChromeRow", "SliderBar",
+      "SearchField", "Label", "SkeletonLine", "HoverLift", "StaggerReveal", "CoverZoom",
+      "IconMorph", "HeartPop", "GlassReflection", "AnimatedTooltip", "ContextMenu",
+      "SkeletonShimmer", "SheetTransition", "DragFeedback", "PageTransition", "SidebarAnimation",
+      "ChromaticTransition", "MiniPlayer", "PlayButton", "LikeButton", "Transport", "Progress",
+      "MiniPlayback", "VolumeButtons", "MiniTrack", "Stage", "PlayerGlyph", "PlayerLower",
+      "PlayerTrackInfo", "PlayerLyrics", "Player", "PlayerActionPanel", "PlayerSheet",
+      "ProfileMenu", "MenuRow", "MenuTile", "MenuGroup", "Home", "Explore", "Library",
+      "Search", "PlaylistPage", "Settings", "Together", "Replay", "ReplayStory", "Chips",
+      "SongGrid", "PlaylistGrid", "SongList", "PreferenceItem", "PreferencePages",
+      "MobilePreference", "PreferenceCard", "MobilePreferences", "Sidebar", "SidebarFrame",
+      "PlaylistRow", "DesktopNowPlaying", "DesktopPlaybackBar"
+    ],
+    "desktop": [
+      "DeskButton", "DeskChromeButton", "DeskNavButton", "DeskTab", "DeskToggle", "DeskHeading",
+      "DeskCover", "DeskCard", "DeskShelf", "DeskStrip", "DeskTrack", "DeskTransport", "DeskProgress",
+      "DeskPlaybackBar", "DeskAside", "DeskDialog", "DesktopShell", "DeskNotice", "DeskResults",
+      "DeskBrowse", "DeskLibrary", "DeskDetail", "DeskSettings", "ImmersiveFrostSidebar", "FrostItem"
+    ],
+    "shared": [
+      "AppWindow", "KazzuBackdrop", "KazzuStyle", "Theme", "MotionCurve", "MotionTokens",
+      "Catalog", "Session", "AppState", "Metrics"
+    ]
+  },
+  "assets": {
+    "icons": [
+      "play", "pause", "next", "prev", "shuffle", "repeat", "heart", "heart-filled", "more",
+      "search", "share", "volume", "volumeLow", "volumeHigh", "device", "timer", "archive",
+      "download", "close", "chev", "back", "check", "info", "user", "group", "lyrics", "queue",
+      "music", "radio", "chart", "gauge", "brush", "folder", "home", "explore", "library",
+      "compass", "history", "settings", "dolby", "wifi", "signal", "headphones", "video",
+      "watch", "trash", "plus", "glass", "globe", "keyboard", "storage", "mark", "word",
+      "vinyl", "panel-expand", "panel-contract"
+    ],
+    "desktop-icons": [
+      "next-nav", "albums", "settings", "replay", "volume", "lyrics", "collections",
+      "panel", "rail", "queue", "playlists"
+    ],
+    "backgrounds": ["blob-1-soft.png", "blob-2-soft.png", "blob-3-soft.png", "grain.png"],
+    "covers": [
+      "cover-1979", "cover-about-girl", "cover-alive", "cover-bad-apple", "cover-black-hole-sun",
+      "cover-creep", "cover-dumb", "cover-everlong", "cover-feel-good", "cover-he-feels",
+      "cover-heart-shaped-box", "cover-heroes", "cover-hotel-california", "cover-hurt",
+      "cover-karma-police", "cover-losing-my-religion", "cover-man-in-the-box",
+      "cover-master-of-puppets", "cover-no-surprises", "cover-paranoid-android", "cover-schism",
+      "cover-smells-like-teen-spirit", "cover-sunshine", "cover-sweet-child-o-mine",
+      "cover-teardrop", "cover-under-the-bridge", "cover-wish-you-were-here"
+    ],
+    "textures": ["grain.png"],
+    "blobs": ["blob-1-soft.png", "blob-2-soft.png", "blob-3-soft.png"]
+  },
+  "estado-interativo": {
+    "hover": {
+      "token": "tap.has-hover",
+      "slint": "components.slint (Control, EntryRow, etc.)",
+      "status": "implemented",
+      "descricao": "Estado de passagem do mouse. Aplica cores de hover, elevação, scale e sombras."
+    },
+    "pressed": {
+      "token": "tap.pressed",
+      "slint": "components.slint (Control, EntryRow, etc.)",
+      "status": "implemented",
+      "descricao": "Estado de toque/clique pressionado. Aplica cores pressed, scale reduzido (0.89-0.98)."
+    },
+    "selected": {
+      "token": "selected",
+      "slint": "components.slint (Control, SelectionMark, EntryRow, etc.)",
+      "status": "implemented",
+      "descricao": "Estado selecionado. Aplica cor de destaque com opacidade (22% dark / 15% light)."
+    },
+    "focused": {
+      "token": "keyboard.has-focus",
+      "slint": "components.slint (Control, ChromeControl, DeskButton, etc.)",
+      "status": "implemented",
+      "descricao": "Estado de foco de teclado. Aplica borda de foco (2px, cor accent) e estilos de foco."
+    },
+    "disabled": {
+      "token": "enabled == false",
+      "slint": "components.slint (Control: opacity 0.45), desktop-components.slint (DeskButton: opacity 0.42)",
+      "status": "implemented",
+      "descricao": "Estado desativado. Reduz opacidade para 0.45 (mobile) / 0.42 (desktop). Bloqueia interação."
+    }
+  },
+  "responsividade": {
+    "mobile": {
+      "breakpoint": "window-w < 600px",
+      "layout": "Coluna única, miniplayer inferior, navegação inferior (3 destinos + busca), sidebar colapsada por padrão",
+      "radius-dock": "20px",
+      "icon-size": "20px",
+      "page-title": "28px",
+      "blur": "12px (qualidade 1)",
+      "backdrop-blur": "12px (componentes), 16px (sheets), 24px (console, tooltip, profile)"
+    },
+    "desktop": {
+      "breakpoint": "width >= 740px (wide-breakpoint), wide >= 1100px",
+      "layout": "Sidebar lateral (232px expansível / 64px colapsada), barra superior, painel lateral direito (Tocando agora), miniplayer superior, playback bar inferior",
+      "radius-dock": "0px",
+      "icon-size": "22px",
+      "page-title": "30px",
+      "blur": "16px (frost), 0px drop-shadow em superfícies",
+      "backdrop-blur": "16px (frost), variável por qualidade"
+    },
+    "transition-point": "900px (conforme README: troca de modo telefone/PC)"
+  },
+  "efeitos": {
+    "implementados": [
+      "Glassmorphism com backdrop-blur (Slint 1.19)",
+      "Bordas translúcidas (glass-edge-hi/lo)",
+      "Reflexo de cursor rastreando mouse (GlassReflection)",
+      "Sheen/brilho dinâmico em superfícies de vidro (ChromeSurface, FrostSurface)",
+      "Textura de grão (grain.png) com opacidade controlável",
+      "Blobs de fundo animados por cor ambiente (KazzuBackdrop)",
+      "Sombras de elevação condicionais (desktop vs mobile)",
+      "Hover lift com scale e sombra (HoverLift)",
+      "Stagger reveal para listas (StaggerReveal)",
+      "Zoom de capa no hover (CoverZoom)",
+      "Morph de ícones (IconMorph)",
+      "Pop de coração (HeartPop)",
+      "Transições cromáticas (ChromaticTransition)",
+      "Skeleton shimmer (SkeletonShimmer)",
+      "Tooltips animados (AnimatedTooltip)",
+      "Menus de contexto (ContextMenu)",
+      "Feedback de drag & drop (DragFeedback)",
+      "Transições de página e sheet (PageTransition, SheetTransition)",
+      "Colapso/expansão de sidebar (SidebarAnimation)",
+      "Estados hover/pressed/selected/focused/disabled em todos os controles"
+    ],
+    "declarados-mas-nao-implementados-neste-app": [
+      "Refração óptica do shader kazzu-liquid-glass (apenas na antiga demo Universal com FemtoVG, ver vendor/femtovg/KAZZU.md)",
+      "Otimizações de renderer específico (Skia vs FemtoVG vs software fallback)"
+    ]
+  },
+  "observacoes": [
+    "O vetor de ícones é gerado a partir do HTML de referência (generate-data.mjs lê kazzu-universal.html).",
+    "As capas de álbum são SVGs geométricos gerados pelo mesmo gerador, com fallback para imagens de content.json.",
+    "O catálogo (catalog.slint) é gerado automaticamente; não editar manualmente.",
+    "O arquivo uso.slint descreve como integrar a sidebar corrigida (sidebar.slint) no AppWindow.",
+    "SIDEBAR_CORRECAO.md documenta correções da sidebar desktop (não compilado neste ambiente).",
+    "Todos os tokens de cor são dependentes do tema (dark/light/oled) e da paleta selecionada (0-5)."
+  ]
+}

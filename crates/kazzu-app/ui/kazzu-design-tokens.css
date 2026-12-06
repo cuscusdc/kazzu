@@ -1,0 +1,493 @@
+/*
+ * Kazzu Design Tokens — CSS
+ * Extraído exclusivamente de crates/kazzu-app/ui (branch main, Slint 1.19)
+ * Versão: 0.6.0
+ * 
+ * Este arquivo contém tokens CSS derivados dos arquivos Slint do Kazzu.
+ * Valores dinâmicos (dependentes de tema/paleta) são mostrados como variáveis CSS
+ * com valores padrão para o tema escuro (dark).
+ * 
+ * Origem: theme/tokens.slint, theme.slint, components.slint, motion.slint,
+ *         desktop-components.slint, backdrop.slint, catalog.slint, app.slint
+ */
+
+/* ============================================================================
+   AMBIENTE / MODO
+   ============================================================================ */
+:root {
+  --kazzu-dark: true;
+  --kazzu-oled: false;
+  --kazzu-quality: 1;
+  --kazzu-reduce-transparency: false;
+  --kazzu-reduce-motion: false;
+  --kazzu-blur-supported: true;
+  --kazzu-glass-on: true;
+  --kazzu-compact: false;
+  --kazzu-wide: false;
+  --kazzu-gutter: 32px;
+}
+
+/* ============================================================================
+   CORES DA PALETA MATERIAL YOU 3 EXPRESSIVE
+   ============================================================================ */
+:root {
+  --kazzu-palette-solar: #ff6b00;
+  --kazzu-palette-cyber: #ff3377;
+  --kazzu-palette-ametista: #9d4edd;
+  --kazzu-palette-esmeralda: #10b981;
+  --kazzu-palette-cobalto: #3a86ff;
+  --kazzu-palette-ouro: #e0a96d;
+
+  --kazzu-accent-primary: #ff6b00;
+  --kazzu-accent-secondary: #ffa858;
+  --kazzu-palette-base: #120a05;
+  --kazzu-accent-light: #a33e00;
+}
+
+/* ============================================================================
+   CORES DE SUPERFÍCIE (tema escuro padrão)
+   ============================================================================ */
+:root {
+  --kazzu-paper: #120a05;
+  --kazzu-paper-2: #16171a;
+  --kazzu-paper-3: #25262a;
+  --kazzu-ink: #fdf6ec;
+  --kazzu-ink-2: #fdf6ecc2;
+  --kazzu-muted: #fdf6ec94;
+  --kazzu-rule: #2b2d30;
+  --kazzu-accent: #ff6b00;
+  --kazzu-accent-ink: #1a0a06;
+  --kazzu-focus: #ffa858;
+  --kazzu-error: #f97770;
+  --kazzu-success: #68ca80;
+  --kazzu-bubble: #595b5f;
+  --kazzu-primary: #f2f3f6;
+  --kazzu-primary-ink: #0a0b0e;
+}
+
+/* ============================================================================
+   VIDRO / GLASSMORPHISM
+   ============================================================================ */
+:root {
+  --kazzu-glass-fill-hi: #ffffff29;
+  --kazzu-glass-fill-mid: #ffffff0a;
+  --kazzu-glass-fill-lo: #ffffff14;
+  --kazzu-glass-tint: #343539bd;
+  --kazzu-glass-tint-sheet: #313336c2;
+  --kazzu-glass-solid: #16171a;
+  --kazzu-glass-edge-hi: #ffffff75;
+  --kazzu-glass-edge-lo: #ffffff1a;
+  --kazzu-glass-sheen: #ffffff24;
+  --kazzu-glass-shadow: #00000180;
+
+  --kazzu-glass-blur: 12px;
+  --kazzu-glass-blur-sheet: 16px;
+  --kazzu-glass-blur-console: 24px;
+  --kazzu-glass-blur-kazzu-style: min(12px, var(--kazzu-frost-blur));
+  --kazzu-glass-opacity: 0.38;
+
+  /* Frost (desktop sidebar) */
+  --kazzu-frost-blur: 16px;
+  --kazzu-frost-radius: 10px;
+  --kazzu-frost-icon-size: 18px;
+  --kazzu-frost-body-size: 14px;
+  --kazzu-frost-border: rgba(253, 246, 236, 0.12);
+  --kazzu-frost-surface: rgba(22, 23, 26, 0.78);
+  --kazzu-frost-layer: rgba(22, 23, 26, 0.48);
+  --kazzu-frost-hover: rgba(253, 246, 236, 0.08);
+  --kazzu-frost-selected: rgba(255, 107, 0, 0.18);
+  --kazzu-frost-transition: 600ms;
+}
+
+/* ============================================================================
+   MÍDIA SOBRE CAPAS
+   ============================================================================ */
+:root {
+  --kazzu-media-ink: #f9fafc;
+  --kazzu-media-plate: #0c0d0f99;
+  --kazzu-media-console: #08090b;
+  --kazzu-media-scrim: #0303044c;
+  --kazzu-media-well: #0303044c;
+  --kazzu-media-track: #ffffff42;
+  --kazzu-media-edge-hi: #ffffff57;
+  --kazzu-media-edge-lo: #ffffff0f;
+  --kazzu-media-accent: var(--kazzu-accent-secondary);
+  --kazzu-media-shadow: #00000166;
+  --kazzu-media-dim-min: 0.24;
+  --kazzu-media-dim-max: 0.64;
+}
+
+/* ============================================================================
+   TIPOGRAFIA
+   ============================================================================ */
+:root {
+  --kazzu-font: "Inter";
+  --kazzu-font-display: "Inter Display";
+  --kazzu-default-font-family: "Roboto Flex";
+
+  --kazzu-text-xs: 12px;
+  --kazzu-text-sm: 13px;
+  --kazzu-text-md: 15px;
+  --kazzu-text-lg: 17px;
+  --kazzu-text-xl: 22px;
+  --kazzu-text-xxl: 28px;
+  --kazzu-text-xxxl: 34px;
+
+  --kazzu-body: 14px;
+  --kazzu-small: 12px;
+  --kazzu-caption: 11px;
+  --kazzu-section-title: 22px;
+  --kazzu-page-title: 28px; /* desktop: 30px */
+
+  --kazzu-weight-medium: 650;
+  --kazzu-weight-strong: 750;
+  --kazzu-weight-title: 800;
+}
+
+/* ============================================================================
+   ESPAÇAMENTO / GEOMETRIA
+   ============================================================================ */
+:root {
+  --kazzu-s-xxxs: 2px;
+  --kazzu-s-xxs: 4px;
+  --kazzu-s-xs: 8px;
+  --kazzu-s-sm: 12px;
+  --kazzu-s-md: 16px;
+  --kazzu-s-lg: 20px;
+  --kazzu-s-xl: 24px;
+  --kazzu-s-xxl: 32px;
+  --kazzu-s-xxxl: 48px;
+  --kazzu-s-xxxxl: 64px;
+
+  --kazzu-space-xs: 4px;
+  --kazzu-space-sm: 8px;
+  --kazzu-space-md: 12px;
+  --kazzu-space-lg: 16px;
+
+  --kazzu-radius-thumb: 8px;
+  --kazzu-radius-cover: 12px;
+  --kazzu-radius-group: 14px;
+  --kazzu-radius-plate: 16px;
+  --kazzu-radius-card: 16px; /* expressive: 24px */
+  --kazzu-radius-tile: 10px; /* expressive: 16px */
+  --kazzu-radius-sheet: 32px;
+  --kazzu-radius-pill: 999px;
+  --kazzu-radius-control: 6px;
+  --kazzu-radius-row: 6px;
+  --kazzu-radius-dock: 20px; /* desktop: 0px */
+  --kazzu-radius-frost: 10px;
+  --kazzu-surface-radius: 14px;
+
+  --kazzu-tap: 48px;
+  --kazzu-row-h: 64px;
+  --kazzu-bar-h: 64px;
+  --kazzu-orb: 64px;
+  --kazzu-mini-h: 60px;
+  --kazzu-header-h: 48px;
+  --kazzu-control-h: 48px;
+  --kazzu-control-s-h: 36px;
+
+  --kazzu-island-height: 58px;
+  --kazzu-island-radius: 22px;
+  --kazzu-island-gap: 12px;
+  --kazzu-island-margin: 10px;
+
+  --kazzu-rail-w: 232px;
+  --kazzu-pad: 16px;
+  --kazzu-wide-breakpoint: 740px;
+
+  --kazzu-selection-thickness: 2px;
+  --kazzu-selection-length: 18px;
+
+  --kazzu-icon-size: 20px; /* desktop: 22px */
+  --kazzu-nav-icon-size: 18px;
+}
+
+/* ============================================================================
+   KAZZUSTYLE (camada visual compartilhada)
+   ============================================================================ */
+:root {
+  --kazzu-neutral: #101112;
+  --kazzu-surface: #201f1d;
+  --kazzu-layer: rgba(32, 31, 29, 0.70);
+  --kazzu-glass: rgba(32, 31, 29, 0.86);
+  --kazzu-inset: #161410;
+  --kazzu-divider: rgba(253, 246, 236, 0.075);
+  --kazzu-glass-light: rgba(253, 246, 236, 0.065);
+  --kazzu-glass-accent-light: 0.06;
+  --kazzu-edge: rgba(253, 246, 236, 0.14);
+  --kazzu-hover: rgba(253, 246, 236, 0.09);
+  --kazzu-pressed: rgba(253, 246, 236, 0.15);
+  --kazzu-selected: rgba(255, 107, 0, 0.22);
+  --kazzu-selected-hover: rgba(255, 107, 0, 0.27);
+  --kazzu-selected-pressed: rgba(255, 107, 0, 0.32);
+  --kazzu-layer-hover: #201f1d;
+  --kazzu-layer-pressed: #201f1d;
+  --kazzu-artwork-caption: linear-gradient(90deg, #161410df, #161410b8);
+  --kazzu-grain-opacity: 0.012;
+
+  --kazzu-feedback: 140ms;
+  --kazzu-atmosphere: 560ms;
+}
+
+/* ============================================================================
+   DEFINIÇÕES DE CORES CLARAS (light mode)
+   ============================================================================ */
+@media (prefers-color-scheme: light) {
+  :root {
+    --kazzu-paper: #f3f4f6;
+    --kazzu-paper-2: #fcfdfe;
+    --kazzu-paper-3: #e5e6e9;
+    --kazzu-ink: #0f1217;
+    --kazzu-ink-2: #4d5057;
+    --kazzu-muted: #696c72;
+    --kazzu-rule: #d8d9dc;
+    --kazzu-accent: #a33e00;
+    --kazzu-accent-ink: #fffaf5;
+    --kazzu-focus: #ffa858;
+    --kazzu-error: #b7191c;
+    --kazzu-success: #146d34;
+    --kazzu-bubble: #fcfdfe;
+    --kazzu-primary: #0f1217;
+    --kazzu-primary-ink: #fbfcfd;
+
+    --kazzu-glass-fill-hi: #ffffffcc;
+    --kazzu-glass-fill-mid: #ffffff66;
+    --kazzu-glass-fill-lo: #ffffff99;
+    --kazzu-glass-tint: #fbfcfd8a;
+    --kazzu-glass-tint-sheet: #f9fafb9e;
+    --kazzu-glass-solid: #fcfdfe;
+    --kazzu-glass-edge-hi: #ffffffe6;
+    --kazzu-glass-edge-lo: #0f121714;
+    --kazzu-glass-sheen: #ffffff8c;
+    --kazzu-glass-shadow: #0f121729;
+
+    --kazzu-neutral: #f4f3f1;
+    --kazzu-edge: rgba(15, 18, 23, 0.13);
+    --kazzu-hover: rgba(15, 18, 23, 0.07);
+    --kazzu-pressed: rgba(15, 18, 23, 0.12);
+    --kazzu-selected: rgba(255, 107, 0, 0.15);
+    --kazzu-selected-hover: rgba(255, 107, 0, 0.19);
+    --kazzu-selected-pressed: rgba(255, 107, 0, 0.23);
+    --kazzu-divider: rgba(15, 18, 23, 0.10);
+    --kazzu-glass-light: rgba(15, 18, 23, 0.035);
+    --kazzu-glass-accent-light: 0.04;
+    --kazzu-grain-opacity: 0.009;
+  }
+}
+
+/* ============================================================================
+   MOVIMENTO / ANIMAÇÕES
+   ============================================================================ */
+:root {
+  /* Tokens v5 */
+  --kazzu-dur-micro: 120ms;
+  --kazzu-dur-short: 220ms;
+  --kazzu-dur-long: 420ms;
+
+  /* Theme */
+  --kazzu-motion-fast: 160ms;
+  --kazzu-motion-medium: 240ms;
+  --kazzu-motion-slow: 360ms;
+
+  /* MotionTokens */
+  --kazzu-mt-instant: 0ms;
+  --kazzu-mt-micro: 80ms;
+  --kazzu-mt-fast: 160ms;
+  --kazzu-mt-medium: 240ms;
+  --kazzu-mt-slow: 360ms;
+  --kazzu-mt-xslow: 500ms;
+  --kazzu-mt-stagger-base: 24ms;
+  --kazzu-mt-stagger-max: 200ms;
+  --kazzu-mt-hover: 120ms;
+  --kazzu-mt-press: 80ms;
+  --kazzu-mt-focus: 100ms;
+  --kazzu-mt-reveal: 300ms;
+  --kazzu-mt-morph: 400ms;
+  --kazzu-mt-page: 360ms;
+  --kazzu-mt-sheet: 400ms;
+  --kazzu-mt-collapse: 320ms;
+  --kazzu-mt-chromatic: 600ms;
+
+  /* KazzuStyle */
+  --kazzu-feedback: 140ms;
+  --kazzu-atmosphere: 560ms;
+
+  /* Curvas de easing */
+  --kazzu-ease-response: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --kazzu-ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --kazzu-ease-spring: cubic-bezier(0.34, 1.35, 0.64, 1);
+  --kazzu-ease-spring-soft: cubic-bezier(0.4, 1.2, 0.5, 1);
+  --kazzu-ease-spring-firm: cubic-bezier(0.25, 1.4, 0.5, 1);
+  --kazzu-ease-elastic: cubic-bezier(0.5, 1.6, 0.5, 1);
+  --kazzu-ease-morph: cubic-bezier(0.4, 0.0, 0.2, 1);
+  --kazzu-ease-decel: cubic-bezier(0.0, 0.55, 0.45, 1);
+  --kazzu-ease-accel: cubic-bezier(0.55, 0.0, 1, 0.45);
+  --kazzu-ease-standard: cubic-bezier(0.2, 0.0, 0.38, 0.9);
+  --kazzu-ease-emphasized: cubic-bezier(0.2, 0.0, 0.0, 1);
+}
+
+/* ============================================================================
+   SOMBRAS / ELEVAÇÃO
+   ============================================================================ */
+:root {
+  --kazzu-shadow-glass-blur: 16px;
+  --kazzu-shadow-glass-offset-y: 6px;
+  --kazzu-shadow-glass-color: #00000038;
+  --kazzu-shadow-entry-row-blur: 12px;
+  --kazzu-shadow-entry-row-offset-y: 4px;
+  --kazzu-shadow-entry-row-color: #00000045;
+  --kazzu-shadow-cover-grid-blur: 8px;
+  --kazzu-shadow-cover-grid-offset-y: 5px;
+  --kazzu-shadow-cover-grid-color: #00000050;
+  --kazzu-shadow-stage-blur: 16px;
+  --kazzu-shadow-stage-offset-y: 6px;
+  --kazzu-shadow-stage-color: #00000042;
+  --kazzu-shadow-sidebar-frame-blur: 20px;
+  --kazzu-shadow-sidebar-frame-offset-y: 8px;
+  --kazzu-shadow-sidebar-frame-color: #00000038;
+  --kazzu-shadow-tooltip-blur: 8px;
+  --kazzu-shadow-tooltip-offset-y: 3px;
+  --kazzu-shadow-tooltip-color: #00000040;
+  --kazzu-shadow-context-menu-blur: 20px;
+  --kazzu-shadow-context-menu-offset-y: 8px;
+  --kazzu-shadow-context-menu-color: #00000055;
+  --kazzu-shadow-profile-menu-blur: 22px;
+  --kazzu-shadow-profile-menu-offset-y: 8px;
+  --kazzu-shadow-profile-menu-color: #00000055;
+}
+
+/* ============================================================================
+   GRÃO / TEXTURA
+   ============================================================================ */
+:root {
+  --kazzu-grain-opacity: 0.012;
+  --kazzu-grain-scale: 1;
+  --kazzu-grain-intensity: 0.012;
+}
+
+/* ============================================================================
+   FUNDO / BACKGROUND (blobs)
+   ============================================================================ */
+:root {
+  --kazzu-blob-1-size: 520px;
+  --kazzu-blob-1-opacity-dark: 0.20;
+  --kazzu-blob-1-opacity-light: 0.15;
+  --kazzu-blob-2-size: 380px;
+  --kazzu-blob-2-opacity-dark: 0.105;
+  --kazzu-blob-2-opacity-light: 0.08;
+  --kazzu-blob-3-size: 200px;
+  --kazzu-blob-3-opacity: 0.055;
+}
+
+/* ============================================================================
+   ESTADOS INTERATIVOS
+   ============================================================================ */
+:root {
+  --kazzu-state-hover-opacity: 0.09;
+  --kazzu-state-pressed-opacity: 0.15;
+  --kazzu-state-selected-opacity: 0.22;
+  --kazzu-state-disabled-opacity: 0.45;
+  --kazzu-state-focus-border: 2px;
+  --kazzu-state-focus-color: var(--kazzu-accent);
+  --kazzu-hover-lift-distance: 4px;
+  --kazzu-hover-lift-scale: 1.02;
+  --kazzu-cover-zoom-factor: 1.06;
+  --kazzu-heart-pop-scale: 1.25;
+  --kazzu-icon-morph-scale-to: 1.15;
+  --kazzu-drag-lift-scale: 1.04;
+}
+
+/* ============================================================================
+   RESPONSIVIDADE / BREAKPOINTS
+   ============================================================================ */
+@media (max-width: 599px) {
+  :root {
+    --kazzu-compact: true;
+    --kazzu-wide: false;
+    --kazzu-gutter: 20px;
+    --kazzu-radius-dock: 20px;
+    --kazzu-icon-size: 20px;
+    --kazzu-page-title: 28px;
+  }
+}
+
+@media (min-width: 600px) and (max-width: 1099px) {
+  :root {
+    --kazzu-compact: false;
+    --kazzu-wide: false;
+    --kazzu-gutter: 32px;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root {
+    --kazzu-wide: true;
+    --kazzu-gutter: 32px;
+    --kazzu-radius-dock: 0px;
+    --kazzu-icon-size: 22px;
+    --kazzu-page-title: 30px;
+  }
+}
+
+@media (min-width: 740px) {
+  :root {
+    --kazzu-desktop: true;
+  }
+}
+
+/* ============================================================================
+   CLASSES DE UTILITÁRIO (para referência rápida no HTML)
+   ============================================================================ */
+.kz-glass {
+  background: var(--kazzu-glass);
+  backdrop-filter: blur(var(--kazzu-glass-blur));
+  border: 1px solid var(--kazzu-glass-edge-hi);
+  border-radius: var(--kazzu-radius-card);
+}
+
+.kz-frost {
+  background: var(--kazzu-frost-surface);
+  backdrop-filter: blur(var(--kazzu-frost-blur));
+  border: 1px solid var(--kazzu-frost-border);
+  border-radius: var(--kazzu-frost-radius);
+}
+
+.kz-surface {
+  background: var(--kazzu-surface);
+  border-radius: var(--kazzu-radius-card);
+}
+
+.kz-layer {
+  background: var(--kazzu-layer);
+  border-radius: var(--kazzu-radius-card);
+}
+
+.kz-inset {
+  background: var(--kazzu-inset);
+  border-radius: var(--kazzu-radius-control);
+}
+
+.kz-card {
+  background: var(--kazzu-paper);
+  border: 1px solid var(--kazzu-divider);
+  border-radius: var(--kazzu-radius-card);
+}
+
+.kz-accent {
+  background: var(--kazzu-accent);
+  color: var(--kazzu-accent-ink);
+}
+
+.kz-text { color: var(--kazzu-ink); }
+.kz-text-2 { color: var(--kazzu-ink-2); }
+.kz-muted { color: var(--kazzu-muted); }
+
+.kz-bg { background: var(--kazzu-paper); }
+.kz-border { border-color: var(--kazzu-rule); }
+
+.kz-anim-fast { transition: all var(--kazzu-mt-fast) var(--kazzu-ease-response); }
+.kz-anim-medium { transition: all var(--kazzu-mt-medium) var(--kazzu-ease-response); }
+.kz-anim-slow { transition: all var(--kazzu-mt-slow) var(--kazzu-ease-enter); }
+
+/* Fim do arquivo kazzu-design-tokens.css */
