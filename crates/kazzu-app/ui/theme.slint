@@ -61,3 +61,34 @@ export global Theme {
     in-out property <length> wide-breakpoint: 900px; // largura a partir da qual vale o layout desktop
     out property <color> player: root.scheme.player;
 }
+
+// Tokens shared by the navigation chrome, now-playing panel and Replay.
+export global KazzuStyle {
+    out property <color> canvas: Theme.bg;
+    out property <color> accent: Theme.sidebar-accent;
+    out property <color> surface: Theme.card;
+    out property <color> glass: Theme.frost-surface;
+    out property <color> edge: Theme.text.with-alpha(0.14);
+    out property <color> hover: Theme.text.with-alpha(0.09);
+    out property <color> selected: root.accent.with-alpha(0.22);
+    out property <color> selected-hover: root.accent.with-alpha(0.27);
+    out property <color> selected-pressed: root.accent.with-alpha(0.32);
+    out property <length> blur: Theme.frost-blur;
+    out property <float> grain-opacity: Theme.dark ? 0.012 : 0.009;
+    out property <duration> feedback: Theme.motion-enabled ? 140ms : 0ms;
+    out property <duration> atmosphere: Theme.motion-enabled ? 560ms : 0ms;
+    out property <length> space-xs: 4px;
+    out property <length> space-sm: 8px;
+    out property <length> radius-dock: Theme.desktop ? 0px : 20px;
+    out property <length> radius-row: 6px;
+    out property <length> nav-icon-size: 18px;
+    out property <length> selection-length: 18px;
+    out property <length> selection-thickness: 2px;
+    out property <length> body: 14px;
+    out property <length> small: 12px;
+    out property <length> caption: 11px;
+    out property <length> section-title: 22px;
+    out property <length> page-title: Theme.desktop ? 30px : 28px;
+    out property <int> weight-strong: 750;
+    out property <int> weight-title: 800;
+}

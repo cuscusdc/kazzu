@@ -1,0 +1,207 @@
+import { LineEdit } from "std-widgets.slint";
+import { SliderBar } from "../components.slint";
+import { AppState, RepeatMode, Track } from "../theme/app-contract.slint";
+import { DesktopColors, DesktopText, DesktopButton, DesktopArt, DesktopScroll } from "primitives.slint";
+import { TrackRow } from "catalog.slint";
+
+export component QueuePanel inherits Rectangle {
+    callback dismissed();
+    background: DesktopColors.rail;
+    VerticalLayout {
+        padding: 12px; spacing: 8px;
+        HorizontalLayout {
+            height: 38px; spacing: 7px;
+            DesktopText { text: "Fila"; font-size: 20px; font-weight: 750; horizontal-stretch: 1; }
+            DesktopButton { label: "Limpar fila"; icon: @image-url("../assets/archive.svg"); icon-only: true; enabled: AppState.queue.length > 0; clicked => { AppState.queue-clear(); } }
+            DesktopButton { label: "Fechar fila"; icon: @image-url("../assets/close.svg"); icon-only: true; clicked => { root.dismissed(); } }
+        }
+        if AppState.has-now : DesktopText {
+            text: "Tocando agora · " + AppState.now.title;
+            color: DesktopColors.accent;
+        }
+        DesktopText {
+            text: AppState.queue.length == 0 ? "A fila está vazia." : AppState.queue-summary;
+            color: DesktopColors.muted;
+        }
+        DesktopScroll {
+
+            content-height: items.preferred-height;
+            items := VerticalLayout {
+                width: parent.visible-width;
+                for track[i] in AppState.queue : TrackRow {
+                    compact: true; queue: true; track: track; number: i + 1;
+                    activated => { AppState.queue-jump(track.id); }
+                }
+                if !AppState.queue-more-label.is-empty : DesktopText { text: AppState.queue-more-label; color: DesktopColors.muted; }
+                if !AppState.queue-note.is-empty : DesktopText { text: AppState.queue-note; wrap: word-wrap; color: DesktopColors.muted; }
+            }
+        }
+    }
+}
+
+component PlayerSlider inherits SliderBar {
+    horizontal-stretch: 1;
+    track-accent: DesktopColors.accent;
+    track-thickness: 3px;
+}
+
+export component DesktopPlayer inherits Rectangle {
+    in property <bool> details-open;
+    in-out property <float> unmuted-volume: 1;
+    callback details-toggled();
+    private property <length> wing: clamp(root.width * 0.22, 170px, 290px);
+    height: 76px;
+    background: DesktopColors.rail;
+    Rectangle { x: 0px; y: 0px; height: 1px; background: DesktopColors.line; }
+    HorizontalLayout {
+        padding-left: 16px; padding-right: 16px; padding-top: 5px; padding-bottom: 5px;
+        spacing: 12px;
+        DesktopButton {
+            width: root.wing;
+            icon-only: true; label: "Tocando agora"; enabled: AppState.has-now;
+            HorizontalLayout {
+                spacing: 10px; padding-left: 4px;
+                Rectangle {
+                    width: 43px;
+                    DesktopArt { y: (parent.height - 43px) / 2; width: 43px; height: 43px; art: AppState.now-art.width > 0 ? AppState.now-art : AppState.now.cover; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    DesktopText { height: 20px; text: AppState.has-now ? AppState.now.title : "Nenhuma faixa"; font-weight: 750; }
+                    DesktopText { height: 16px; text: AppState.now.artist; font-size: 12px; color: DesktopColors.muted; }
+                }
+            }
+            clicked => { root.details-toggled(); }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1; alignment: center;
+            HorizontalLayout {
+                height: 35px; alignment: center; spacing: 5px;
+                DesktopButton { icon-only: true; label: "Aleatório"; icon: @image-url("../assets/shuffle.svg"); active: AppState.shuffle; clicked => { AppState.toggle-shuffle(); } }
+                DesktopButton { icon-only: true; label: "Anterior"; icon: @image-url("../assets/prev.svg"); enabled: AppState.has-now; clicked => { AppState.previous(); } }
+                DesktopButton {
+                    icon-only: true; primary: true; enabled: AppState.has-now;
+                    label: AppState.playing ? "Pausar" : "Reproduzir";
+                    icon: AppState.playing ? @image-url("../assets/pause.svg") : @image-url("../assets/play.svg");
+                    clicked => { AppState.toggle-play(); }
+                }
+                DesktopButton { icon-only: true; label: "Próxima"; icon: @image-url("../assets/next.svg"); enabled: AppState.has-now || AppState.queue.length > 0; clicked => { AppState.next(); } }
+                DesktopButton {
+                    icon-only: true; label: AppState.repeat == RepeatMode.one ? "Repetir faixa" : "Repetir";
+                    icon: @image-url("../assets/repeat.svg"); active: AppState.repeat != RepeatMode.off;
+                    clicked => { AppState.cycle-repeat(); }
+                }
+            }
+            HorizontalLayout {
+                height: 25px; spacing: 7px;
+                DesktopText { width: 42px; text: AppState.position-label; color: DesktopColors.muted; horizontal-alignment: right; font-size: 11px; }
+                PlayerSlider { value: AppState.progress; label: "Posição"; moved(value) => { if AppState.can-seek { AppState.seek(value); } } }
+                DesktopText { width: 43px; text: AppState.remaining-label; color: DesktopColors.muted; font-size: 11px; }
+            }
+        }
+        HorizontalLayout {
+            width: root.wing; spacing: 4px; alignment: end;
+            if root.width >= 1080px : DesktopButton {
+                icon-only: true; label: AppState.now.liked ? "Remover dos favoritos" : "Favoritar"; enabled: AppState.has-now;
+                active: AppState.now.liked; icon: @image-url("../assets/heart.svg"); clicked => { AppState.toggle-like(AppState.now.id); }
+            }
+            DesktopButton {
+                icon-only: true; label: AppState.volume == 0 ? "Reativar volume" : "Silenciar";
+                icon: AppState.volume == 0 ? @image-url("../assets/volumeLow.svg") : @image-url("../assets/volume.svg");
+                clicked => {
+                    if AppState.volume > 0 { root.unmuted-volume = AppState.volume; AppState.set-volume(0); }
+                    else { AppState.set-volume(root.unmuted-volume); }
+                }
+            }
+            PlayerSlider { width: 68px; value: AppState.volume; label: "Volume"; moved(value) => { AppState.set-volume(value); } }
+            DesktopButton {
+                icon-only: true; label: "Fila"; icon: @image-url("../assets/queue.svg");
+                active: AppState.queue-open; clicked => { AppState.queue-open = !AppState.queue-open; }
+            }
+            DesktopButton {
+                icon-only: true; label: "Capa e letras"; icon: @image-url("../assets/lyrics.svg");
+                active: root.details-open; enabled: AppState.has-now; clicked => { root.details-toggled(); }
+            }
+        }
+    }
+}
+
+export component PlaybackNotice inherits Rectangle {
+    if !AppState.toast-text.is-empty : Rectangle {
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 130px; width: min(490px, parent.width - 24px); height: 44px;
+        background: DesktopColors.raised; border-width: 1px; border-color: DesktopColors.line; border-radius: 8px;
+        HorizontalLayout {
+            padding-left: 10px; padding-right: 5px; spacing: 4px;
+            DesktopText { text: AppState.toast-text; horizontal-stretch: 1; color: AppState.toast-error ? #e38671 : DesktopColors.ink; }
+            if !AppState.toast-action-label.is-empty : DesktopButton { label: AppState.toast-action-label; clicked => { AppState.toast-action(); } }
+            DesktopButton { label: "Dispensar aviso"; icon-only: true; icon: @image-url("../assets/close.svg"); clicked => { AppState.dismiss-toast(); } }
+        }
+    }
+}
+
+export component PlaybackMenu inherits Rectangle {
+    background: #00000066;
+    private property <Track> track: AppState.menu-track;
+    function dismiss() {
+        AppState.menu-open = false;
+        AppState.playlist-sheet-open = false;
+    }
+    TouchArea { clicked => { root.dismiss(); } }
+    Rectangle {
+        width: min(390px, parent.width - 24px);
+        height: min(parent.height - 44px, menu.preferred-height + 20px);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: 10px; border-width: 1px; border-color: DesktopColors.line;
+        background: DesktopColors.raised;
+        TouchArea { }
+        DesktopScroll {
+            x: 10px; y: 10px; width: parent.width - 20px; height: parent.height - 20px;
+            content-height: menu.preferred-height;
+            menu := VerticalLayout {
+                width: parent.visible-width; spacing: 5px;
+                HorizontalLayout {
+                    DesktopText { text: AppState.playlist-sheet-open ? "Adicionar à playlist" : root.track.title; font-weight: 750; horizontal-stretch: 1; }
+                    DesktopButton { label: "Fechar opções"; icon-only: true; icon: @image-url("../assets/close.svg"); clicked => { root.dismiss(); } }
+                }
+                if !AppState.playlist-sheet-open : VerticalLayout {
+                    DesktopButton {
+                        label: root.track.liked ? "Remover dos favoritos" : "Favoritar";
+                        clicked => { AppState.toggle-like(root.track.id); root.dismiss(); }
+                    }
+                    DesktopButton { label: "Tocar a seguir"; clicked => { AppState.play-next(root.track.id); root.dismiss(); } }
+                    DesktopButton { label: "Adicionar à fila"; clicked => { AppState.enqueue(root.track.id); root.dismiss(); } }
+                    DesktopButton {
+                        label: "Adicionar à playlist";
+                        clicked => {
+                            AppState.playlist-sheet-track = root.track.id;
+                            AppState.menu-open = false;
+                            AppState.playlist-sheet-open = true;
+                        }
+                    }
+                    if !root.track.album.is-empty : DesktopButton {
+                        label: "Abrir álbum"; clicked => { AppState.goto-album(root.track.id); AppState.player-open = false; root.dismiss(); }
+                    }
+                    if !root.track.artist.is-empty : DesktopButton {
+                        label: "Abrir artista"; clicked => { AppState.goto-artist(root.track.id); AppState.player-open = false; root.dismiss(); }
+                    }
+                }
+                if AppState.playlist-sheet-open : VerticalLayout {
+                    for playlist in AppState.playlists : DesktopButton {
+                        label: playlist.name;
+                        clicked => { AppState.add-to-playlist(AppState.playlist-sheet-track, playlist.id); root.dismiss(); }
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        name := LineEdit { placeholder-text: "Nova playlist"; }
+                        DesktopButton {
+                            label: "Criar"; enabled: !name.text.is-empty;
+                            clicked => { AppState.create-playlist-named(name.text, AppState.playlist-sheet-track); root.dismiss(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

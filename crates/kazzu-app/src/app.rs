@@ -87,6 +87,8 @@ impl App {
         }
         window.global::<ui::Theme>().set_blur_supported(!opts.software_renderer);
         window.global::<ui::AppState>().set_mobile(cfg!(target_os = "android"));
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        window.global::<ui::AppState>().set_adaptive_desktop(true);
         window.global::<ui::AppState>().set_licenses_text(licenses_text().into());
         window.global::<ui::AppState>().set_version_label(format!("Kazzu {}", env!("CARGO_PKG_VERSION")).into());
 
@@ -283,9 +285,71 @@ fn tab_of(t: ui::Tab) -> NavTab {
     }
 }
 
+fn show_desktop_shortcuts(window: &ui::AppWindow, config: &Config) {
+    use crate::shortcuts::{ACTIONS, label};
+    let rows = ACTIONS.iter().map(|action| ui::DesktopShortcut {
+        id: action.id.into(),
+        title: action.title.into(),
+        label: label(action.binding(&config.desktop_shortcuts)).into(),
+        customized: config.desktop_shortcuts.contains_key(action.id),
+    }).collect::<Vec<_>>();
+    window.global::<ui::AppState>().set_desktop_shortcuts(
+        slint::ModelRc::new(slint::VecModel::from(rows))
+    );
+}
+
+fn wire_desktop_shortcuts(window: &ui::AppWindow, ctrl: &Rc<RefCell<Controller<SlintView>>>) {
+    use crate::shortcuts::{chord, find_action};
+    let state = window.global::<ui::AppState>();
+    show_desktop_shortcuts(window, ctrl.borrow().config());
+    state.on_match_shortcut({
+        let ctrl = Rc::downgrade(ctrl);
+        move |key, ctrl_key, alt, shift, meta| {
+            let Some(binding) = chord(&key, [ctrl_key, alt, shift, meta]) else { return "".into() };
+            let Some(ctrl) = ctrl.upgrade() else { return "".into() };
+            let Ok(ctrl) = ctrl.try_borrow() else { return "".into() };
+            find_action(&ctrl.config().desktop_shortcuts, &binding).map_or("".into(), |action| action.id.into())
+        }
+    });
+    let update = {
+        let window = window.as_weak();
+        let ctrl = Rc::downgrade(ctrl);
+        move |id: &str, binding: Option<&str>| -> slint::SharedString {
+            let (Some(window), Some(ctrl)) = (window.upgrade(), ctrl.upgrade()) else {
+                return "Não foi possível alterar o atalho.".into();
+            };
+            let Ok(mut ctrl) = ctrl.try_borrow_mut() else {
+                return "Não foi possível alterar o atalho.".into();
+            };
+            match ctrl.change_desktop_shortcut(id, binding) {
+                Ok(()) => {
+                    show_desktop_shortcuts(&window, ctrl.config());
+                    "".into()
+                }
+                Err(error) => error.into(),
+            }
+        }
+    };
+    state.on_reset_shortcut({
+        let update = update.clone();
+        move |id| update(&id, None)
+    });
+    state.on_record_shortcut(move |id, key, ctrl_key, alt, shift, meta| {
+        if id.is_empty() {
+            return "Selecione um atalho.".into();
+        }
+        let Some(binding) = chord(&key, [ctrl_key, alt, shift, meta]) else {
+            return "Escolha uma tecla ou combinação compatível.".into();
+        };
+        let binding = if binding == "Backspace" { "" } else { &binding };
+        update(&id, Some(binding))
+    });
+}
+
 /// Liga os callbacks de `AppState` ao controller.
 fn wire(window: &ui::AppWindow, ctrl: &Rc<RefCell<Controller<SlintView>>>) {
     let s = window.global::<ui::AppState>();
+    wire_desktop_shortcuts(window, ctrl);
     window.on_sidebar_expansion_changed(cb!(ctrl, |c, expanded| c.set_sidebar_expanded(expanded)));
     let weak = window.as_weak();
 
@@ -397,7 +461,18 @@ fn wire(window: &ui::AppWindow, ctrl: &Rc<RefCell<Controller<SlintView>>>) {
     s.on_play_next(cb!(ctrl, |c, id| c.queue_track(&id, QueueMode::PlayNext)));
     s.on_enqueue(cb!(ctrl, |c, id| c.queue_track(&id, QueueMode::Enqueue)));
     s.on_retry_track(cb!(ctrl, |c| c.retry_track()));
-    s.on_open_lyrics(cb!(ctrl, |c| c.coming_soon("A letra das músicas")));
+    s.on_open_lyrics({
+        let weak = weak.clone();
+        move || {
+            if let Some(window) = weak.upgrade() {
+                let state = window.global::<ui::AppState>();
+                state.set_queue_open(false);
+                state.set_player_open(true);
+            }
+        }
+    });
+    s.on_request_lyrics(cb!(ctrl, |c| c.request_remote_lyrics()));
+    s.on_seek_lyrics_time(cb!(ctrl, |c, millis| c.seek_lyrics_time(millis)));
     s.on_open_output_picker(cb!(ctrl, |c| c.coming_soon("A troca de saída de áudio")));
     s.on_set_sleep_timer(cb!(ctrl, |c, _m| c.coming_soon("O timer de sono")));
     s.on_recognize_ambient(cb!(ctrl, |c| c.coming_soon("O reconhecimento de música pelo som ambiente")));

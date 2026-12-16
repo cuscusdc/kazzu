@@ -1,0 +1,228 @@
+import { KazzuStyle, Theme } from "../theme.slint";
+import { AppState, Tab } from "../theme/app-contract.slint";
+import { Session, Page } from "../state.slint";
+import { Replay } from "../replay.slint";
+import { Together } from "../pages.slint";
+import { DesktopNowPlaying } from "../desktop-now-playing.slint";
+import { CatalogPage } from "catalog.slint";
+import { DesktopSettings } from "settings.slint";
+import { DesktopPlayer, QueuePanel, PlaybackNotice } from "playback.slint";
+import { DesktopColors, DesktopText, DesktopButton, DesktopSearch, DesktopScroll } from "primitives.slint";
+
+struct Destination { label: string, icon: image, tab: Tab, page: Page }
+
+export component DesktopLayout inherits Rectangle {
+    in-out property <bool> sidebar-expanded;
+    callback sidebar-changed(bool);
+    in-out property <length> panel-width: 292px;
+    in-out property <float> unmuted-volume: 1;
+    in property <bool> search-focus;
+    changed search-focus => { if root.search-focus && AppState.tab != Tab.settings { search.focus(); } }
+    private property <bool> stack-panels: root.width < 1180px;
+    private property <bool> rail-expanded: root.sidebar-expanded && root.width >= 1060px;
+    private property <bool> show-panel: AppState.queue-open || AppState.player-open;
+    private property <length> panel-size: root.stack-panels ? 305px : clamp(root.panel-width, 260px, min(480px, root.width - 790px));
+    private property <[Destination]> routes: [
+        { label: "Início", icon: @image-url("../assets/home.svg"), tab: Tab.home, page: Page.home },
+        { label: "Explorar", icon: @image-url("../assets/compass.svg"), tab: Tab.explore, page: Page.explore },
+        { label: "Biblioteca", icon: @image-url("../assets/library.svg"), tab: Tab.library, page: Page.library }
+    ];
+
+    function navigate(tab: Tab, page: Page) {
+        Session.go(page);
+        if !Session.live { AppState.tab = tab; AppState.detail-open = false; AppState.navigate(tab); }
+    }
+    background: AppState.artwork-background && Theme.cover-accent-available
+        ? DesktopColors.base.mix(Theme.sidebar-accent, 0.96) : DesktopColors.base;
+
+    if Session.blobs && !Theme.reduce-transparency : Rectangle {
+        width: parent.width; height: parent.height;
+        clip: true;
+        private property <length> extent: max(self.width, self.height);
+        private property <color> ambient: Session.dynamic-color ? DesktopColors.accent : Theme.accent;
+        Image {
+            source: @image-url("../assets/blob-1-soft.png");
+            width: max(520px, parent.extent * 0.66); height: self.width;
+            x: parent.width - self.width * 0.80; y: -self.height * 0.27;
+            colorize: parent.ambient; opacity: Theme.dark ? 0.21 : 0.15;
+        }
+        Image {
+            source: @image-url("../assets/blob-2-soft.png");
+            width: max(380px, parent.extent * 0.49); height: self.width;
+            x: -self.width * 0.14; y: parent.height - self.height * 0.73;
+            colorize: parent.ambient; opacity: Theme.dark ? 0.19 : 0.12;
+        }
+        Image {
+            source: @image-url("../assets/blob-3-soft.png");
+            width: max(280px, parent.extent * 0.34); height: self.width;
+            x: parent.width * 0.76 - self.width; y: parent.height * 0.79 - self.height / 2;
+            colorize: DesktopColors.muted; opacity: 0.08;
+        }
+        Image {
+            width: parent.width; height: parent.height;
+            source: @image-url("../assets/grain.png");
+            horizontal-tiling: repeat; vertical-tiling: repeat;
+            opacity: KazzuStyle.grain-opacity * clamp(Session.setting(18, 20) / 20, 0, 2) * 2;
+        }
+    }
+
+    VerticalLayout {
+        x: 0px; y: 0px; width: root.width; height: root.height;
+        HorizontalLayout {
+            vertical-stretch: 1;
+            Rectangle {
+                width: root.rail-expanded ? 208px : 58px;
+                background: DesktopColors.rail;
+                Rectangle { x: parent.width - 1px; width: 1px; background: DesktopColors.line; }
+                VerticalLayout {
+                    padding: root.rail-expanded ? 12px : 9px; spacing: 5px;
+                    HorizontalLayout {
+                        height: 46px; spacing: 8px; alignment: root.rail-expanded ? start : center;
+                        Rectangle {
+                            width: 32px;
+                            Image {
+                                width: 24px; height: 24px; x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+                                source: @image-url("../assets/mark.svg"); colorize: DesktopColors.accent;
+                            }
+                        }
+                        if root.rail-expanded : DesktopText { text: "Kazzu"; font-size: 21px; font-weight: 800; horizontal-stretch: 1; }
+                    }
+                    for item in root.routes : DesktopButton {
+                        label: item.label; icon: item.icon; icon-only: !root.rail-expanded;
+                        active: Session.page == item.page && AppState.tab == item.tab;
+                        clicked => { root.navigate(item.tab, item.page); }
+                    }
+                    DesktopButton {
+                        label: "Pesquisar"; icon: @image-url("../assets/search.svg"); icon-only: !root.rail-expanded;
+                        active: AppState.tab == Tab.search;
+                        clicked => { root.navigate(Tab.search, Page.search); search.focus(); }
+                    }
+                    DesktopButton {
+                        label: "Replay"; icon: @image-url("../assets/chart.svg"); icon-only: !root.rail-expanded;
+                        active: Session.page == Page.replay;
+                        clicked => { root.navigate(Tab.home, Page.replay); }
+                    }
+                    DesktopButton {
+                        label: "Together"; icon: @image-url("../assets/group.svg"); icon-only: !root.rail-expanded;
+                        active: Session.page == Page.together;
+                        clicked => { root.navigate(Tab.home, Page.together); }
+                    }
+                    Rectangle { height: 1px; background: DesktopColors.line; }
+                    if root.rail-expanded && AppState.playlists.length > 0 : DesktopText {
+                        height: 26px; text: "Biblioteca"; color: DesktopColors.muted; font-size: 12px; font-weight: 700;
+                    }
+                    if root.rail-expanded : DesktopScroll {
+                        vertical-stretch: 1;
+                        content-height: pinned.preferred-height;
+                        pinned := VerticalLayout {
+                            width: parent.visible-width; spacing: 2px;
+                            for label[index] in ["Coleções", "Playlists", "Álbuns", "Artistas"] : DesktopButton {
+                                label: label;
+                                active: AppState.tab == Tab.library && !AppState.detail-open && AppState.library-category == index;
+                                clicked => { root.navigate(Tab.library, Page.library); AppState.library-category = index; }
+                            }
+                            if AppState.playlists.length > 0 : Rectangle { height: 1px; background: DesktopColors.line; }
+                            for playlist in AppState.playlists : DesktopButton {
+                                label: playlist.name; icon: @image-url("../assets/queue.svg"); min-width: 0px;
+                                active: AppState.detail-open && AppState.detail-title == playlist.name;
+                                clicked => { root.navigate(Tab.library, Page.library); AppState.open-playlist(playlist.id); }
+                            }
+                        }
+                    }
+                    if !root.rail-expanded : Rectangle { vertical-stretch: 1; }
+                    DesktopButton {
+                        label: "Configurações"; icon: @image-url("../assets/settings.svg"); icon-only: !root.rail-expanded;
+                        active: AppState.tab == Tab.settings;
+                        clicked => { root.navigate(Tab.settings, Page.settings); }
+                    }
+                    if root.width >= 1060px : DesktopButton {
+                        label: root.rail-expanded ? "Recolher barra" : "Expandir barra";
+                        icon: @image-url("../assets/chev.svg"); icon-only: !root.rail-expanded;
+                        clicked => { root.sidebar-expanded = !root.sidebar-expanded; root.sidebar-changed(root.sidebar-expanded); }
+                    }
+                }
+            }
+            main := Rectangle {
+                horizontal-stretch: 1;
+                clip: true;
+                VerticalLayout {
+                    padding-left: 22px; padding-right: 22px; spacing: 8px;
+                    HorizontalLayout {
+                        height: AppState.tab == Tab.settings ? 0px : 60px;
+                        visible: AppState.tab != Tab.settings;
+                        padding-top: 12px; padding-bottom: 8px; spacing: 8px; alignment: start;
+                        search := DesktopSearch {
+                            text <=> AppState.search-text;
+                            width: 360px;
+                            hint: "Pesquisar na biblioteca e no catálogo";
+                            accepted => {
+                                if AppState.tab != Tab.search || AppState.detail-open || Session.page != Page.search { root.navigate(Tab.search, Page.search); }
+                                AppState.search(self.text);
+                            }
+                        }
+                        DesktopButton {
+                            icon-only: true; label: "Pesquisar"; icon: @image-url("../assets/search.svg");
+                            clicked => { root.navigate(Tab.search, Page.search); AppState.search(search.text); }
+                        }
+                    }
+                    content := DesktopScroll {
+                        vertical-stretch: 1;
+                        content-height: pages.preferred-height;
+                        property <Tab> tab: AppState.tab;
+                        property <Page> page: Session.page;
+                        property <bool> detail: AppState.detail-open;
+                        property <string> title: AppState.detail-title;
+                        changed tab => { self.content-y = 0px; }
+                        changed page => { self.content-y = 0px; }
+                        changed detail => { self.content-y = 0px; }
+                        changed title => { self.content-y = 0px; }
+                        pages := VerticalLayout {
+                            width: parent.visible-width; padding-bottom: 20px; spacing: 8px;
+                            if !AppState.detail-open && Session.page == Page.replay : Replay { wide: true; }
+                            if !AppState.detail-open && Session.page == Page.together : Together { wide: true; }
+                            if !AppState.detail-open && AppState.tab == Tab.settings : HorizontalLayout {
+                                alignment: center;
+                                DesktopSettings {
+                                    width: min(660px, content.visible-width);
+                                    search-focus: root.search-focus;
+                                }
+                            }
+                            if AppState.detail-open || (Session.page != Page.replay && Session.page != Page.together && AppState.tab != Tab.settings) : CatalogPage { }
+                        }
+                    }
+                }
+                if root.stack-panels && root.show-panel : Rectangle {
+                    background: #00000055;
+                    TouchArea { clicked => { AppState.queue-open = false; AppState.player-open = false; } }
+                    Rectangle {
+                        x: parent.width - root.panel-size;
+                        width: root.panel-size; height: parent.height;
+                        if AppState.queue-open : QueuePanel { dismissed => { AppState.queue-open = false; } }
+                        if !AppState.queue-open && AppState.player-open : DesktopNowPlaying { resizable: false; panel-accent: DesktopColors.accent; dismissed => { AppState.player-open = false; } }
+                    }
+                }
+            }
+            if !root.stack-panels && root.show-panel : Rectangle {
+                width: root.panel-size;
+                if AppState.queue-open : QueuePanel { dismissed => { AppState.queue-open = false; } }
+                if !AppState.queue-open && AppState.player-open : DesktopNowPlaying {
+                    expanded: root.panel-width > 320px;
+                    panel-accent: DesktopColors.accent;
+                    resize-origin: root.width - root.panel-size;
+                    dismissed => { AppState.player-open = false; }
+                    expansionToggled => { root.panel-width = root.panel-width > 320px ? 292px : 480px; }
+                    resized(width) => { root.panel-width = clamp(width, 260px, 480px); }
+                }
+            }
+        }
+        DesktopPlayer {
+            unmuted-volume <=> root.unmuted-volume;
+            details-open: AppState.player-open && !AppState.queue-open;
+            details-toggled => {
+                if AppState.queue-open { AppState.queue-open = false; AppState.player-open = true; }
+                else { AppState.player-open = !AppState.player-open; }
+            }
+        }
+    }
+    PlaybackNotice { }
+}

@@ -100,7 +100,6 @@ pub enum Job {
     PrepareQueue { seq: u64, entries: Vec<crate::controller::Entry>, start: usize, shuffle: bool, label: String },
     OpenDetail { seq: u64, what: DetailRef },
     NowArt { seq: u64, cover: Option<PathBuf> },
-    #[cfg(any(target_os = "android", target_os = "ios"))]
     Lyrics { seq: u64, path: PathBuf },
     #[cfg(any(target_os = "android", target_os = "ios"))]
     ListeningStats { seq: u64, from: i64, until: i64, export: bool },
@@ -163,7 +162,6 @@ pub enum JobResult {
     PreparedQueue { seq: u64, items: Vec<QueueItem>, start: usize, shuffle: bool, label: String },
     Detail { seq: u64, detail: Box<DetailVm>, ids: Vec<String>, remote_tracks: Vec<kazzu_core::Track> },
     NowArt { seq: u64, art: Box<NowArtVm> },
-    #[cfg(any(target_os = "android", target_os = "ios"))]
     Lyrics { seq: u64, lines: Vec<(i32, String)> },
     #[cfg(any(target_os = "android", target_os = "ios"))]
     ListeningStats { seq: u64, stats: Box<kazzu_library::ListeningStats>, export: bool },
@@ -177,7 +175,6 @@ pub enum JobResult {
     BackupRestored(Result<Box<crate::backup::Restored>, String>),
     #[cfg(any(target_os = "android", target_os = "ios"))]
     PeerSynced(Result<usize, String>),
-    #[cfg(any(target_os = "android", target_os = "ios"))]
     RemoteLyrics { seq: u64, result: Result<Option<kazzu_ytm::Lyrics>, crate::catalog::ErrorKind> },
     TrackVms { seq: u64, tracks: Vec<TrackVm> },
     /// Lista "Recentes" atualizada (depois de registrar uma escuta).
@@ -472,7 +469,6 @@ impl Store {
                     Err(error) => emit(JobResult::DetailFailed { seq, message: format!("Não foi possível abrir esta coleção. {error}") }),
                 }
             }
-            #[cfg(any(target_os = "android", target_os = "ios"))]
             Job::Lyrics { seq, path } => emit(JobResult::Lyrics { seq, lines: crate::lyrics::read_lrc(&path) }),
             #[cfg(any(target_os = "android", target_os = "ios"))]
             Job::ListeningStats { seq, from, until, export } => {
@@ -1127,6 +1123,8 @@ pub struct LatestSeq {
     search: AtomicU64,
     suggest: AtomicU64,
     open: AtomicU64,
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    lyrics: AtomicU64,
 }
 
 impl LatestSeq {
@@ -1137,6 +1135,8 @@ impl LatestSeq {
             RemoteJob::Search { seq, .. } => Some((&self.search, *seq)),
             RemoteJob::Suggest { seq, .. } => Some((&self.suggest, *seq)),
             RemoteJob::Open { seq, .. } => Some((&self.open, *seq)),
+            #[cfg(not(any(target_os = "android", target_os = "ios")))]
+            RemoteJob::Lyrics { seq, .. } => Some((&self.lyrics, *seq)),
             _ => None,
         }
     }

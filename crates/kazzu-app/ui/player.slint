@@ -1,4 +1,6 @@
+import { AppState } from "theme/app-contract.slint";
 import { Theme, MotionCurve } from "theme.slint";
+import { MotionTokens } from "motion.slint";
 import { Catalog } from "catalog.slint";
 import { Session, Page, Sheet } from "state.slint";
 import { Label, Control, Cover, Glass, FrostSurface, SliderBar, EntryRow, Section, SearchField, HeartPop, HoverLift, SheetTransition, DragFeedback } from "components.slint";
@@ -7,7 +9,7 @@ import { Chips, SongList } from "browse.slint";
 
 component PlayButton inherits Control {
     icon-only: true;
-    label: Session.playing ? "Pausar" : "Reproduzir";
+    label: Session.playback-playing ? "Pausar" : "Reproduzir";
     icon: @image-url("");
     in property <bool> hero;
     if root.hero : Rectangle {
@@ -16,23 +18,23 @@ component PlayButton inherits Control {
         animate background { duration: Theme.frost-transition; }
     }
     border-radius: self.height / 2;
-    transform-scale: Theme.motion-enabled && Session.playing ? 1.05 : 1;
+    transform-scale: Theme.motion-enabled && Session.playback-playing ? 1.05 : 1;
     animate transform-scale { duration: Theme.motion-fast; easing: MotionCurve.spring; }
     Image {
         x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
         source: @image-url("assets/play.svg"); colorize: root.hero ? (Theme.dark ? #171513 : #ffffff) : Theme.text;
-        opacity: Session.playing ? 0 : 1;
-        transform-scale: Session.playing ? 0.76 : 1;
+        opacity: Session.playback-playing ? 0 : 1;
+        transform-scale: Session.playback-playing ? 0.76 : 1;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
     }
     Image {
         x: (parent.width - root.glyph-size) / 2; y: (parent.height - root.glyph-size) / 2; width: root.glyph-size; height: root.glyph-size;
         source: @image-url("assets/pause.svg"); colorize: root.hero ? (Theme.dark ? #171513 : #ffffff) : Theme.text;
-        opacity: Session.playing ? 1 : 0;
-        transform-scale: Session.playing ? 1 : 0.76;
+        opacity: Session.playback-playing ? 1 : 0;
+        transform-scale: Session.playback-playing ? 1 : 0.76;
         animate opacity, transform-scale { duration: Theme.motion-fast; easing: MotionCurve.response; }
     }
-    clicked => { Session.playing = !Session.playing; }
+    clicked => { Session.toggle-playback(); }
 }
 
 component LikeButton inherits HeartPop {
@@ -48,41 +50,41 @@ component Transport inherits HorizontalLayout {
     in property <bool> hero;
     spacing: 3px; alignment: root.spacious ? space-between : center;
     padding-left: root.spacious ? 8px : 0px; padding-right: root.spacious ? 8px : 0px;
-    if root.full : Control { interactive-without-motion: root.hero; icon-only: true; label: "Aleatório"; icon: @image-url("assets/shuffle.svg"); active: Session.shuffle; clicked => { Session.shuffle = !Session.shuffle; } }
-    Control { interactive-without-motion: root.hero; icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { Session.previous(); } }
-    PlayButton { interactive-without-motion: root.hero; hero: root.hero; y: root.hero ? (parent.height - self.height) / 2 : 0px; width: root.play-width; height: root.play-size; glyph-size: root.spacious ? 24px : 20px; }
-    Control { interactive-without-motion: root.hero; icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { Session.next(); } }
-    if root.full : Control { interactive-without-motion: root.hero; icon-only: true; label: "Repetir"; icon: @image-url("assets/repeat.svg"); active: Session.repeat; clicked => { Session.repeat = !Session.repeat; } }
+    if root.full : Control { interactive-without-motion: root.hero || Session.live; icon-only: true; label: "Aleatório"; icon: @image-url("assets/shuffle.svg"); active: Session.playback-shuffle; clicked => { Session.toggle-shuffle(); } }
+    Control { interactive-without-motion: root.hero || Session.live; icon-only: true; label: "Anterior"; icon: @image-url("assets/prev.svg"); clicked => { Session.previous(); } }
+    PlayButton { interactive-without-motion: root.hero || Session.live; hero: root.hero; y: root.hero ? (parent.height - self.height) / 2 : 0px; width: root.play-width; height: root.play-size; glyph-size: root.spacious ? 24px : 20px; }
+    Control { interactive-without-motion: root.hero || Session.live; icon-only: true; label: "Próxima"; icon: @image-url("assets/next.svg"); clicked => { Session.next(); } }
+    if root.full : Control { interactive-without-motion: root.hero || Session.live; icon-only: true; label: "Repetir"; icon: @image-url("assets/repeat.svg"); active: Session.playback-repeat; clicked => { Session.toggle-repeat(); } }
 }
 
 component Progress inherits HorizontalLayout {
     in property <length> thickness: 5px;
     spacing: 8px;
-    Label { text: Session.time(Session.position); color: Theme.text-2; font-size: 11px; width: 34px; }
-    SliderBar { track-thickness: root.thickness; track-accent: Theme.sidebar-accent; label: "Progresso"; value: Session.progress; moved(ratio) => { Session.position = ratio * Session.track.duration; } }
-    Label { text: "−" + Session.time(max(0, Session.track.duration - Session.position)); color: Theme.text-2; font-size: 11px; width: 40px; horizontal-alignment: right; }
+    Label { text: Session.playback-position; color: Theme.text-2; font-size: 11px; width: 34px; }
+    SliderBar { track-thickness: root.thickness; track-accent: Theme.sidebar-accent; label: "Progresso"; value: Session.playback-progress; moved(ratio) => { Session.seek-playback(ratio); } }
+    Label { text: Session.playback-remaining; color: Theme.text-2; font-size: 11px; width: 40px; horizontal-alignment: right; }
 }
 
 component VolumeButtons inherits HorizontalLayout {
     alignment: center; spacing: 4px;
     in property <bool> full;
     in property <bool> cinematic;
-    Control { interactive-without-motion: root.cinematic; icon-only: true; label: "Silenciar ou reativar"; icon: @image-url("assets/volumeLow.svg"); clicked => { Session.volume = Session.volume > 0 ? 0 : 0.7; } }
-    if root.full : Control { interactive-without-motion: root.cinematic; icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.volume = 1; } }
+    Control { interactive-without-motion: root.cinematic || Session.live; icon-only: true; label: "Silenciar ou reativar"; icon: @image-url("assets/volumeLow.svg"); clicked => { Session.set-playback-volume(Session.playback-volume > 0 ? 0 : 0.7); } }
+    if root.full : Control { interactive-without-motion: root.cinematic || Session.live; icon-only: true; label: "Volume máximo"; icon: @image-url("assets/volumeHigh.svg"); clicked => { Session.set-playback-volume(1); } }
 }
 
 component MiniTrack inherits Rectangle {
     callback clicked();
     background: transparent;
     accessible-role: button;
-    accessible-label: "Abrir player: " + Session.track.title + ", " + Session.track.artist;
+    accessible-label: "Abrir player: " + Session.playback-track.title + ", " + Session.playback-track.artist;
     accessible-action-default => { root.clicked(); }
-    Cover { x: 0px; y: (parent.height - self.height) / 2; width: 40px; height: 40px; border-radius: 10px; art: Session.track.cover; crossfade: true; }
+    Cover { x: 0px; y: (parent.height - self.height) / 2; width: 40px; height: 40px; border-radius: 10px; art: Session.playback-track.cover; crossfade: true; }
     VerticalLayout {
         x: 50px; y: 0px; width: max(0px, parent.width - 50px); height: parent.height;
         alignment: center; spacing: 2px;
-        Label { text: Session.track.title; font-weight: 700; font-size: 14px; }
-        Label { text: Session.track.artist; color: Theme.text-2; font-size: 12px; }
+        Label { text: Session.playback-track.title; font-weight: 700; font-size: 14px; }
+        Label { text: Session.playback-track.artist; color: Theme.text-2; font-size: 12px; }
     }
     TouchArea { clicked => { root.clicked(); } }
 }
@@ -155,7 +157,7 @@ export component MiniPlayer inherits Rectangle {
         }
         if !root.wide : MiniTrack {
             x: 12px; y: (parent.height - self.height) / 2; width: max(40px, parent.width - 210px); height: 44px;
-            clicked => { Session.expanded = true; }
+            clicked => { if Session.live { AppState.player-open = true; } else { Session.expanded = true; } }
         }
         if !root.wide : LikeButton { x: parent.width - 188px; y: (parent.height - 36px) / 2; width: 36px; height: 36px; }
         if !root.wide : Transport { x: parent.width - 152px; y: (parent.height - 36px) / 2; width: 108px; height: 36px; full: false; spacing: 0px; }
@@ -169,7 +171,7 @@ export component MiniPlayer inherits Rectangle {
             x: 22px; y: parent.height - 4px; width: parent.width - 44px; height: 3px; border-radius: 2px;
             background: Theme.text.with-alpha(0.16);
             Rectangle {
-                x: 0; width: parent.width * Session.progress; height: parent.height;
+                x: 0; width: parent.width * Session.playback-progress; height: parent.height;
                 border-radius: 1px;
                 background: @linear-gradient(90deg, Theme.sidebar-accent, Theme.text.with-alpha(0.88));
             }
@@ -181,14 +183,14 @@ component Stage inherits Rectangle {
     property <length> art-size: min(self.width, self.height);
     Rectangle {
         width: root.art-size; height: self.width;
-        transform-scale: !Theme.motion-enabled || Session.playing || Session.lyrics ? 1 : 0.96;
+        transform-scale: !Theme.motion-enabled || Session.playback-playing || Session.lyrics ? 1 : 0.96;
         animate transform-scale { duration: Theme.motion-medium; easing: MotionCurve.response; }
         if Session.vinyl > 0 : Rectangle {
             x: Session.vinyl == 1 ? parent.width - self.width : 0px;
             width: parent.width * (Session.vinyl == 1 ? 0.67 : 1);
             height: self.width;
             border-radius: Session.vinyl == 1 ? self.width / 2 : 12px;
-            background: Session.vinyl == 1 ? #201e20 : Session.track.art;
+            background: Session.vinyl == 1 ? #201e20 : Session.playback-track.art;
             for ratio in [0.76, 0.50, 0.27] : Rectangle {
                 width: parent.width * ratio; height: self.width;
                 border-radius: self.width / 2;
@@ -201,7 +203,7 @@ component Stage inherits Rectangle {
             x: 0px;
             width: parent.width * (Session.vinyl == 1 ? 0.67 : 1);
             height: self.width;
-            art: Session.track.cover; border-radius: 18px; art-fit: contain; enabled: false;
+            art: Session.playback-track.cover; border-radius: 18px; art-fit: contain; enabled: false;
         }
         if Session.vinyl == 2 : Rectangle {
             x: parent.width * 0.91 - self.width / 2;
@@ -214,7 +216,7 @@ component Stage inherits Rectangle {
                 border-radius: 3px;
                 background: @linear-gradient(90deg, #777278, #dfd8d1, #69656a);
                 transform-origin: { x: self.width / 2, y: 0px };
-                transform-rotation: Session.playing ? 12deg + Session.progress * 25deg : 10deg;
+                transform-rotation: Session.playback-playing ? 12deg + Session.playback-progress * 25deg : 10deg;
                 animate transform-rotation { duration: Theme.motion-slow; easing: MotionCurve.response; }
             }
         }
@@ -231,8 +233,8 @@ component Stage inherits Rectangle {
                 content-height: verses.preferred-height;
                 verses := VerticalLayout {
                     width: parent.width; spacing: 10px;
-                    if Session.track.lyrics.length == 0 : Label { text: "Letra indisponível"; color: Theme.text-2; }
-                    for line in Session.track.lyrics : Text { text: line; color: Theme.text; font-size: 25px; font-weight: 800; wrap: word-wrap; }
+                    if Session.playback-track.lyrics.length == 0 : Label { text: "Letra indisponível"; color: Theme.text-2; }
+                    for line in Session.playback-track.lyrics : Text { text: line; color: Theme.text; font-size: 25px; font-weight: 800; wrap: word-wrap; }
                 }
             }
         }
@@ -243,10 +245,10 @@ component ToolIsland inherits FrostSurface {
     border-radius: 22px;
     HorizontalLayout {
         padding: 3px;
-        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Fila"; icon: @image-url("assets/queue.svg"); clicked => { Session.sheet = Sheet.queue; } }
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Fila"; icon: @image-url("assets/queue.svg"); clicked => { if Session.live { AppState.queue-open = true; } else { Session.sheet = Sheet.queue; } } }
         Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Letra"; icon: @image-url("assets/lyrics.svg"); active: Session.lyrics; clicked => { Session.lyrics = !Session.lyrics; } }
         Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Temporizador"; icon: @image-url("assets/timer.svg"); active: Session.sleep-seconds > 0; clicked => { Session.sheet = Sheet.timer; } }
-        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Mais opções"; icon: @image-url("assets/more.svg"); clicked => { Session.sheet = Sheet.more; } }
+        Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Mais opções"; icon: @image-url("assets/more.svg"); clicked => { if Session.live { AppState.menu-track = AppState.now; AppState.menu-open = !AppState.menu-open; } else { Session.sheet = Sheet.more; } } }
         Control { interactive-without-motion: true; horizontal-stretch: 1; circle: true; icon-only: true; label: "Este aparelho"; icon: @image-url("assets/device.svg"); clicked => { Session.sheet = Sheet.output; } }
     }
 }
@@ -261,15 +263,15 @@ component PlayerControls inherits VerticalLayout {
         spacing: 4px;
         VerticalLayout {
             min-width: 0px; horizontal-stretch: 1;
-            Label { text: Session.track.title; font-size: root.roomy ? 34px : 25px; font-weight: 800; }
-            Label { text: Session.track.artist; font-size: root.roomy ? 17px : 14px; color: Theme.text-2; }
+            Label { text: Session.playback-track.title; font-size: root.roomy ? 34px : 25px; font-weight: 800; }
+            Label { text: Session.playback-track.artist; font-size: root.roomy ? 17px : 14px; color: Theme.text-2; }
         }
         Control { interactive-without-motion: true; icon-only: true; label: "Compartilhar"; icon: @image-url("assets/share.svg"); clicked => { Session.sheet = Sheet.share; } }
         LikeButton { width: 40px; height: 40px; y: (parent.height - self.height) / 2; }
     }
     Label {
         height: 16px;
-        text: Session.track.album + (Session.track.year.is-empty ? "" : " · " + Session.track.year);
+        text: Session.playback-track.album + (Session.playback-track.year.is-empty ? "" : " · " + Session.playback-track.year);
         font-size: 12px; color: Theme.text-2;
     }
     Progress { height: 26px; thickness: 7px; }
@@ -304,7 +306,7 @@ component NowPlayingPanel inherits FrostSurface {
                     Cover {
                         x: (parent.width - self.width) / 2;
                         width: parent.height; height: parent.height;
-                        art: Session.track.cover; crossfade: true; art-fit: contain; enabled: false;
+                        art: Session.playback-track.cover; crossfade: true; art-fit: contain; enabled: false;
                         border-radius: 16px;
                     }
                 }
@@ -312,16 +314,16 @@ component NowPlayingPanel inherits FrostSurface {
                     spacing: 4px;
                     VerticalLayout {
                         min-width: 0px; horizontal-stretch: 1;
-                        Label { text: Session.track.title; font-size: 20px; font-weight: 800; }
-                        Label { text: Session.track.artist; color: Theme.text-2; }
+                        Label { text: Session.playback-track.title; font-size: 20px; font-weight: 800; }
+                        Label { text: Session.playback-track.artist; color: Theme.text-2; }
                     }
                     LikeButton { width: 36px; height: 36px; }
                 }
-                Label { text: Session.track.album; color: Theme.text-2; font-size: 12px; }
+                Label { text: Session.playback-track.album; color: Theme.text-2; font-size: 12px; }
                 Rectangle { height: 1px; background: Theme.frost-border; }
                 Label { text: "Letra"; font-size: 16px; font-weight: 750; }
-                if Session.track.lyrics.length == 0 : Label { text: "Letra indisponível"; color: Theme.text-2; }
-                for line in Session.track.lyrics : Text {
+                if Session.playback-track.lyrics.length == 0 : Label { text: "Letra indisponível"; color: Theme.text-2; }
+                for line in Session.playback-track.lyrics : Text {
                     text: line; color: Theme.text; font-size: 16px; wrap: word-wrap;
                 }
             }
@@ -350,7 +352,7 @@ export component Player inherits Rectangle {
     private property <length> group-height: root.split ? max(root.art-side, root.controls-height) : root.art-side + root.gap + root.controls-height;
     private property <length> group-top: root.header + max(0px, (root.available - root.group-height) * (root.split ? 0.5 : 0.35));
     private property <color> ambient: Theme.sidebar-accent;
-    private property <color> secondary: Session.track.tint;
+    private property <color> secondary: Session.playback-track.tint;
     animate ambient, secondary { duration: Theme.frost-transition; easing: MotionCurve.response; }
 
     if root.docked : NowPlayingPanel {
@@ -376,7 +378,7 @@ export component Player inherits Rectangle {
         }
         Label {
             x: 64px; y: root.safe-top + 9px; width: max(0px, parent.width - 128px); height: 38px;
-            text: "Tocando de " + Session.track.artist; horizontal-alignment: center;
+            text: "Tocando de " + Session.playback-track.artist; horizontal-alignment: center;
             font-size: 13px; font-weight: 650;
         }
         Control {
@@ -384,7 +386,7 @@ export component Player inherits Rectangle {
             x: parent.width - root.inset - self.width; y: root.safe-top + 9px;
             width: 38px; height: 38px; circle: true; icon-only: true;
             label: "Mais opções"; icon: @image-url("assets/more.svg");
-            clicked => { Session.sheet = Sheet.more; }
+            clicked => { if Session.live { AppState.menu-track = AppState.now; AppState.menu-open = !AppState.menu-open; } else { Session.sheet = Sheet.more; } }
         }
         Stage {
             x: root.split ? (root.width - root.art-side - root.gap - root.column-width) / 2 : (root.width - self.width) / 2;
@@ -413,12 +415,13 @@ export component Player inherits Rectangle {
 export component PlayerSheet inherits SheetTransition {
     in property <bool> open;
     in property <Sheet> kind;
-    enabled: Theme.motion-enabled;
+    in property <length> safe-bottom;
+    duration: Theme.motion-enabled ? MotionTokens.sheet : 0ms;
     background: #00000088;
     TouchArea { enabled: root.open; clicked => { Session.back(); } }
     Glass {
         x: (parent.width - self.width) / 2;
-        y: parent.height - self.height - 10px + min(72px, self.height) * (1 - root.reveal);
+        y: parent.height - self.height - root.safe-bottom - 10px + min(72px, self.height) * (1 - root.reveal);
         width: min(560px, parent.width - 20px); height: min(parent.height * 0.75, root.kind == Sheet.queue || root.kind == Sheet.playlist || root.kind == Sheet.playlist-add || root.kind == Sheet.command ? 488px : 330px);
         reflection: Theme.motion-enabled ? 4 * root.reveal * (1 - root.reveal) : 0;
         background: Theme.desktop ? Theme.frost-surface : Theme.player;
@@ -443,14 +446,14 @@ export component PlayerSheet inherits SheetTransition {
                             EntryRow { title: "Biblioteca"; clicked => { Session.go(Page.library); } }
                             EntryRow { title: "Replay"; clicked => { Session.go(Page.replay); } }
                             EntryRow { title: "Configurações"; clicked => { Session.go(Page.settings); } }
-                            EntryRow { title: "Reproduzir ou pausar"; clicked => { Session.playing = !Session.playing; Session.back(); } }
+                            EntryRow { title: "Reproduzir ou pausar"; clicked => { Session.toggle-playback(); Session.back(); } }
                         }
                         if !Session.query.is-empty : SongList { entries: Catalog.indices; query: Session.query; }
                     }
                     if root.kind == Sheet.queue : VerticalLayout {
                         spacing: 7px;
                         Label { text: "Tocando agora"; font-weight: 800; }
-                        EntryRow { title: Session.track.title; subtitle: Session.track.artist; art: Session.track.cover; }
+                        EntryRow { title: Session.playback-track.title; subtitle: Session.playback-track.artist; art: Session.playback-track.cover; }
                         Label { text: "A seguir"; font-weight: 800; }
                         if Session.queue.length == 0 : VerticalLayout {
                             for offset in Catalog.songs.length - 1 : EntryRow {
@@ -508,21 +511,29 @@ export component PlayerSheet inherits SheetTransition {
                     if root.kind == Sheet.timer : VerticalLayout {
                         for minutes in [0, 5, 15, 30, 60] : EntryRow {
                             title: minutes == 0 ? "Desativar" : "\{minutes} minutos";
-                            clicked => { Session.sleep-seconds = minutes * 60; Session.sheet = Sheet.none; }
+                            clicked => {
+                                if Session.live { AppState.set-sleep-timer(minutes); }
+                                else { Session.sleep-seconds = minutes * 60; }
+                                Session.sheet = Sheet.none;
+                            }
                         }
                     }
-                    if root.kind == Sheet.output : EntryRow { title: "Este aparelho"; subtitle: "Padrão do sistema"; }
+                    if root.kind == Sheet.output : EntryRow {
+                        title: Session.live ? AppState.output-name : "Este aparelho";
+                        subtitle: Session.live ? AppState.output-note : "Padrão do sistema";
+                        clicked => { if Session.live { AppState.open-output-picker(); } }
+                    }
                     if root.kind == Sheet.credits || root.kind == Sheet.share : EntryRow {
-                        title: Session.track.title; subtitle: Session.track.artist + " · " + Session.track.album; art: Session.track.cover;
+                        title: Session.playback-track.title; subtitle: Session.playback-track.artist + " · " + Session.playback-track.album; art: Session.playback-track.cover;
                     }
                     if root.kind == Sheet.credits : VerticalLayout {
                         spacing: 4px;
-                        EntryRow { title: "Ano de lançamento"; subtitle: Session.track.year; }
-                        EntryRow { title: "Composição"; subtitle: Session.track.writer; }
-                        EntryRow { title: "Produção"; subtitle: Session.track.producer; }
+                        EntryRow { title: "Ano de lançamento"; subtitle: Session.playback-track.year; }
+                        EntryRow { title: "Composição"; subtitle: Session.playback-track.writer; }
+                        EntryRow { title: "Produção"; subtitle: Session.playback-track.producer; }
                         EntryRow { title: "Qualidade de áudio"; subtitle: "AAC 256 kbps"; }
                     }
-                    if root.kind == Sheet.share : LineEdit { text: Session.track.title + " — " + Session.track.artist; read-only: true; }
+                    if root.kind == Sheet.share : LineEdit { text: Session.playback-track.title + " — " + Session.playback-track.artist; read-only: true; }
                     if root.kind == Sheet.profile : EntryRow {
                         title: "Configurações do app"; clicked => { Session.go(Page.settings); }
                     }

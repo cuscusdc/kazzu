@@ -1,0 +1,190 @@
+import { Theme, MotionCurve } from "../theme.slint";
+import { Label } from "../components.slint";
+import { AppState } from "../theme/app-contract.slint";
+
+export global DesktopColors {
+    out property <color> base: Theme.amoled ? black : Theme.dark ? #181b1c : #f5f2eb;
+    out property <color> rail: Theme.amoled ? #090909 : Theme.dark ? #121516 : #ebe7de;
+    out property <color> raised: Theme.dark ? #232729 : #fffdf8;
+    out property <color> ink: Theme.dark ? #f5f0e5 : #222829;
+    out property <color> muted: Theme.dark ? #aab3b2 : #566262;
+    private property <[color]> dark-palettes: [#efba80, #d0bcff, #9dd6c3, #ffb4a8, #b4c5ff, #e5b8eb];
+    private property <[color]> light-palettes: [#874a22, #6750a4, #2e7d6b, #a74a35, #3b6fb6, #8a5a9e];
+    private property <int> palette: clamp(AppState.color-palette, 0, 5);
+    out property <color> accent: root.palette == 0 && Theme.cover-accent-available ? Theme.sidebar-accent
+        : Theme.dark ? root.dark-palettes[root.palette] : root.light-palettes[root.palette];
+    out property <color> on-accent: Theme.dark ? #181411 : #ffffff;
+    out property <color> line: DesktopColors.ink.with-alpha(0.13);
+}
+
+export component DesktopText inherits Label {
+    color: DesktopColors.ink;
+    font-size: 14px;
+}
+
+export component DesktopButton inherits Rectangle {
+    in property <string> label;
+    in property <image> icon;
+    in property <bool> icon-only;
+    in property <bool> active;
+    in property <bool> primary;
+    in property <bool> enabled: true;
+    in property <length> side-padding: 11px;
+    callback clicked();
+    callback context-requested();
+    min-width: root.icon-only ? 34px : row.preferred-width + root.side-padding * 2;
+    min-height: 34px;
+    border-radius: 7px;
+    horizontal-stretch: 0;
+    vertical-stretch: 0;
+    opacity: root.enabled ? 1 : 0.4;
+    background: root.primary ? DesktopColors.accent
+        : root.active ? DesktopColors.accent.with-alpha(tap.has-hover ? 0.22 : 0.14)
+        : DesktopColors.ink.with-alpha(tap.pressed ? 0.18 : tap.has-hover ? 0.09 : 0);
+    border-width: keyboard.has-focus ? 1px : 0px;
+    border-color: DesktopColors.accent;
+    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+    row := HorizontalLayout {
+        alignment: root.icon-only ? center : start;
+        padding-left: root.icon-only ? 0px : root.side-padding;
+        padding-right: root.icon-only ? 0px : root.side-padding;
+        spacing: 9px;
+        if root.icon.width > 0 : Rectangle {
+            width: 17px;
+            Image {
+                x: 0px; y: (parent.height - self.height) / 2;
+                width: 17px; height: 17px;
+                source: root.icon;
+                colorize: root.primary ? DesktopColors.on-accent : root.active ? DesktopColors.accent : DesktopColors.ink;
+            }
+        }
+        if !root.icon-only : DesktopText {
+            text: root.label;
+            color: root.primary ? DesktopColors.on-accent : root.active ? DesktopColors.accent : DesktopColors.ink;
+            font-weight: root.active || root.primary ? 700 : 550;
+        }
+    }
+    tap := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { keyboard.focus(); root.clicked(); }
+        pointer-event(event) => {
+            if event.kind == PointerEventKind.up && event.button == PointerEventButton.right { root.context-requested(); }
+        }
+    }
+    keyboard := FocusScope {
+        focus-on-click: false;
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " { root.clicked(); return accept; }
+            return reject;
+        }
+    }
+}
+
+export component DesktopArt inherits Rectangle {
+    in property <image> art;
+    in property <image> fallback: @image-url("../assets/music.svg");
+    in property <length> max-icon-size: 32px;
+    border-radius: 7px;
+    clip: true;
+    background: DesktopColors.raised;
+    if root.art.width > 0 : Image {
+        source: root.art; image-fit: cover;
+    }
+    if root.art.width == 0 : Image {
+        width: min(parent.width * 0.48, root.max-icon-size);
+        height: self.width;
+        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
+        source: root.fallback; colorize: DesktopColors.accent;
+    }
+}
+
+export component DesktopSearch inherits Rectangle {
+    in-out property <string> text;
+    in property <string> hint;
+    callback accepted();
+    forward-focus: input;
+    background: DesktopColors.raised;
+    border-radius: 8px;
+    border-width: 1px;
+    border-color: input.has-focus ? DesktopColors.accent : DesktopColors.line;
+    HorizontalLayout {
+        padding-left: 11px; padding-right: 11px; spacing: 8px;
+        Rectangle {
+            width: 17px;
+            Image {
+                y: (parent.height - self.height) / 2;
+                width: 17px; height: 17px; colorize: DesktopColors.muted;
+                source: @image-url("../assets/search.svg");
+            }
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            DesktopText {
+                x: 0px; y: 0px; width: parent.width; height: parent.height;
+                horizontal-alignment: left;
+                text: root.hint; visible: root.text.is-empty && !input.has-focus; color: DesktopColors.muted;
+            }
+            input := TextInput {
+                text <=> root.text;
+                accessible-label: root.hint;
+                color: DesktopColors.ink; font-size: 14px;
+                vertical-alignment: center;
+                accepted => { root.accepted(); }
+            }
+        }
+    }
+}
+
+
+// A narrow, theme-aware scrollbar with a wider hit area for dragging.
+export component DesktopScroll inherits Rectangle {
+    in-out property <length> content-height <=> viewport.content-height;
+    in-out property <length> content-y <=> viewport.content-y;
+    out property <length> visible-width: viewport.width;
+    private property <length> scroll-range: max(0px, root.content-height - viewport.height);
+    private property <length> thumb-height: min(track.height,
+        max(30px, track.height * viewport.height / max(1px, root.content-height)));
+    private property <length> travel: max(0px, track.height - root.thumb-height);
+    min-height: 35px;
+    vertical-stretch: 1;
+    clip: true;
+
+    viewport := Flickable {
+        x: 0px; y: 0px;
+        width: max(0px, root.width - 9px); height: root.height;
+        content-width: self.width;
+        mouse-drag-pan-enabled: false;
+        @children
+    }
+    track := Rectangle {
+        x: parent.width - 9px; y: 2px; width: 9px; height: max(0px, parent.height - 4px);
+        visible: root.scroll-range > 0px;
+        Rectangle {
+            x: 3px; width: 4px; height: root.thumb-height;
+            y: root.travel * clamp(-root.content-y / max(root.scroll-range, 1px), 0, 1);
+            border-radius: 2px;
+            background: DesktopColors.muted.with-alpha(drag.pressed ? 0.76 : drag.has-hover ? 0.53 : 0.30);
+        }
+        drag := TouchArea {
+            enabled: track.visible && root.travel > 0px;
+            private property <length> offset;
+            function scroll-to(y: length) {
+                root.content-y = -root.scroll-range * clamp((y - self.offset) / max(1px, root.travel), 0, 1);
+            }
+            moved => { if self.pressed { self.scroll-to(self.mouse-y); } }
+            pointer-event(event) => {
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    let top = root.travel * clamp(-root.content-y / max(root.scroll-range, 1px), 0, 1);
+                    self.offset = self.pressed-y >= top && self.pressed-y <= top + root.thumb-height
+                        ? self.pressed-y - top : root.thumb-height / 2;
+                    self.scroll-to(self.pressed-y);
+                }
+            }
+        }
+    }
+}

@@ -1,3 +1,4 @@
+import { AppState, Tab, RepeatMode } from "theme/app-contract.slint";
 import { Theme } from "theme.slint";
 import { Catalog, Song } from "catalog.slint";
 
@@ -54,9 +55,25 @@ export global Session {
     in-out property <[PlaylistTrack]> playlist-tracks: [];
     in-out property <int> sleep-seconds;
     in-out property <[float]> settings-values: Catalog.initial-settings;
+    out property <bool> live: AppState.adaptive-desktop && !AppState.mobile;
+    out property <bool> playback-playing: root.live ? AppState.playing : root.playing;
+    out property <bool> playback-shuffle: root.live ? AppState.shuffle : root.shuffle;
+    out property <bool> playback-repeat: root.live ? AppState.repeat != RepeatMode.off : root.repeat;
+    out property <float> playback-volume: root.live ? AppState.volume : root.volume;
+    out property <float> playback-progress: root.live ? AppState.progress : root.progress;
+    out property <string> playback-position: root.live ? AppState.position-label : root.time(root.position);
+    out property <string> playback-remaining: root.live ? AppState.remaining-label : "−" + root.time(max(0, root.track.duration - root.position));
+    out property <Song> playback-track: root.live ? {
+        id: AppState.now.id,
+        title: AppState.has-now ? AppState.now.title : "Nenhuma faixa",
+        artist: AppState.now.artist, album: AppState.now.album,
+        cover: AppState.now-art.width > 0 ? AppState.now-art : AppState.now.cover,
+        tint: Theme.sidebar-accent, art: Theme.card,
+        lyrics: AppState.context-lyrics
+    } : root.track;
     out property <Song> track: Catalog.songs[root.current];
     out property <float> progress: root.position / max(1, root.track.duration);
-    out property <bool> favorited: root.liked[root.current];
+    out property <bool> favorited: root.live ? AppState.now.liked : root.liked[root.current];
 
     callback track-selected(string);
     callback action(string);
@@ -89,6 +106,13 @@ export global Session {
         root.go(Page.playlist);
     }
     public function go(page: Page) {
+        if root.live {
+            let tab = page == Page.explore ? Tab.explore : page == Page.library || page == Page.playlist ? Tab.library
+                : page == Page.search ? Tab.search : page == Page.settings ? Tab.settings : Tab.home;
+            AppState.tab = tab;
+            AppState.detail-open = false;
+            AppState.navigate(tab);
+        }
         if root.page != page {
             if page == Page.settings { root.mobile-settings-section = -1; }
             root.history.push(root.page);
@@ -145,7 +169,8 @@ export global Session {
         root.play(mod(root.current + 1 + mod(floor(animation-tick() / 1ms), Catalog.songs.length - 1), Catalog.songs.length));
     }
     public function next() {
-        if root.queue.length > 0 {
+        if root.live { AppState.next(); }
+        else if root.queue.length > 0 {
             root.play(root.queue[0]);
             root.queue.remove(0);
         } else if root.replay-cursor < root.replay-tracks.length {
@@ -161,14 +186,32 @@ export global Session {
         if tracks.length > 0 { root.next(); }
     }
     public function previous() {
-        root.play(mod(root.current + Catalog.songs.length - 1, Catalog.songs.length));
+        if root.live { AppState.previous(); }
+        else { root.play(mod(root.current + Catalog.songs.length - 1, Catalog.songs.length)); }
     }
     public function toggle-offline() {
         root.offline[root.current] = !root.offline[root.current];
         root.message = root.offline[root.current] ? "Marcada para ouvir offline na prévia" : "Removida dos downloads da prévia";
     }
     public function like() {
-        root.liked[root.current] = !root.favorited;
+        if root.live { if AppState.has-now { AppState.toggle-like(AppState.now.id); } }
+        else { root.liked[root.current] = !root.favorited; }
+    }
+    public function toggle-playback() {
+        if root.live { AppState.toggle-play(); } else { root.playing = !root.playing; }
+    }
+    public function toggle-shuffle() {
+        if root.live { AppState.toggle-shuffle(); } else { root.shuffle = !root.shuffle; }
+    }
+    public function toggle-repeat() {
+        if root.live { AppState.cycle-repeat(); } else { root.repeat = !root.repeat; }
+    }
+    public function seek-playback(ratio: float) {
+        if root.live { if AppState.can-seek { AppState.seek(ratio); } }
+        else { root.position = ratio * root.track.duration; }
+    }
+    public function set-playback-volume(value: float) {
+        if root.live { AppState.set-volume(value); } else { root.volume = value; }
     }
     public pure function match(value: string, query: string) -> bool {
         return query.is-empty || value.to-lowercase().replace-all(query.to-lowercase(), "") != value.to-lowercase();

@@ -128,6 +128,8 @@ pub struct SlintView {
     detail_related: Rows<ui::Highlight>,
     folders: Rows<SharedString>,
     providers: Rows<ui::ProviderRow>,
+    lyric_times: std::cell::RefCell<Vec<u64>>,
+    position_ms: std::cell::Cell<u64>,
 }
 
 impl SlintView {
@@ -159,6 +161,8 @@ impl SlintView {
             detail_related: Rc::default(),
             folders: Rc::default(),
             providers: Rc::default(),
+            lyric_times: Default::default(),
+            position_ms: Default::default(),
         };
         let s = window.global::<ui::AppState>();
         s.set_highlights(ModelRc::from(v.highlights.clone()));
@@ -227,6 +231,67 @@ impl View for SlintView {
 
     fn set_seek_available(&self, available: bool) {
         self.with(|w| w.global::<ui::AppState>().set_can_seek(available));
+    }
+
+    fn set_position_millis(&self, position: u64, _duration: Option<u64>) {
+        self.position_ms.set(position);
+        let verse = self.lyric_times.borrow().partition_point(|&time| time <= position) as i32 - 1;
+        self.with(|w| {
+            let state = w.global::<ui::AppState>();
+            if state.get_context_verse() != verse {
+                state.set_context_verse(verse);
+            }
+        });
+    }
+
+    fn reset_lyrics(&self, loading: bool) {
+        self.lyric_times.borrow_mut().clear();
+        self.with(|w| {
+            let state = w.global::<ui::AppState>();
+            state.set_context_lyrics_state(if loading { ui::LyricsState::Loading } else { ui::LyricsState::Unavailable });
+            state.set_context_timed(false);
+            state.set_context_verse(-1);
+            state.set_context_lyrics(ModelRc::default());
+            state.set_context_lyric_times(ModelRc::default());
+            state.set_context_lyrics_source("".into());
+        });
+    }
+
+    fn set_lyrics(&self, lines: &[(i32, String)]) {
+        let rows = lines.iter().map(|(_, text)| SharedString::from(text.as_str())).collect::<Vec<_>>();
+        self.lyric_times.replace(lines.iter().map(|(millis, _)| *millis as u64).collect());
+        self.set_position_millis(self.position_ms.get(), None);
+        self.with(|w| {
+            let state = w.global::<ui::AppState>();
+            state.set_context_lyric_times(ModelRc::new(VecModel::from(
+                lines.iter().map(|(millis, _)| *millis).collect::<Vec<_>>()
+            )));
+            state.set_context_timed(!rows.is_empty());
+            state.set_context_lyrics_source("".into());
+            state.set_context_lyrics_state(if rows.is_empty() { ui::LyricsState::Empty } else { ui::LyricsState::Ready });
+            state.set_context_lyrics(ModelRc::new(VecModel::from(rows)));
+        });
+    }
+
+    fn set_remote_lyrics(&self, text: &str, attribution: &str, loading: bool) {
+        self.reset_lyrics(loading);
+        if loading {
+            return;
+        }
+        let rows = text.lines().map(|line| SharedString::from(line.trim())).collect::<Vec<_>>();
+        let status = if !text.trim().is_empty() {
+            ui::LyricsState::Ready
+        } else if attribution.is_empty() {
+            ui::LyricsState::Empty
+        } else {
+            ui::LyricsState::Failed
+        };
+        self.with(|w| {
+            let state = w.global::<ui::AppState>();
+            state.set_context_lyrics_source(attribution.into());
+            state.set_context_lyrics(ModelRc::new(VecModel::from(rows)));
+            state.set_context_lyrics_state(status);
+        });
     }
 
     fn set_progress(&self, progress: f32, position: &str, remaining: &str) {

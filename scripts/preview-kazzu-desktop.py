@@ -12,7 +12,7 @@ import tempfile
 
 REPO = Path(__file__).resolve().parents[1]
 REFERENCE = REPO / "design/references/kazzu-universal"
-APP = REPO / "crates/kazzu-app/ui-v5/app.slint"
+APP = REPO / "crates/kazzu-app/ui/app.slint"
 
 
 def time_label(seconds):
@@ -26,7 +26,7 @@ def preview_data(screen, artwork_directory):
     for entry in catalog["tracks"]:
         cover = REFERENCE / "capas" / Path(entry["image"]).name
         if not cover.is_file():
-            cover = REFERENCE / "slint/assets" / f"cover-{entry['id']}.svg"
+            cover = APP.parent / "assets" / f"cover-{entry['id']}.svg"
         tracks.append({
             "id": entry["id"],
             "title": entry["title"],
@@ -80,6 +80,7 @@ def preview_data(screen, artwork_directory):
     now = tracks[0]
     source = catalog["tracks"][0]
     state = {
+        "adaptive-desktop": True,
         "tab": screen if screen in {"home", "explore", "library", "search", "settings"} else "home",
         "theme-mode": "dark",
         "home-state": "ready",
@@ -127,14 +128,13 @@ def preview_data(screen, artwork_directory):
              "covers": [track["cover"] for track in tracks[8:12]]},
         ],
         "recent-searches": [track["title"] for track in tracks[:2]],
-        "settings-section": -1,
     }
     if screen == "search":
         state.update({
             "search-state": "results", "search-text": "Radiohead", "search-kind": 1,
             "search-songs": by_artist["Radiohead"],
         })
-    return {"AppState": state}
+    return {"preview-desktop": True, "sidebar-expanded": True, "AppState": state}
 
 
 def main():

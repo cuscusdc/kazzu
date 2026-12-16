@@ -1,0 +1,388 @@
+import { SliderBar } from "../components.slint";
+import { Session } from "../state.slint";
+import { Theme } from "../theme.slint";
+import { AppState, ThemeMode } from "../theme/app-contract.slint";
+import { DesktopButton, DesktopColors, DesktopSearch, DesktopText } from "primitives.slint";
+
+struct SettingsTab { title: string, icon: image }
+
+component SettingsGroupTitle inherits DesktopText {
+    height: 31px;
+    font-size: 19px;
+    font-weight: 750;
+}
+
+component SettingRow inherits Rectangle {
+    in property <string> title;
+    in property <string> description;
+    min-height: 56px;
+    border-radius: 7px;
+    background: DesktopColors.raised;
+    HorizontalLayout {
+        padding-left: 13px; padding-right: 9px;
+        spacing: 12px;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center; spacing: 3px;
+            DesktopText { text: root.title; height: 18px; font-weight: 650; }
+            if !root.description.is-empty : DesktopText {
+                text: root.description; wrap: word-wrap;
+                color: DesktopColors.muted; font-size: 12px;
+            }
+        }
+        @children
+    }
+}
+
+component ShortcutEditor inherits VerticalLayout {
+    private property <string> editing;
+    private property <string> feedback;
+    spacing: 6px;
+
+    HorizontalLayout {
+        spacing: 8px;
+        SettingsGroupTitle { text: "Atalhos de teclado"; horizontal-stretch: 1; }
+        DesktopButton {
+            label: "Restaurar padrões";
+            clicked => { root.editing = ""; root.feedback = AppState.reset-shortcut(""); }
+        }
+    }
+    if !root.editing.is-empty || !root.feedback.is-empty : DesktopText {
+        text: !root.feedback.is-empty ? root.feedback : "Esc cancela · Backspace remove o atalho";
+        color: DesktopColors.accent; wrap: word-wrap;
+    }
+    for entry in AppState.desktop-shortcuts : SettingRow {
+        title: entry.title;
+        min-height: 42px;
+        HorizontalLayout {
+            spacing: 6px; alignment: end;
+            if entry.customized : DesktopButton {
+                label: "Restaurar";
+                clicked => { root.editing = ""; root.feedback = AppState.reset-shortcut(entry.id); }
+            }
+            DesktopButton {
+                label: root.editing == entry.id ? "Pressione as teclas…" : entry.label;
+                active: root.editing == entry.id;
+                border-width: 1px; border-color: self.active ? DesktopColors.accent : DesktopColors.line;
+                clicked => {
+                    root.feedback = "";
+                    root.editing = entry.id;
+                    recorder.focus();
+                }
+            }
+        }
+    }
+    recorder := FocusScope {
+        height: 0px;
+        focus-on-click: false;
+        focus-on-tab-navigation: false;
+        enabled: !root.editing.is-empty;
+        changed has-focus => { if !self.has-focus { root.editing = ""; root.feedback = ""; } }
+        key-pressed(event) => {
+            if root.editing.is-empty { return reject; }
+            if event.repeat || event.text == Key.Shift || event.text == Key.ShiftR || event.text == Key.Control
+                || event.text == Key.ControlR || event.text == Key.Alt || event.text == Key.AltGr
+                || event.text == Key.Meta || event.text == Key.MetaR { return accept; }
+            if event.text == Key.Escape && !event.modifiers.control && !event.modifiers.alt
+                && !event.modifiers.shift && !event.modifiers.meta {
+                root.editing = ""; root.feedback = "";
+                return accept;
+            }
+            root.feedback = AppState.record-shortcut(root.editing, event.text, event.modifiers.control,
+                event.modifiers.alt, event.modifiers.shift, event.modifiers.meta);
+            if root.feedback.is-empty { root.editing = ""; }
+            return accept;
+        }
+    }
+}
+
+component SettingChoice inherits DesktopButton {
+    in property <[string]> model;
+    in property <int> current-index;
+    callback selected(int);
+    width: 160px;
+    height: 34px;
+    label: root.model[root.current-index];
+    border-width: 1px; border-color: DesktopColors.line;
+    clicked => { options.show(); }
+    accessible-expandable: true;
+    accessible-action-expand => { options.show(); }
+    options := PopupWindow {
+        x: 0px; y: root.height + 3px;
+        width: root.width;
+        height: root.model.length * 37px + 8px;
+        close-policy: close-on-click-outside;
+        forward-focus: keyboard;
+        keyboard := FocusScope {
+            key-pressed(event) => {
+                if event.text == Key.Escape { options.close(); return accept; }
+                return reject;
+            }
+            Rectangle {
+                background: DesktopColors.rail;
+                border-radius: 7px; border-width: 1px; border-color: DesktopColors.line;
+                VerticalLayout {
+                    padding: 4px; spacing: 3px;
+                    for choice[index] in root.model : DesktopButton {
+                        label: choice; active: index == root.current-index;
+                        clicked => { root.selected(index); options.close(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+component SettingSwitch inherits DesktopButton {
+    in property <bool> checked;
+    callback toggled(bool);
+    icon-only: true;
+    width: 42px; height: 32px;
+    accessible-role: checkbox;
+    accessible-checkable: true;
+    accessible-checked: root.checked;
+    clicked => { root.toggled(!root.checked); }
+    Rectangle {
+        x: 2px; y: (parent.height - self.height) / 2; width: 38px; height: 20px;
+        border-radius: 10px;
+        border-width: 1px;
+        border-color: root.checked ? DesktopColors.accent : DesktopColors.line;
+        background: root.checked ? DesktopColors.accent : DesktopColors.rail;
+        Rectangle {
+            x: root.checked ? parent.width - self.width - 3px : 3px;
+            y: (parent.height - self.height) / 2; width: 14px; height: 14px; border-radius: 7px;
+            background: root.checked ? DesktopColors.on-accent : DesktopColors.muted;
+            animate x { duration: Theme.motion-fast; }
+        }
+    }
+}
+
+export component DesktopSettings inherits VerticalLayout {
+    in property <bool> search-focus;
+    changed search-focus => { if root.search-focus { filter.focus(); } }
+    private property <bool> searching: !AppState.settings-query.is-empty;
+    private property <bool> confirm-history;
+    private property <bool> licenses-open;
+    private property <[SettingsTab]> sections: [
+        { title: "Geral", icon: @image-url("../assets/settings.svg") },
+        { title: "Aparência", icon: @image-url("../assets/brush.svg") },
+        { title: "Reprodução", icon: @image-url("../assets/play.svg") },
+        { title: "Integrações", icon: @image-url("../assets/globe.svg") },
+        { title: "Atalhos", icon: @image-url("../assets/keyboard.svg") }
+    ];
+    private property <bool> library: root.show(0, "Biblioteca local pastas músicas indexar atualização");
+    private property <bool> history: root.show(0, "Histórico limpar reprodução escuta privacidade");
+    private property <bool> about: root.show(0, "Sobre Kazzu versão licenças diagnóstico relatar problema");
+    private property <bool> palette: root.show(1, "Tema cor de destaque paleta da capa modo claro escuro OLED sistema");
+    private property <bool> effects: root.show(1, "Efeitos movimento animações transparência cor de fundo capa acessibilidade");
+    private property <bool> table: root.show(1, "Densidade altura tamanho linhas tabela biblioteca");
+    private property <bool> stream: root.show(2, "Qualidade de streaming áudio reprodução automática rádio músicas parecidas");
+    private property <bool> sound: root.show(2, "Som volume saída de áudio dispositivo");
+    private property <bool> providers: root.show(3, "Provedores integrações YouTube Music biblioteca local catálogo conexão");
+    private property <bool> shortcuts: root.show(4, "Atalhos teclado reproduzir pausar próxima anterior aleatório repetir pesquisa escapar Ctrl K J L S R");
+
+    pure function show(section: int, words: string) -> bool {
+        return root.searching ? AppState.settings-match(AppState.settings-query, words)
+            || Session.match(words, AppState.settings-query) : AppState.settings-section == section;
+    }
+
+    spacing: 8px;
+    filter := DesktopSearch {
+        height: 40px; text <=> AppState.settings-query;
+        hint: "Buscar configurações";
+    }
+    Flickable {
+        height: 46px; content-height: self.height;
+        content-width: max(self.width, tabs.preferred-width);
+        tabs := HorizontalLayout {
+            x: 0px; y: 5px; height: 35px; width: parent.content-width;
+            spacing: 6px; alignment: start;
+            for section[i] in root.sections : DesktopButton {
+                label: section.title; icon: section.icon; side-padding: 8px; active: !root.searching && AppState.settings-section == i;
+                clicked => {
+                    AppState.settings-section = i;
+                    AppState.settings-query = "";
+                    root.confirm-history = false;
+                }
+            }
+        }
+    }
+    DesktopText {
+        height: 45px; font-size: 31px; font-weight: 800;
+        text: root.searching ? "Resultados da busca" : root.sections[AppState.settings-section].title;
+    }
+    if root.searching && !root.library && !root.history && !root.about && !root.palette && !root.effects
+        && !root.table && !root.stream && !root.sound && !root.providers && !root.shortcuts : DesktopText {
+        height: 42px; text: "Nenhum ajuste encontrado."; color: DesktopColors.muted;
+    }
+
+    if root.library : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Biblioteca local"; }
+        for folder in AppState.folders : SettingRow {
+            title: folder;
+            DesktopButton {
+                label: "Remover pasta"; icon: @image-url("../assets/close.svg"); icon-only: true;
+                clicked => { AppState.remove-folder(folder); }
+            }
+        }
+        SettingRow {
+            title: "Pastas de música";
+            description: AppState.scanning ? AppState.scan-label : "Inclua arquivos locais na biblioteca.";
+            DesktopButton {
+                label: "Atualizar"; enabled: !AppState.scanning; clicked => { AppState.rescan(); }
+            }
+            DesktopButton {
+                label: "Adicionar pasta"; clicked => { AppState.add-folder(); }
+            }
+        }
+    }
+    if root.history : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Histórico"; }
+        SettingRow {
+            title: "Histórico de reprodução";
+            description: root.confirm-history ? "Confirme a exclusão do histórico de escuta." : AppState.listening-summary;
+            if root.confirm-history : DesktopButton {
+                label: "Cancelar"; clicked => { root.confirm-history = false; }
+            }
+            DesktopButton {
+                label: root.confirm-history ? "Confirmar" : "Limpar";
+                clicked => {
+                    if root.confirm-history { AppState.clear-history(); root.confirm-history = false; }
+                    else { root.confirm-history = true; }
+                }
+            }
+        }
+        SettingRow {
+            title: "Buscas recentes";
+            DesktopButton {
+                label: "Limpar"; enabled: AppState.recent-searches.length > 0;
+                clicked => { AppState.clear-recent-searches(); }
+            }
+        }
+    }
+    if root.about : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Sobre"; }
+        SettingRow {
+            title: AppState.version-label;
+            DesktopButton { label: root.licenses-open ? "Ocultar licenças" : "Licenças"; clicked => { root.licenses-open = !root.licenses-open; } }
+            DesktopButton { label: "Relatar problema"; clicked => { AppState.report-problem(); } }
+        }
+        if root.licenses-open : DesktopText { text: AppState.licenses-text; wrap: word-wrap; color: DesktopColors.muted; }
+    }
+
+    if root.palette : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Tema"; }
+        SettingRow {
+            title: "Modo de cor"; description: "Escolha a aparência da janela.";
+            SettingChoice {
+                width: 160px; model: ["Sistema", "Claro", "Escuro", "OLED"];
+                current-index: AppState.theme-mode == ThemeMode.auto ? 0 : AppState.theme-mode == ThemeMode.light ? 1 : AppState.theme-mode == ThemeMode.dark ? 2 : 3;
+                selected(index) => {
+                    AppState.theme-mode-changed(index == 0 ? ThemeMode.auto : index == 1 ? ThemeMode.light : index == 2 ? ThemeMode.dark : ThemeMode.oled);
+                }
+            }
+        }
+        SettingRow {
+            title: "Cor de destaque"; description: "Use a capa da faixa atual ou uma cor fixa.";
+            SettingChoice {
+                width: 160px; model: ["Capa da faixa", "Lavanda", "Menta", "Coral", "Azul", "Rosa"];
+                current-index: AppState.color-palette;
+                selected(index) => { AppState.color-palette = index; AppState.palette-changed(index); }
+            }
+        }
+    }
+    if root.effects : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Efeitos e acessibilidade"; }
+        SettingRow {
+            title: "Cor da capa no fundo"; description: "Aplique uma tonalidade suave à área de conteúdo.";
+            SettingSwitch {
+                label: "Cor da capa no fundo";
+                checked: AppState.artwork-background;
+                toggled(checked) => {
+                    AppState.artwork-background = checked;
+                    AppState.visual-style-changed(AppState.glass-style, checked);
+                }
+            }
+        }
+        SettingRow {
+            title: "Reduzir movimento"; description: "Diminua as animações na interface.";
+            SettingSwitch {
+                label: "Reduzir movimento"; checked: Theme.reduce-motion;
+                toggled(checked) => { AppState.reduce-motion-changed(checked); }
+            }
+        }
+        SettingRow {
+            title: "Reduzir transparência"; description: "Use superfícies sólidas nos painéis.";
+            SettingSwitch {
+                label: "Reduzir transparência"; checked: Theme.reduce-transparency;
+                toggled(checked) => { AppState.reduce-transparency-changed(checked); }
+            }
+        }
+    }
+    if root.table : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Listas"; }
+        SettingRow {
+            title: "Altura das linhas"; description: "Ajuste a densidade das tabelas de faixas.";
+            SettingChoice {
+                width: 160px; model: ["Compacta", "Padrão", "Espaçosa"];
+                current-index: AppState.library-density;
+                selected(index) => {
+                    AppState.library-density = index;
+                    AppState.library-layout-changed(AppState.library-view, index);
+                }
+            }
+        }
+    }
+
+    if root.stream : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Reprodução"; }
+        SettingRow {
+            title: "Qualidade de streaming"; description: "Preferência usada para as novas faixas.";
+            SettingChoice {
+                width: 160px; model: ["Original", "Alta", "Econômica"];
+                current-index: AppState.stream-quality;
+                selected(index) => { AppState.stream-quality-changed(index); }
+            }
+        }
+        SettingRow {
+            title: "Reprodução automática"; description: "Continue com músicas parecidas ao terminar a fila.";
+            SettingSwitch {
+                label: "Reprodução automática"; checked: AppState.autoplay-radio;
+                toggled(checked) => { AppState.autoplay-radio-changed(checked); }
+            }
+        }
+    }
+    if root.sound : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Som"; }
+        SettingRow {
+            title: "Volume"; description: "\{round(AppState.volume * 100)}%";
+            SliderBar {
+                width: 150px; label: "Volume"; value: AppState.volume; track-accent: DesktopColors.accent;
+                moved(value) => { AppState.set-volume(value); }
+            }
+        }
+        SettingRow { title: "Saída de áudio"; description: AppState.output-name; }
+        if !AppState.output-note.is-empty : DesktopText { text: AppState.output-note; color: DesktopColors.muted; }
+    }
+    if root.providers : VerticalLayout {
+        spacing: 6px;
+        SettingsGroupTitle { text: "Provedores"; }
+        SettingRow { title: "Biblioteca local"; description: AppState.library-summary; }
+        for provider in AppState.providers : SettingRow {
+            title: provider.name; description: provider.status-label;
+        }
+        if AppState.providers.length == 0 : SettingRow {
+            title: "YouTube Music";
+            description: AppState.catalog-available ? "Catálogo disponível nesta sessão." : "Catálogo indisponível nesta sessão.";
+        }
+    }
+    if root.shortcuts : ShortcutEditor { }
+}

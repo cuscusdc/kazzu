@@ -31,6 +31,7 @@ export struct Highlight { id: string, kind: string, caption: string, title: stri
 export struct Artist { id: string, name: string, subtitle: string, cover: image }
 export struct Playlist { id: string, name: string, count-label: string, covers: [image] }
 export struct Collection { id: string, title: string, count-label: string, covers: [image], soon: bool }
+export struct DesktopShortcut { id: string, title: string, label: string, customized: bool }
 export struct OutputDevice { id: string, name: string, active: bool }
 export struct FolderChoice { name: string, path: string }
 export struct ProviderRow { id: string, name: string, status-label: string, connected: bool, available: bool }
@@ -49,6 +50,11 @@ export struct OptionalServices {
 
 export global AppState {
     in property <bool> mobile: false;
+    in property <bool> adaptive-desktop: false;
+    in property <[DesktopShortcut]> desktop-shortcuts;
+    callback match-shortcut(string, bool, bool, bool, bool) -> string;
+    callback record-shortcut(string, string, bool, bool, bool, bool) -> string;
+    callback reset-shortcut(string) -> string;
     in-out property <Tab> tab: Tab.home;
     in-out property <bool> player-open: false;
     in-out property <bool> queue-open: false;
@@ -78,12 +84,13 @@ export global AppState {
     // Contexto do painel desktop, independente dos estados do player mobile.
     in property <LyricsState> context-lyrics-state;
     in property <[string]> context-lyrics;
+    in property <[int]> context-lyric-times;
     in property <int> context-verse: -1;
     in property <bool> context-timed;
     in property <string> context-lyrics-source;
     in property <string> context-share-link;
     in property <Artist> context-artist;
-    callback request-lyrics(string);
+    callback request-lyrics();
     callback begin-youtube-login();
     callback end-session();
     in property <bool> catalog-available;
@@ -132,7 +139,7 @@ export global AppState {
     callback open-output-picker();
     callback set-sleep-timer(int);
     // Pula a reprodução até a linha de letra selecionada no painel desktop.
-    callback seek-lyrics-line(int);
+    callback seek-lyrics-time(int);
 
     in property <LoadState> home-state: LoadState.loading;
     in property <bool> home-stale: false;

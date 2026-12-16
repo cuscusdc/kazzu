@@ -643,9 +643,7 @@ impl<V: View> Controller<V> {
                 self.view.open_detail(true);
                 self.detail_open = true;
             }
-            #[cfg(any(target_os = "android", target_os = "ios"))]
             JobResult::Lyrics { seq, lines } if seq == self.art_seq => self.view.set_lyrics(&lines),
-            #[cfg(any(target_os = "android", target_os = "ios"))]
             JobResult::Lyrics { .. } => {}
             #[cfg(any(target_os = "android", target_os = "ios"))]
             JobResult::ListeningStats { seq, stats, export } => {
@@ -696,7 +694,6 @@ impl<V: View> Controller<V> {
                 }
                 Err(error) => self.notice(&error, true),
             },
-            #[cfg(any(target_os = "android", target_os = "ios"))]
             JobResult::RemoteLyrics { seq, result } => {
                 if seq == self.art_seq {
                     match result {
@@ -805,6 +802,8 @@ impl<V: View> Controller<V> {
                     }
                     None => {
                         self.art_seq += 1;
+                        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                        self.view.reset_lyrics(false);
                         self.pb.now = None;
                         self.pb.has_now = false;
                         self.pb.quality_label.clear();
@@ -995,9 +994,14 @@ impl<V: View> Controller<V> {
         }
         self.pb.now = Some(vm);
         self.art_seq += 1;
-        #[cfg(any(target_os = "android", target_os = "ios"))]
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        self.view.reset_lyrics(matches!(item.track.source, TrackSource::Local { .. }));
         if let TrackSource::Local { path } = &item.track.source {
             self.jobs.submit(Job::Lyrics { seq: self.art_seq, path: path.clone() });
+        }
+        #[cfg(not(any(target_os = "android", target_os = "ios")))]
+        if remote {
+            self.request_remote_lyrics();
         }
         match &item.track.cover {
             Some(CoverRef::File { path }) => self.jobs.submit(Job::NowArt { seq: self.art_seq, cover: Some(path.clone()) }),
@@ -1151,7 +1155,6 @@ impl<V: View> Controller<V> {
             _ => 0.0,
         };
         self.view.set_seek_available(self.duration.is_some_and(|d| !d.is_zero()));
-        #[cfg(any(target_os = "android", target_os = "ios"))]
         self.view.set_position_millis(
             self.position.as_millis().min(u64::MAX as u128) as u64,
             self.duration.map(|d| d.as_millis().min(u64::MAX as u128) as u64),
@@ -1432,11 +1435,17 @@ impl<V: View> Controller<V> {
     /// `progress` 0..1.
     pub fn seek(&mut self, progress: f32) {
         self.listen_sample = None;
-        if let Some(d) = self.duration {
-            let target = d.mul_f32(sane_unit(progress, 0.0));
-            self.engine.seek(target);
-            self.position = target;
-            self.push_progress();
+        if let Some(duration) = self.duration {
+            self.seek_to(duration.mul_f32(sane_unit(progress, 0.0)));
+        }
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    pub(crate) fn seek_lyrics_time(&mut self, millis: i32) {
+        if let Some(duration) = self.duration.filter(|duration| !duration.is_zero()) {
+            let target = Duration::from_millis(millis.max(0) as u64).min(duration);
+            self.listen_sample = None;
+            self.seek_to(target);
         }
     }
 
@@ -1445,7 +1454,10 @@ impl<V: View> Controller<V> {
         let Some(d) = self.duration else { return };
         let step = secs.signum() * SEEK_STEP_SECS.max(secs.abs());
         let target = if step >= 0 { self.position + Duration::from_secs(step as u64) } else { self.position.saturating_sub(Duration::from_secs(step.unsigned_abs())) };
-        let target = target.min(d);
+        self.seek_to(target.min(d));
+    }
+
+    fn seek_to(&mut self, target: Duration) {
         self.engine.seek(target);
         self.position = target;
         self.push_progress();
@@ -1895,6 +1907,10 @@ impl<V: View> Controller<V> {
 
     #[cfg(any(target_os = "android", target_os = "ios"))]
     pub(crate) fn android_lyrics(&mut self) {
+        self.request_remote_lyrics();
+    }
+
+    pub(crate) fn request_remote_lyrics(&mut self) {
         let Some(id) = self.pb.now.as_ref().and_then(|track| ytm_vm::strip_remote(&track.id)) else { return };
         if self.remote_enabled {
             self.view.set_remote_lyrics("", "", true);
@@ -2200,6 +2216,16 @@ impl<V: View> Controller<V> {
     pub fn set_sidebar_expanded(&mut self, expanded: bool) {
         self.cfg.sidebar_expanded = expanded;
         self.save_config();
+    }
+
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    pub(crate) fn change_desktop_shortcut(&mut self, id: &str, binding: Option<&str>) -> Result<(), String> {
+        if self.cfg_path.is_none() {
+            return Err("Não há um arquivo de configuração disponível.".into());
+        }
+        crate::shortcuts::change(&mut self.cfg.desktop_shortcuts, id, binding)?;
+        self.save_config();
+        Ok(())
     }
 
     fn save_config(&mut self) {

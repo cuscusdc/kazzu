@@ -1,4 +1,4 @@
-import { Theme, MotionCurve } from "theme.slint";
+import { Theme, KazzuStyle, MotionCurve } from "theme.slint";
 import { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, SheetTransition, DragFeedback } from "motion.slint";
 
 export { HoverLift, StaggerReveal, CoverZoom, IconMorph, HeartPop, GlassReflection, AnimatedTooltip, ContextMenu, SkeletonShimmer, SheetTransition, DragFeedback }
@@ -167,6 +167,41 @@ export component Control inherits HoverLift {
             return reject;
         }
     }
+}
+
+export component ChromeControl inherits Control {
+    interactive-without-motion: true;
+    border-radius: root.circle ? root.height / 2 : KazzuStyle.radius-row;
+    circle-active-fill: KazzuStyle.selected;
+}
+
+export component ChromeSurface inherits Rectangle {
+    in property <color> light-accent: KazzuStyle.accent;
+    border-radius: Theme.radius-card;
+    border-width: 1px;
+    border-color: KazzuStyle.edge;
+    background: KazzuStyle.glass;
+    backdrop-blur: KazzuStyle.blur;
+    Rectangle {
+        border-radius: root.border-radius;
+        background: @linear-gradient(145deg, root.light-accent.with-alpha(Theme.dark ? 0.10 : 0.06), transparent 65%);
+        animate background { duration: KazzuStyle.atmosphere; easing: MotionCurve.response; }
+    }
+}
+
+export component InsetSurface inherits Rectangle {
+    background: KazzuStyle.surface;
+    border-radius: KazzuStyle.radius-row;
+    border-width: 1px;
+    border-color: KazzuStyle.edge;
+}
+
+export component SelectionMark inherits Rectangle {
+    in property <bool> selected;
+    border-radius: root.height / 2;
+    background: KazzuStyle.accent;
+    opacity: root.selected ? 1 : 0;
+    animate opacity { duration: KazzuStyle.feedback; easing: MotionCurve.response; }
 }
 
 export component Section inherits HorizontalLayout {

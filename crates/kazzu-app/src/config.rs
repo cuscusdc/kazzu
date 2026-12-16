@@ -123,6 +123,8 @@ pub struct Config {
     /// O aviso "O YouTube Music já está ativo" já foi dispensado (nunca volta).
     pub first_run_dismissed: bool,
     pub mobile_appearance: MobileAppearance,
+    #[serde(skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub desktop_shortcuts: std::collections::BTreeMap<String, String>,
 }
 
 impl Default for Config {
@@ -144,6 +146,7 @@ impl Default for Config {
             autoplay_radio: true,
             first_run_dismissed: false,
             mobile_appearance: MobileAppearance::default(),
+            desktop_shortcuts: Default::default(),
         }
     }
 }
@@ -187,6 +190,7 @@ impl Config {
         self.library_density = self.library_density.clamp(0, 2);
         self.recent_searches.truncate(Self::MAX_RECENT);
         self.mobile_appearance.sanitize();
+        crate::shortcuts::sanitize(&mut self.desktop_shortcuts);
         self
     }
 

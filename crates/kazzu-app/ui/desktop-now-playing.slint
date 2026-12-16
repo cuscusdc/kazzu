@@ -1,4 +1,5 @@
-import { LineEdit, ScrollView } from "std-widgets.slint";
+import { LineEdit } from "std-widgets.slint";
+import { DesktopScroll } from "desktop/primitives.slint";
 import { ChromeControl, ChromeSurface, Cover, InsetSurface, Label } from "components.slint";
 import { KazzuStyle, MotionCurve, Theme } from "theme.slint";
 import { AppState, DetailKind, LoadState, LyricsState } from "theme/app-contract.slint";
@@ -15,12 +16,11 @@ export component TrackFact inherits HorizontalLayout {
 // Sidebar direita "Tocando agora" — mesmo padrão estrutural da ImmersiveFrostSidebar (esquerda),
 // nascendo diretamente da borda direita da janela, sem margens nem cantos arredondados.
 export component DesktopNowPlaying inherits Rectangle {
-    in property <length> safeTop: 0px;
-    in property <length> safeBottom: 0px;
-    in property <length> safeRight: 0px;
+    in property <length> safe-top;
     in property <bool> expanded: false;
-    in property <bool> open: false;
-    in property <length> panelWidth: 300px;
+    in property <bool> resizable: true;
+    in property <color> panel-accent: KazzuStyle.accent;
+    in property <length> resize-origin: root.x;
     callback dismissed();
     callback expansionToggled();
     callback resizeStarted();
@@ -31,7 +31,12 @@ export component DesktopNowPlaying inherits Rectangle {
     private property <bool> menuOpen;
     private property <bool> shareOpen;
     private property <bool> showAllLyrics;
-    private property <string> requestedLyricsId;
+    changed trackId => {
+        root.showAllLyrics = false;
+        root.shareOpen = false;
+        root.menuOpen = false;
+        body.content-y = 0px;
+    }
     private property <bool> artistRequested;
     private property <bool> artistDetail: !AppState.now.artist.is-empty
         && AppState.detail-kind == DetailKind.artist
@@ -43,19 +48,15 @@ export component DesktopNowPlaying inherits Rectangle {
         ? AppState.context-share-link
         : AppState.now.title + (AppState.now.artist.is-empty ? "" : " — " + AppState.now.artist);
 
-    // Nasce da borda direita, ocupa toda a altura, largura variável (como a esquerda).
-    width: root.open ? root.panelWidth : 0px;
-    y: 0px;
     background: transparent;
     clip: false;
-    animate width { duration: Theme.motion-medium; easing: MotionCurve.response; }
 
     // Superfície de vidro integrada à borda da janela — sem raio, sem borda.
     ChromeSurface {
         width: parent.width; height: parent.height;
         border-radius: 0px;
         border-width: 0px;
-        light-accent: KazzuStyle.accent;
+        light-accent: root.panel-accent;
         background: KazzuStyle.glass;
         backdrop-blur: KazzuStyle.blur;
     }
@@ -69,14 +70,14 @@ export component DesktopNowPlaying inherits Rectangle {
 
     // Área de conteúdo com clip, ocupando toda a altura útil.
     Rectangle {
-        x: 0px; y: root.safeTop;
+        x: 0px; y: root.safe-top;
         width: max(0px, parent.width);
-        height: max(0px, parent.height - root.safeTop - root.safeBottom);
+        height: max(0px, parent.height - root.safe-top);
         clip: true;
 
         // Cabeçalho da faixa.
         HorizontalLayout {
-            x: 14px; y: root.safeTop + 14px;
+            x: 14px; y: 14px;
             width: max(0px, parent.width - 28px); height: 48px;
             spacing: 8px;
             Label {
@@ -94,7 +95,7 @@ export component DesktopNowPlaying inherits Rectangle {
                 icon: @image-url("assets/more.svg");
                 clicked => { root.menuOpen = !root.menuOpen; }
             }
-            ChromeControl {
+            if root.resizable : ChromeControl {
                 width: 36px; height: 36px;
                 icon-only: true; active: root.expanded;
                 label: root.expanded ? "Recolher painel" : "Expandir painel";
@@ -111,7 +112,7 @@ export component DesktopNowPlaying inherits Rectangle {
         }
 
         if root.menuOpen && !root.trackId.is-empty : InsetSurface {
-            x: 14px; y: root.safeTop + 70px;
+            x: 14px; y: 70px;
             width: max(0px, parent.width - 28px);
             height: menuItems.preferred-height;
             border-radius: KazzuStyle.radius-row;
@@ -129,13 +130,10 @@ export component DesktopNowPlaying inherits Rectangle {
         }
 
         // Conteúdo rolável: capa, nome, artista e letras — empilhadosVerticalLayout.
-        body := ScrollView {
-            x: 0px; y: root.safeTop + 130px;
+        body := DesktopScroll {
+            x: 0px; y: root.menuOpen ? 130px : 64px;
             width: parent.width;
-            height: max(0px, parent.height - root.safeTop - root.safeBottom - 130px);
-            horizontal-scrollbar-policy: always-off;
-            vertical-scrollbar-policy: as-needed;
-            content-width: self.visible-width;
+            height: max(0px, parent.height - self.y);
             content-height: items.preferred-height;
             items := VerticalLayout {
                 width: body.visible-width;
@@ -145,7 +143,7 @@ export component DesktopNowPlaying inherits Rectangle {
 
                 // 1. Capa da música — grande e proporcional.
                 if !root.trackId.is-empty && root.artwork.width > 0 : Rectangle {
-                    x: 14px; width: parent.width - 28px; height: parent.width * 0.82;
+                    x: 14px; width: parent.width - 28px; height: min(224px, parent.width * 0.67);
                     Cover {
                         x: 0px; y: 0px; width: parent.width; height: parent.height;
                         art: root.artwork; art-fit: contain;
@@ -203,11 +201,11 @@ export component DesktopNowPlaying inherits Rectangle {
                 }
 
                 // 3. Letras sincronizadas abaixo do nome da música.
-                if !root.trackId.is-empty && AppState.context-lyrics-state != LyricsState.unavailable : InsetSurface {
+                if !root.trackId.is-empty : InsetSurface {
                     x: 14px; width: parent.width - 28px;
                     height: lyricContent.preferred-height;
                     border-radius: KazzuStyle.radius-row;
-                    background: KazzuStyle.surface.mix(KazzuStyle.accent, 0.92);
+                    background: KazzuStyle.surface.mix(root.panel-accent, 0.92);
                     lyricContent := VerticalLayout {
                         padding: 14px; spacing: 10px;
                         HorizontalLayout {
@@ -219,32 +217,30 @@ export component DesktopNowPlaying inherits Rectangle {
                             }
                         }
                         if AppState.context-lyrics-state == LyricsState.loading : Label { text: "Buscando letra…"; color: Theme.text-2; vertical-alignment: center; }
-                        if AppState.context-lyrics-state == LyricsState.empty : Label { text: "Letra indisponível"; color: Theme.text-2; vertical-alignment: center; }
-                        if AppState.context-lyrics-state == LyricsState.failed : Label { text: AppState.context-lyrics-source; color: Theme.text-2; vertical-alignment: center; }
+                        if AppState.context-lyrics-state == LyricsState.empty || AppState.context-lyrics-state == LyricsState.unavailable : Label { text: "Letra indisponível"; color: Theme.text-2; vertical-alignment: center; }
+                        if AppState.context-lyrics-state == LyricsState.failed : VerticalLayout {
+                            Label { text: AppState.context-lyrics-source; color: Theme.text-2; wrap: word-wrap; }
+                            ChromeControl { label: "Tentar novamente"; clicked => { AppState.request-lyrics(); } }
+                        }
                         if AppState.context-lyrics-state == LyricsState.ready : VerticalLayout {
                             spacing: 6px;
-                            for line[i] in AppState.context-lyrics : VerticalLayout {
-                                height: 28px;
-                                visible: root.showAllLyrics || (i >= root.verseStart && i < root.verseStart + 6);
-                                Text {
-                                    text: line;
-                                    wrap: word-wrap;
-                                    font-size: 16px;
-                                    color: i == AppState.context-verse ? Theme.text : Theme.text-2;
-                                    font-weight: i == AppState.context-verse ? KazzuStyle.weight-title : 550;
+                            for row in (root.showAllLyrics ? AppState.context-lyrics.length
+                                : min(5, AppState.context-lyrics.length - root.verseStart)) : Rectangle {
+                                private property <int> line-index: (root.showAllLyrics ? 0 : root.verseStart) + row;
+                                min-height: max(24px, verse.preferred-height + 8px);
+                                border-radius: 4px;
+                                background: self.line-index == AppState.context-verse
+                                    ? root.panel-accent.with-alpha(0.16) : transparent;
+                                verse := Text {
+                                    width: max(0px, parent.width - 14px); x: 7px;
+                                    text: AppState.context-lyrics[parent.line-index]; wrap: word-wrap; font-size: 15px;
+                                    color: parent.line-index == AppState.context-verse ? Theme.text : Theme.text-2;
+                                    font-weight: parent.line-index == AppState.context-verse ? KazzuStyle.weight-title : 550;
                                     vertical-alignment: center;
-                                    tap := TouchArea {
-                                        pointer-event(event) => {
-                                            if event.kind == PointerEventKind.up && event.button == PointerEventButton.left {
-                                                AppState.seek-lyrics-line(i);
-                                            }
-                                        }
-                                    }
                                 }
-                                if i == AppState.context-verse : Rectangle {
-                                    x: 0px; width: 3px; height: 20px; border-radius: 2px;
-                                    background: Theme.text;
-                                    animate background { duration: Theme.motion-fast; easing: MotionCurve.response; }
+                                if AppState.context-timed && AppState.can-seek : TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { AppState.seek-lyrics-time(AppState.context-lyric-times[parent.line-index]); }
                                 }
                             }
                             if !AppState.context-lyrics-source.is-empty : Label {
@@ -320,16 +316,17 @@ export component DesktopNowPlaying inherits Rectangle {
 
     // Alça de redimensionamento na borda esquerda da sidebar.
     resize := TouchArea {
+        enabled: root.resizable;
         x: -4px; y: 0px; width: 12px; height: parent.height;
         mouse-cursor: ew-resize;
         private property <length> anchor;
         private property <length> start-width;
         moved => {
-            if self.pressed { root.resized(clamp(self.start-width + (self.mouse-x - self.anchor), 240px, 700px)); }
+            if self.pressed { root.resized(self.start-width + self.anchor - (root.resize-origin + self.mouse-x)); }
         }
         pointer-event(event) => {
             if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
-                self.anchor = root.x + self.pressed-x;
+                self.anchor = root.resize-origin + self.pressed-x;
                 self.start-width = root.width;
                 root.resizeStarted();
             }
@@ -341,7 +338,8 @@ export component DesktopNowPlaying inherits Rectangle {
     Rectangle {
         x: 0px; y: (parent.height - self.height) / 2;
         width: 2px; height: 42px; border-radius: 1px;
-        background: KazzuStyle.accent;
+        visible: root.resizable;
+        background: root.panel-accent;
         opacity: resize.pressed ? 0.9 : resize.has-hover ? 0.65 : 0.23;
         animate opacity { duration: KazzuStyle.feedback; easing: MotionCurve.response; }
     }

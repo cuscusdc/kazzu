@@ -27,7 +27,6 @@ pub use ios_app::{kazzu_ios_main, kazzu_ios_shutdown};
 mod ios_paths;
 #[cfg(target_os = "ios")]
 mod mobile_view;
-#[cfg(any(target_os = "android", target_os = "ios"))]
 mod lyrics;
 #[cfg(any(target_os = "android", target_os = "ios"))]
 mod m3u;
@@ -46,6 +45,7 @@ pub mod app;
 pub mod art;
 pub mod catalog;
 pub mod config;
+mod shortcuts;
 pub mod controller;
 pub mod covers;
 #[cfg(all(not(any(target_os = "android", target_os = "ios")), feature = "demo"))]

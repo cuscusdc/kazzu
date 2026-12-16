@@ -53,6 +53,8 @@ component FrostItem inherits Rectangle {
 
 export component ImmersiveFrostSidebar inherits Rectangle {
     in property <bool> blur-supported: true;
+    in property <length> safe-left;
+    in property <length> safe-top;
     in property <color> accent: Theme.accent;
     callback expansion-changed(bool);
     in property <bool> expanded: false;
@@ -65,58 +67,63 @@ export component ImmersiveFrostSidebar inherits Rectangle {
     clip: false;
     Rectangle {
         width: root.width; height: root.height; clip: true;
-    Rectangle {
-        width: parent.width; height: parent.height; border-radius: Theme.frost-radius;
-        background: !root.blur-supported ? Theme.card : Theme.frost-surface;
-        border-width: 1px; border-color: Theme.frost-border;
-        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
-        backdrop-blur: root.blur-supported ? Theme.frost-blur : 0px;
-    }
-    // Reflexos amplos e suaves, limitados ao contorno arredondado do vidro.
-    Rectangle {
-        x: 1px; y: 1px; width: max(0px, parent.width - 2px); height: parent.height - 2px;
-        border-radius: 23px;
-        background: @linear-gradient(145deg, root.accent.with-alpha(Theme.dark ? 0.15 : 0.08) 0%, #ffffff08 22%, transparent 55%, root.accent.with-alpha(0.10) 100%);
-        animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
-    }
-    Rectangle {
-        // A marca e o nome formam um único conjunto centralizado à medida que a barra abre.
-        property <float> reveal: max(0, min(1, (root.width - 64px) / 176px));
-        width: 24px + 100px * self.reveal; height: 32px;
-        x: (parent.width - self.width) / 2; y: 20px;
-        background: transparent;
-        Image {
-            x: 0px; y: 4px; width: 24px; height: 24px;
-            source: @image-url("assets/mark.svg"); colorize: root.accent;
+        Rectangle {
+            width: parent.width; height: parent.height; border-radius: Theme.frost-radius;
+            background: !root.blur-supported ? Theme.card : Theme.frost-surface;
+            border-width: 1px; border-color: Theme.frost-border;
+            animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
+            backdrop-blur: root.blur-supported ? Theme.frost-blur : 0px;
         }
-        Image {
-            x: 32px; y: 1px; width: 92px; height: 30px;
-            source: @image-url("assets/word.svg"); colorize: Theme.text;
-            opacity: max(0, min(1, (root.width - 130px) / 65px));
+        // Reflexos amplos e suaves, limitados ao contorno arredondado do vidro.
+        Rectangle {
+            x: 1px; y: 1px; width: max(0px, parent.width - 2px); height: parent.height - 2px;
+            border-radius: 23px;
+            background: @linear-gradient(145deg, root.accent.with-alpha(Theme.dark ? 0.15 : 0.08) 0%, #ffffff08 22%, transparent 55%, root.accent.with-alpha(0.10) 100%);
+            animate background { duration: Theme.motion-enabled ? 600ms : 0ms; }
         }
-    }
-    FrostItem {
-        x: 0px; y: 58px; width: parent.width;
-        label: root.expanded ? "Recolher menu" : "Expandir menu";
-        icon: @image-url("assets/chev.svg");
-        accent: root.accent; expanded: false; icon-rotation: root.expanded ? 180deg : 0deg;
-        activated => { root.expansion-changed(!root.expanded); }
-        hover-changed(over) => { if over { root.tooltip-label = self.label; root.tooltip-y = 58px; } else if root.tooltip-label == self.label { root.tooltip-label = ""; } }
-    }
-    primary := VerticalLayout {
-        x: 0px; y: 110px; width: parent.width; height: 132px;
-        FrostItem { accent: root.accent; label: "Início"; icon: @image-url("assets/home.svg"); selected: root.selected == 0; expanded: root.expanded; activated => { root.navigate(0); } hover-changed(over) => { if over { root.tooltip-label = "Início"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Início" { root.tooltip-label = ""; } } }
-        FrostItem { accent: root.accent; label: "Explorar"; icon: @image-url("assets/compass.svg"); selected: root.selected == 1; expanded: root.expanded; activated => { root.navigate(1); } hover-changed(over) => { if over { root.tooltip-label = "Explorar"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Explorar" { root.tooltip-label = ""; } } }
-        FrostItem { accent: root.accent; label: "Biblioteca"; icon: @image-url("assets/library.svg"); selected: root.selected == 2; expanded: root.expanded; activated => { root.navigate(2); } hover-changed(over) => { if over { root.tooltip-label = "Biblioteca"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Biblioteca" { root.tooltip-label = ""; } } }
-    }
-    shortcuts := VerticalLayout {
-        x: 0px; y: primary.y + primary.height + 16px; width: parent.width; height: 88px;
-        FrostItem { accent: root.accent; label: "Artistas"; icon: @image-url("assets/group.svg"); selected: root.selected == 4; expanded: root.expanded; activated => { root.navigate(4); } hover-changed(over) => { if over { root.tooltip-label = "Artistas"; root.tooltip-y = shortcuts.y + self.y; } else if root.tooltip-label == "Artistas" { root.tooltip-label = ""; } } }
-        FrostItem { accent: root.accent; label: "Playlists"; icon: @image-url("assets/queue.svg"); selected: root.selected == 3; expanded: root.expanded; activated => { root.navigate(3); } hover-changed(over) => { if over { root.tooltip-label = "Playlists"; root.tooltip-y = shortcuts.y + self.y; } else if root.tooltip-label == "Playlists" { root.tooltip-label = ""; } } }
-    }
+        Rectangle {
+            x: root.safe-left; y: root.safe-top;
+            width: max(0px, root.width - root.safe-left);
+            height: max(0px, root.height - root.safe-top);
+            Rectangle {
+                // A marca e o nome formam um único conjunto centralizado à medida que a barra abre.
+                property <float> reveal: max(0, min(1, (root.width - 64px) / 176px));
+                width: 24px + 100px * self.reveal; height: 32px;
+                x: (parent.width - self.width) / 2; y: 20px;
+                background: transparent;
+                Image {
+                    x: 0px; y: 4px; width: 24px; height: 24px;
+                    source: @image-url("assets/mark.svg"); colorize: root.accent;
+                }
+                Image {
+                    x: 32px; y: 1px; width: 92px; height: 30px;
+                    source: @image-url("assets/word.svg"); colorize: Theme.text;
+                    opacity: max(0, min(1, (root.width - 130px) / 65px));
+                }
+            }
+            FrostItem {
+                x: 0px; y: 58px; width: parent.width;
+                label: root.expanded ? "Recolher menu" : "Expandir menu";
+                icon: @image-url("assets/chev.svg");
+                accent: root.accent; expanded: false; icon-rotation: root.expanded ? 180deg : 0deg;
+                activated => { root.expansion-changed(!root.expanded); }
+                hover-changed(over) => { if over { root.tooltip-label = self.label; root.tooltip-y = 58px; } else if root.tooltip-label == self.label { root.tooltip-label = ""; } }
+            }
+            primary := VerticalLayout {
+                x: 0px; y: 110px; width: parent.width; height: 132px;
+                FrostItem { accent: root.accent; label: "Início"; icon: @image-url("assets/home.svg"); selected: root.selected == 0; expanded: root.expanded; activated => { root.navigate(0); } hover-changed(over) => { if over { root.tooltip-label = "Início"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Início" { root.tooltip-label = ""; } } }
+                FrostItem { accent: root.accent; label: "Explorar"; icon: @image-url("assets/compass.svg"); selected: root.selected == 1; expanded: root.expanded; activated => { root.navigate(1); } hover-changed(over) => { if over { root.tooltip-label = "Explorar"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Explorar" { root.tooltip-label = ""; } } }
+                FrostItem { accent: root.accent; label: "Biblioteca"; icon: @image-url("assets/library.svg"); selected: root.selected == 2; expanded: root.expanded; activated => { root.navigate(2); } hover-changed(over) => { if over { root.tooltip-label = "Biblioteca"; root.tooltip-y = primary.y + self.y; } else if root.tooltip-label == "Biblioteca" { root.tooltip-label = ""; } } }
+            }
+            shortcuts := VerticalLayout {
+                x: 0px; y: primary.y + primary.height + 16px; width: parent.width; height: 88px;
+                FrostItem { accent: root.accent; label: "Artistas"; icon: @image-url("assets/group.svg"); selected: root.selected == 4; expanded: root.expanded; activated => { root.navigate(4); } hover-changed(over) => { if over { root.tooltip-label = "Artistas"; root.tooltip-y = shortcuts.y + self.y; } else if root.tooltip-label == "Artistas" { root.tooltip-label = ""; } } }
+                FrostItem { accent: root.accent; label: "Playlists"; icon: @image-url("assets/queue.svg"); selected: root.selected == 3; expanded: root.expanded; activated => { root.navigate(3); } hover-changed(over) => { if over { root.tooltip-label = "Playlists"; root.tooltip-y = shortcuts.y + self.y; } else if root.tooltip-label == "Playlists" { root.tooltip-label = ""; } } }
+            }
+        }
     }
     if !root.expanded && !root.tooltip-label.is-empty : Rectangle {
-        x: root.width + 10px; y: root.tooltip-y + 8px;
+        x: root.width + 10px; y: root.safe-top + root.tooltip-y + 8px;
         width: tooltip-text.preferred-width + 16px; height: 28px;
         border-radius: 8px; background: Theme.card;
         border-width: 1px; border-color: Theme.line.with-alpha(0.3);

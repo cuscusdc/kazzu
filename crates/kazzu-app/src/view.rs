@@ -8,14 +8,13 @@ pub trait View {
     fn set_playback(&self, p: &PlaybackVm);
     /// `progress` 0..1.
     fn set_seek_available(&self, _available: bool) {}
-    #[cfg(any(target_os = "android", target_os = "ios"))]
     fn set_position_millis(&self, _position: u64, _duration: Option<u64>) {}
     fn set_progress(&self, progress: f32, position: &str, remaining: &str);
     /// Capa grande, fundo do palco e acento da faixa atual.
     fn set_now_art(&self, art: &NowArtVm);
-    #[cfg(any(target_os = "android", target_os = "ios"))]
+    #[cfg(not(any(target_os = "android", target_os = "ios")))]
+    fn reset_lyrics(&self, _loading: bool) {}
     fn set_lyrics(&self, _lines: &[(i32, String)]) {}
-    #[cfg(any(target_os = "android", target_os = "ios"))]
     fn set_remote_lyrics(&self, _text: &str, _attribution: &str, _loading: bool) {}
     /// Palco sem faixa tocando: capa pré-desfocada de uma faixa da biblioteca (ou nada).
     fn set_ambient(&self, backdrop: Option<&crate::art::Pixels>);
